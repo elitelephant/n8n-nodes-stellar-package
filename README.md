@@ -2,16 +2,16 @@
 
 Community nodes for [Stellar](https://stellar.org/) on [n8n](https://n8n.io/): **Stellar**, **Stellar Signer**, and **Stellar Trigger**.
 
-- npm: `@elitelephant/n8n-nodes-stellar` (version **0.0.1** on npm)
+- npm: `@elitelephant/n8n-nodes-stellar` (**0.0.1** on npm; repo may be ahead)
 - Repository: https://github.com/elitelephant/n8n-nodes-stellar-package
 
-## Install (when published)
+## Install
 
 ```bash
 npm install @elitelephant/n8n-nodes-stellar
 ```
 
-Or install from the community nodes UI in n8n using that package name. Until publish, build from this repo (`npm ci && npm run build`) and load the package locally.
+Or install from the community nodes UI in n8n using that package name. Latest published version is on npm; this repo may be ahead (see `package.json` / `EVIDENCE.md`).
 
 ## Nodes
 

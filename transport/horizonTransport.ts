@@ -942,7 +942,7 @@ export class HorizonTransport {
 	}
 
 	/**
-	 * Lookup by hash. 404 means not yet ingested / not found — not proof of failure (1.6).
+	 * Lookup by hash. 404 means not yet ingested / not found — not proof of failure.
 	 */
 	async lookupByHash(hash: string): Promise<LookupByHashResult> {
 		let caught: unknown;
