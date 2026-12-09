@@ -1,0 +1,71 @@
+# Publish skeleton for a future Trusted Publisher / provenance release.
+# Do NOT enable live npm publish until the owner explicitly turns this on.
+#
+# npm name: @elitelephant/n8n-nodes-stellar (2026-12-09).
+# Local folder n8n-nodes-stellar alone does not authorize the old unscoped name.
+# Publishing needs npm access to the @elitelephant scope.
+
+name: Publish (disabled skeleton)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type publish to acknowledge this workflow is still a skeleton'
+        required: true
+        default: ''
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    # Hard off. Change only with an explicit owner decision.
+    if: ${{ false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Guard input
+        run: |
+          if [ "${{ inputs.confirm }}" != "publish" ]; then
+            echo "Refusing: confirm input must be exactly publish" >&2
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+      - name: XDR parity
+        run: npm run check:xdr
+
+      - name: Test
+        run: npm test
+
+      - name: Scan
+        run: npm run scan
+
+      - name: Placeholder (not publishing)
+        run: |
+          echo "Publish steps intentionally disabled until explicitly enabled"
+          echo "Would publish @elitelephant/n8n-nodes-stellar with provenance from this commit: $GITHUB_SHA"

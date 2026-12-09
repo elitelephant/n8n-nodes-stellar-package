@@ -1,0 +1,811 @@
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it, vi } from 'vitest';
+
+const require = createRequire(import.meta.url);
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+const {
+	HorizonTransport,
+	amountToStroops,
+	assertTxHash,
+	extractMemoCheckFromXdr,
+	hashFromXdr,
+	hashesFromXdr,
+	isInboundToAccount,
+	normalizeAmount,
+	opIsNativeAsset,
+	resolveAccountRef,
+} = require(join(root, 'dist/transport/horizonTransport.js')) as typeof import('../transport/horizonTransport');
+const { HorizonTransportError, MemoRequiredError, UNCERTAIN_SUBMIT_KINDS } = require(
+	join(root, 'dist/transport/types.js'),
+) as typeof import('../transport/types');
+const sdk = require('@stellar/stellar-sdk/base') as typeof import('@stellar/stellar-sdk/base');
+
+function makeHttpMock(handler: (opts: Record<string, unknown>) => Promise<unknown>) {
+	return vi.fn(handler);
+}
+
+function buildPaymentXdr(opts: { withMemo: boolean; destination?: string }) {
+	const kp = sdk.Keypair.random();
+	const destination = opts.destination ?? sdk.Keypair.random().publicKey();
+	const account = new sdk.Account(kp.publicKey(), '1');
+	let builder = new sdk.TransactionBuilder(account, {
+		fee: '100',
+		networkPassphrase: sdk.Networks.TESTNET,
+		timebounds: { minTime: 1, maxTime: 2000000000 },
+	}).addOperation(
+		sdk.Operation.payment({
+			destination,
+			asset: sdk.Asset.native(),
+			amount: '1',
+		}),
+	);
+	if (opts.withMemo) {
+		builder = builder.addMemo(sdk.Memo.text('INV-1')) as typeof builder;
+	}
+	const tx = builder.build();
+	tx.sign(kp);
+	return {
+		xdr: tx.toXDR(),
+		hash: Buffer.from(tx.hash()).toString('hex'),
+		destination,
+		passphrase: sdk.Networks.TESTNET,
+	};
+}
+
+describe('amountToStroops / normalizeAmount', () => {
+	it('equates trailing zeros via stroops', () => {
+		expect(amountToStroops('10000')).toBe(amountToStroops('10000.0000000'));
+		expect(normalizeAmount('10000')).toBe('10000.0000000');
+		expect(normalizeAmount('1.5')).toBe('1.5000000');
+	});
+
+	it('rejects garbage, negatives, and too many decimals', () => {
+		expect(() => amountToStroops('nope')).toThrow(/Invalid amount/);
+		expect(() => amountToStroops('-1')).toThrow(/Invalid amount/);
+		expect(() => amountToStroops('1.12345678')).toThrow(/7 decimal/);
+	});
+});
+
+describe('isInboundToAccount / opIsNativeAsset', () => {
+	it('accepts payment to account and rejects outbound', () => {
+		expect(
+			isInboundToAccount(
+				{ type: 'payment', to: 'GRECV', from: 'GSEND' },
+				'GRECV',
+			),
+		).toBe(true);
+		expect(
+			isInboundToAccount(
+				{ type: 'payment', to: 'GOTHER', from: 'GRECV' },
+				'GRECV',
+			),
+		).toBe(false);
+	});
+
+	it('matches muxed receiver only when to is the same G account', () => {
+		const ref = {
+			horizonAccountId: 'GRECV',
+			muxedAddress: 'MRECV',
+			muxedId: '42',
+		};
+		expect(
+			isInboundToAccount(
+				{ type: 'payment', to: 'GRECV', to_muxed: 'MRECV', to_muxed_id: '42', from: 'GSEND' },
+				'GRECV',
+				ref,
+			),
+		).toBe(true);
+		expect(
+			isInboundToAccount(
+				{ type: 'payment', to: 'GOTHER', to_muxed_id: '42', from: 'GRECV' },
+				'GRECV',
+				ref,
+			),
+		).toBe(false);
+		expect(
+			isInboundToAccount(
+				{ type: 'create_account', account: 'GRECV', funder: 'GFUND' },
+				'GRECV',
+				ref,
+			),
+		).toBe(false);
+	});
+
+	it('uses create_account.account and account_merge.into', () => {
+		expect(
+			isInboundToAccount(
+				{ type: 'create_account', account: 'GNEW', funder: 'GFUND' },
+				'GNEW',
+			),
+		).toBe(true);
+		expect(
+			isInboundToAccount(
+				{ type: 'account_merge', into: 'GINTO', account: 'GOLD' },
+				'GINTO',
+			),
+		).toBe(true);
+	});
+
+	it('treats create_account as native without asset_type; rejects credit XLM spoof', () => {
+		expect(opIsNativeAsset({ type: 'create_account', account: 'G' })).toBe(true);
+		expect(
+			opIsNativeAsset({
+				type: 'payment',
+				asset_type: 'credit_alphanum4',
+				asset_code: 'XLM',
+			}),
+		).toBe(false);
+		expect(opIsNativeAsset({ type: 'payment', asset_type: 'native' })).toBe(true);
+	});
+});
+
+describe('classifySubmitResponse', () => {
+	const transport = new HorizonTransport({
+		httpRequest: async () => ({}),
+		horizonUrl: 'https://horizon-testnet.stellar.org',
+	});
+
+	it('maps 415 to unsupported_media_type (final)', () => {
+		const o = transport.classifySubmitResponse(415, {
+			type: 'https://stellar.org/horizon-errors/unsupported_media_type',
+			title: 'Unsupported Media Type',
+		});
+		expect(o.kind).toBe('unsupported_media_type');
+		expect(UNCERTAIN_SUBMIT_KINDS.includes(o.kind)).toBe(false);
+	});
+
+	it('maps TRY_AGAIN_LATER to try_again_later (uncertain)', () => {
+		const o = transport.classifySubmitResponse(503, { status: 'TRY_AGAIN_LATER' });
+		expect(o.kind).toBe('try_again_later');
+		expect(UNCERTAIN_SUBMIT_KINDS.includes(o.kind)).toBe(true);
+	});
+
+	it('maps bare 503 to stale_history (uncertain lookup)', () => {
+		const o = transport.classifySubmitResponse(503, { title: 'Service Unavailable' });
+		expect(o.kind).toBe('stale_history');
+		expect(UNCERTAIN_SUBMIT_KINDS.includes(o.kind)).toBe(true);
+	});
+
+	it('maps HTTP 200 with successful:false to transaction_failed', () => {
+		const o = transport.classifySubmitResponse(200, { successful: false });
+		expect(o.kind).toBe('transaction_failed');
+		expect(UNCERTAIN_SUBMIT_KINDS.includes(o.kind)).toBe(false);
+	});
+
+	it('maps tx_bad_seq to uncertain lookup kind', () => {
+		const o = transport.classifySubmitResponse(400, {
+			title: 'Transaction Failed',
+			extras: { result_codes: { transaction: 'tx_bad_seq' } },
+		});
+		expect(o.kind).toBe('tx_bad_seq');
+		expect(UNCERTAIN_SUBMIT_KINDS.includes(o.kind)).toBe(true);
+	});
+
+	it('serializes extras objects in the message', () => {
+		const o = transport.classifySubmitResponse(400, {
+			title: 'Transaction Failed',
+			extras: { result_codes: { transaction: 'tx_failed' } },
+		});
+		expect(o.message).not.toContain('[object Object]');
+		expect(o.message).toContain('result_codes');
+	});
+});
+
+describe('submit form encoding', () => {
+	it('POSTs application/x-www-form-urlencoded with tx=', async () => {
+		const httpRequest = makeHttpMock(async (opts) => {
+			expect(opts.method).toBe('POST');
+			expect(opts.json).toBe(false);
+			expect(String((opts.headers as Record<string, string>)['Content-Type'])).toContain(
+				'application/x-www-form-urlencoded',
+			);
+			expect(typeof opts.body).toBe('string');
+			expect(String(opts.body).startsWith('tx=')).toBe(true);
+			return {
+				statusCode: 400,
+				body: {
+					type: 'https://stellar.org/horizon-errors/transaction_malformed',
+					title: 'Transaction Malformed',
+				},
+				headers: {},
+			};
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const outcome = await transport.submitTransactionXdr('AAAA');
+		expect(outcome.kind).toBe('transaction_malformed');
+		expect(httpRequest).toHaveBeenCalledOnce();
+	});
+});
+
+describe('checkPaid inbound and issuer', () => {
+	it('matches Horizon-shaped create_account (no asset_type) with trailing-zero amount', async () => {
+		const httpRequest = makeHttpMock(async () => ({
+			_embedded: {
+				records: [
+					{
+						type: 'create_account',
+						account: 'GTEST',
+						funder: 'GFUNDER',
+						starting_balance: '10000.0000000',
+						transaction_successful: true,
+						transaction: {},
+					},
+				],
+			},
+		}));
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const result = await transport.checkPaid({
+			accountId: 'GTEST',
+			amount: '10000',
+			assetCode: 'XLM',
+		});
+		expect(result.paid).toBe(true);
+	});
+
+	it('rejects outbound payment with the same amount', async () => {
+		const httpRequest = makeHttpMock(async () => ({
+			_embedded: {
+				records: [
+					{
+						type: 'payment',
+						from: 'GTEST',
+						to: 'GOTHER',
+						amount: '10.0000000',
+						transaction_successful: true,
+						asset_type: 'native',
+						transaction: {},
+					},
+				],
+			},
+		}));
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const result = await transport.checkPaid({
+			accountId: 'GTEST',
+			amount: '10',
+			assetCode: 'XLM',
+		});
+		expect(result.paid).toBe(false);
+	});
+
+	it('rejects credit asset_code XLM when native is wanted', async () => {
+		const httpRequest = makeHttpMock(async () => ({
+			_embedded: {
+				records: [
+					{
+						type: 'payment',
+						from: 'GSEND',
+						to: 'GTEST',
+						amount: '1.0000000',
+						asset_type: 'credit_alphanum4',
+						asset_code: 'XLM',
+						asset_issuer: 'GEVIL',
+						transaction_successful: true,
+						transaction: {},
+					},
+				],
+			},
+		}));
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const result = await transport.checkPaid({
+			accountId: 'GTEST',
+			amount: '1',
+			assetCode: 'XLM',
+		});
+		expect(result.paid).toBe(false);
+	});
+
+	it('skips account_merge (Horizon has no amount)', async () => {
+		const httpRequest = makeHttpMock(async () => ({
+			_embedded: {
+				records: [
+					{
+						type: 'account_merge',
+						account: 'GOLD',
+						into: 'GTEST',
+						transaction_successful: true,
+						transaction: {},
+					},
+				],
+			},
+		}));
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const result = await transport.checkPaid({
+			accountId: 'GTEST',
+			amount: '1',
+			assetCode: 'XLM',
+		});
+		expect(result.paid).toBe(false);
+	});
+
+	it('throws when non-native asset lacks issuer', async () => {
+		const transport = new HorizonTransport({
+			httpRequest: async () => ({}),
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		await expect(
+			transport.checkPaid({
+				accountId: 'GTEST',
+				amount: '1',
+				assetCode: 'USDC',
+			}),
+		).rejects.toMatchObject({ kind: 'invalid_asset' });
+	});
+
+	it('matches credit asset case-sensitively for the given issuer', async () => {
+		const httpRequest = makeHttpMock(async () => ({
+			_embedded: {
+				records: [
+					{
+						type: 'payment',
+						from: 'GSEND',
+						to: 'GTEST',
+						amount: '1.0000000',
+						asset_type: 'credit_alphanum4',
+						asset_code: 'USDC',
+						asset_issuer: 'GISSUER1',
+						transaction_successful: true,
+						transaction: {},
+					},
+					{
+						type: 'payment',
+						from: 'GSEND',
+						to: 'GTEST',
+						amount: '1.0000000',
+						asset_type: 'credit_alphanum4',
+						asset_code: 'USDC',
+						asset_issuer: 'GISSUER2',
+						transaction_successful: true,
+						transaction: {},
+					},
+				],
+			},
+		}));
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const missCase = await transport.checkPaid({
+			accountId: 'GTEST',
+			amount: '1',
+			assetCode: 'usdc',
+			assetIssuer: 'GISSUER2',
+		});
+		expect(missCase.paid).toBe(false);
+		const result = await transport.checkPaid({
+			accountId: 'GTEST',
+			amount: '1',
+			assetCode: 'USDC',
+			assetIssuer: 'GISSUER2',
+		});
+		expect(result.paid).toBe(true);
+		expect(result.match?.asset_issuer).toBe('GISSUER2');
+	});
+
+	it('rejects zero amount; requires memoType; rejects memo id when text wanted', async () => {
+		const transport = new HorizonTransport({
+			httpRequest: async () => ({}),
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		await expect(
+			transport.checkPaid({ accountId: 'GTEST', amount: '0', assetCode: 'XLM' }),
+		).rejects.toMatchObject({ kind: 'invalid_amount' });
+		await expect(
+			transport.checkPaid({
+				accountId: 'GTEST',
+				amount: '1',
+				assetCode: 'XLM',
+				memo: '123',
+			}),
+		).rejects.toMatchObject({ kind: 'invalid_memo' });
+
+		const httpRequest = makeHttpMock(async () => ({
+			_embedded: {
+				records: [
+					{
+						type: 'payment',
+						from: 'GSEND',
+						to: 'GTEST',
+						amount: '1.0000000',
+						asset_type: 'native',
+						transaction_successful: true,
+						transaction: { memo: '123', memo_type: 'id' },
+					},
+				],
+			},
+		}));
+		const t2 = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const miss = await t2.checkPaid({
+			accountId: 'GTEST',
+			amount: '1',
+			assetCode: 'XLM',
+			memo: '123',
+			memoType: 'text',
+		});
+		expect(miss.paid).toBe(false);
+		const hit = await t2.checkPaid({
+			accountId: 'GTEST',
+			amount: '1',
+			assetCode: 'XLM',
+			memo: '123',
+			memoType: 'id',
+		});
+		expect(hit.paid).toBe(true);
+	});
+
+	it('matches invoke_host_function SAC transfers and nets same-op clawback', async () => {
+		const httpRequest = makeHttpMock(async () => ({
+			_embedded: {
+				records: [
+					{
+						type: 'invoke_host_function',
+						transaction_successful: true,
+						asset_balance_changes: [
+							{
+								type: 'transfer',
+								from: 'GSEND',
+								to: 'GTEST',
+								amount: '0.2000000',
+								asset_type: 'credit_alphanum4',
+								asset_code: 'USDC',
+								asset_issuer: 'GISSUER',
+							},
+						],
+						transaction: {},
+					},
+				],
+			},
+		}));
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const result = await transport.checkPaid({
+			accountId: 'GTEST',
+			amount: '0.2',
+			assetCode: 'USDC',
+			assetIssuer: 'GISSUER',
+		});
+		expect(result.paid).toBe(true);
+
+		const clawed = makeHttpMock(async () => ({
+			_embedded: {
+				records: [
+					{
+						type: 'invoke_host_function',
+						transaction_successful: true,
+						asset_balance_changes: [
+							{
+								type: 'transfer',
+								from: 'GSEND',
+								to: 'GTEST',
+								amount: '10.0000000',
+								asset_type: 'credit_alphanum4',
+								asset_code: 'USDC',
+								asset_issuer: 'GISSUER',
+							},
+							{
+								type: 'clawback',
+								from: 'GTEST',
+								amount: '10.0000000',
+								asset_type: 'credit_alphanum4',
+								asset_code: 'USDC',
+								asset_issuer: 'GISSUER',
+							},
+						],
+						transaction: {},
+					},
+				],
+			},
+		}));
+		const t2 = new HorizonTransport({
+			httpRequest: clawed as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const net = await t2.checkPaid({
+			accountId: 'GTEST',
+			amount: '10',
+			assetCode: 'USDC',
+			assetIssuer: 'GISSUER',
+		});
+		expect(net.paid).toBe(false);
+	});
+});
+
+describe('pollPayments bootstrap', () => {
+	it('emits no records on first poll and stores cursor', async () => {
+		const httpRequest = makeHttpMock(async () => ({
+			_embedded: {
+				records: [{ paging_token: 'cursor-9', type: 'payment' }],
+			},
+		}));
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const first = await transport.pollPayments('GTEST', undefined);
+		expect(first.bootstrapped).toBe(true);
+		expect(first.records).toEqual([]);
+		expect(first.nextCursor).toBe('cursor-9');
+	});
+
+	it('bootstraps empty accounts with cursor 0 so later polls emit first payments', async () => {
+		const httpRequest = makeHttpMock(async () => ({
+			_embedded: { records: [] },
+		}));
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const first = await transport.pollPayments('GTEST', undefined);
+		expect(first.bootstrapped).toBe(true);
+		expect(first.records).toEqual([]);
+		expect(first.nextCursor).toBe('0');
+	});
+});
+
+describe('account ref / hash helpers', () => {
+	it('decodes muxed M address to G + id', () => {
+		const kp = sdk.Keypair.random();
+		const mux = new sdk.MuxedAccount(new sdk.Account(kp.publicKey(), '0'), '42');
+		const ref = resolveAccountRef(mux.accountId());
+		expect(ref.horizonAccountId).toBe(kp.publicKey());
+		expect(ref.muxedId).toBe('42');
+		expect(ref.muxedAddress).toBe(mux.accountId());
+	});
+
+	it('assertTxHash normalizes and rejects garbage', () => {
+		const hex = 'ab'.repeat(32);
+		expect(assertTxHash(`0x${hex.toUpperCase()}`)).toBe(hex);
+		expect(() => assertTxHash('short')).toThrow(/Invalid transaction hash/);
+	});
+
+	it('fee-bump lookup hash is the inner hash', () => {
+		const kp = sdk.Keypair.random();
+		const feeKp = sdk.Keypair.random();
+		const dest = sdk.Keypair.random().publicKey();
+		const account = new sdk.Account(kp.publicKey(), '1');
+		const inner = new sdk.TransactionBuilder(account, {
+			fee: '100',
+			networkPassphrase: sdk.Networks.TESTNET,
+			timebounds: { minTime: 1, maxTime: 2000000000 },
+		})
+			.addOperation(
+				sdk.Operation.payment({
+					destination: dest,
+					asset: sdk.Asset.native(),
+					amount: '1',
+				}),
+			)
+			.build();
+		inner.sign(kp);
+		const bump = sdk.TransactionBuilder.buildFeeBumpTransaction(
+			feeKp,
+			'300',
+			inner,
+			sdk.Networks.TESTNET,
+		);
+		bump.sign(feeKp);
+		const { envelopeHash, lookupHash } = hashesFromXdr(bump.toXDR(), sdk.Networks.TESTNET);
+		expect(lookupHash).toBe(Buffer.from(inner.hash()).toString('hex'));
+		expect(envelopeHash).toBe(Buffer.from(bump.hash()).toString('hex'));
+		expect(envelopeHash).not.toBe(lookupHash);
+		expect(hashFromXdr(bump.toXDR(), sdk.Networks.TESTNET)).toBe(envelopeHash);
+	});
+});
+
+describe('SEP-29 from XDR', () => {
+	it('extracts destination and memo from a payment XDR', () => {
+		const { xdr, destination, passphrase } = buildPaymentXdr({ withMemo: true });
+		const check = extractMemoCheckFromXdr(xdr, passphrase);
+		expect(check.hasMemo).toBe(true);
+		expect(check.destinations).toContain(destination);
+	});
+
+	it('extracts createAccount destinations for SEP-29', () => {
+		const kp = sdk.Keypair.random();
+		const destination = sdk.Keypair.random().publicKey();
+		const account = new sdk.Account(kp.publicKey(), '1');
+		const tx = new sdk.TransactionBuilder(account, {
+			fee: '100',
+			networkPassphrase: sdk.Networks.TESTNET,
+			timebounds: { minTime: 1, maxTime: 2000000000 },
+		})
+			.addOperation(
+				sdk.Operation.createAccount({ destination, startingBalance: '10' }),
+			)
+			.build();
+		tx.sign(kp);
+		const check = extractMemoCheckFromXdr(tx.toXDR(), sdk.Networks.TESTNET);
+		expect(check.destinations).toContain(destination);
+	});
+
+	it('blocks submit when destination requires memo and XDR has none', async () => {
+		const { xdr, destination, passphrase } = buildPaymentXdr({ withMemo: false });
+		const httpRequest = makeHttpMock(async (opts) => {
+			const url = String(opts.url);
+			if (url.endsWith('stellar.org/') || url.endsWith('stellar.org')) {
+				return { network_passphrase: passphrase };
+			}
+			if (url.includes(`/accounts/${destination}`)) {
+				return {
+					data: { 'config.memo_required': 'MQ==' },
+					data_attr: {},
+				};
+			}
+			throw new Error(`unexpected url ${url}`);
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		await expect(
+			transport.submitAndResolve(xdr, { networkPassphrase: passphrase }),
+		).rejects.toBeInstanceOf(MemoRequiredError);
+	});
+
+	it('continues when destination account is 404', async () => {
+		const { xdr, destination, passphrase } = buildPaymentXdr({ withMemo: false });
+		const httpRequest = makeHttpMock(async (opts) => {
+			const url = String(opts.url);
+			if (url.endsWith('stellar.org/') || url.endsWith('stellar.org')) {
+				return { network_passphrase: passphrase };
+			}
+			if (url.includes(`/accounts/${destination}`)) {
+				const err = new Error('Not Found') as Error & { statusCode: number };
+				err.statusCode = 404;
+				throw err;
+			}
+			if (url.endsWith('/transactions') && opts.method === 'POST') {
+				return {
+					statusCode: 400,
+					body: {
+						type: 'https://stellar.org/horizon-errors/transaction_malformed',
+						title: 'Transaction Malformed',
+					},
+					headers: {},
+				};
+			}
+			throw new Error(`unexpected url ${url}`);
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const result = await transport.submitAndResolve(xdr, {
+			networkPassphrase: passphrase,
+		});
+		expect(result.submit.kind).toBe('transaction_malformed');
+		expect(result.settled).toBe(false);
+		expect(result.derivedHash).toBe(hashFromXdr(xdr, passphrase));
+	});
+
+	it('refuses submit when Horizon network_passphrase mismatches credential', async () => {
+		const { xdr, passphrase } = buildPaymentXdr({ withMemo: true });
+		const httpRequest = makeHttpMock(async () => ({
+			network_passphrase: 'Public Global Stellar Network ; September 2015',
+		}));
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		await expect(
+			transport.submitAndResolve(xdr, { networkPassphrase: passphrase }),
+		).rejects.toMatchObject({ kind: 'network_mismatch' });
+	});
+});
+
+describe('hash binding to XDR', () => {
+	it('throws hash_mismatch when expectedHash differs', async () => {
+		const { xdr, passphrase } = buildPaymentXdr({ withMemo: true });
+		const transport = new HorizonTransport({
+			httpRequest: async () => ({ network_passphrase: passphrase }),
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		await expect(
+			transport.submitAndResolve(xdr, {
+				networkPassphrase: passphrase,
+				expectedHash: '00'.repeat(32),
+			}),
+		).rejects.toMatchObject({ kind: 'hash_mismatch' });
+	});
+
+	it('looks up the derived hash on uncertain outcomes', async () => {
+		const { xdr, hash, destination, passphrase } = buildPaymentXdr({ withMemo: false });
+		const derived = hashFromXdr(xdr, passphrase);
+		expect(derived).toBe(hash);
+
+		const httpRequest = makeHttpMock(async (opts) => {
+			const url = String(opts.url);
+			if (url.endsWith('stellar.org/') || url.endsWith('stellar.org')) {
+				return { network_passphrase: passphrase };
+			}
+			if (url.includes(`/accounts/${destination}`)) {
+				const err = new Error('Not Found') as Error & { statusCode: number };
+				err.statusCode = 404;
+				throw err;
+			}
+			if (url.endsWith('/transactions') && opts.method === 'POST') {
+				return {
+					statusCode: 504,
+					body: { title: 'Timeout' },
+					headers: {},
+				};
+			}
+			if (url.includes(`/transactions/${derived}`)) {
+				return {
+					statusCode: 200,
+					body: { successful: true, hash: derived },
+					headers: {},
+				};
+			}
+			throw new Error(`unexpected url ${url}`);
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+			lookupAttempts: 1,
+			lookupDelayMs: 0,
+		});
+		const result = await transport.submitAndResolve(xdr, {
+			networkPassphrase: passphrase,
+			expectedHash: derived,
+		});
+		expect(result.submit.kind).toBe('timeout');
+		expect(result.lookup?.found).toBe(true);
+		expect(result.settled).toBe(true);
+		expect(result.derivedHash).toBe(derived);
+		expect(httpRequest.mock.calls.some((c) => String(c[0].url).includes(derived))).toBe(true);
+	});
+
+	it('maps async tx_status TRY_AGAIN_LATER', () => {
+		const transport = new HorizonTransport({
+			httpRequest: async () => ({}),
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const o = transport.classifySubmitResponse(503, { tx_status: 'TRY_AGAIN_LATER' });
+		expect(o.kind).toBe('try_again_later');
+	});
+});
+
+describe('lint-safe request errors', () => {
+	it('surfaces statusCode and JSON body from Axios-shaped failures', async () => {
+		const httpRequest = makeHttpMock(async () => {
+			const err = new Error('boom') as Error & {
+				response: { status: number; data: unknown };
+			};
+			err.response = { status: 503, data: { detail: 'unavailable' } };
+			throw err;
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		await expect(transport.getAccount('GTEST')).rejects.toMatchObject({
+			statusCode: 503,
+			kind: 'network_error',
+			body: { detail: 'unavailable' },
+		});
+		expect(HorizonTransportError).toBeTruthy();
+	});
+});

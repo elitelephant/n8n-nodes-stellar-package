@@ -1,0 +1,187 @@
+# Package CI: lint → build → check:xdr → test → scan.
+# Scanner: @n8n/scan-community-package 1.5.0 (devDependency). Local mode runs both
+# ESLint passes (source + published from `npm pack --dry-run`); it skips provenance
+# and attested-source until npm publish (listed in skippedChecks).
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: Lint · Build · XDR · Test · Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          # package.json engines.node is ">=24.0.0"; pin the CI major explicitly.
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Assert empty runtime dependencies
+        run: |
+          node -e "
+          const d = require('./package.json').dependencies;
+          if (!d || typeof d !== 'object' || Array.isArray(d)) {
+            console.error('dependencies must be an object');
+            process.exit(1);
+          }
+          const keys = Object.keys(d);
+          if (keys.length) {
+            console.error('dependencies must be empty, found:', keys.join(', '));
+            process.exit(1);
+          }
+          console.log('dependencies: {}');
+          "
+
+      - name: Assert no Horizon.Server / setTimeout in package source
+        run: |
+          node <<'EOF'
+          const { execFileSync } = require('node:child_process');
+          // Call-site only (comments that name the API are fine). Exclude the /base blob.
+          const roots = ['nodes', 'credentials', 'transport', 'bundled'];
+          const patterns = [
+            'Horizon\\.Server\\s*\\(',
+            'new\\s+Horizon\\.Server\\b',
+            '[^.]\\bsetTimeout\\s*\\(',
+            '[^.]\\bsetInterval\\s*\\(',
+          ];
+          let bad = false;
+          for (const root of roots) {
+            for (const pat of patterns) {
+              try {
+                const out = execFileSync(
+                  'grep',
+                  ['-RInE', '--exclude=stellar-base.js', '--exclude-dir=node_modules', pat, root],
+                  { encoding: 'utf8' },
+                );
+                if (out.trim()) {
+                  console.error(out.trim());
+                  bad = true;
+                }
+              } catch (e) {
+                // grep exit 1 = no matches
+                if (e.status !== 1) throw e;
+              }
+            }
+          }
+          if (bad) process.exit(1);
+          console.log('No Horizon.Server / setTimeout / setInterval calls in source globs');
+          EOF
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build (bundle + nodes; required before published-files scan)
+        run: npm run build
+
+      - name: XDR parity (bundled /base vs unbundled)
+        run: npm run check:xdr
+
+      - name: Fake Horizon suite
+        run: npm test
+
+      - name: Pack dry-run (published file set)
+        id: pack
+        run: |
+          set -euo pipefail
+          npm pack --dry-run --json > pack-dry-run.json
+          node <<'EOF'
+          const pack = require('./pack-dry-run.json');
+          const files = pack[0].files.map((f) => f.path);
+          const forbidden = files.filter((p) =>
+            /\.bak-/.test(p) ||
+            p.includes('node_modules/') ||
+            p.endsWith('.map') ||
+            p.endsWith('.meta.json') ||
+            p.endsWith('tsconfig.tsbuildinfo')
+          );
+          if (forbidden.length) {
+            console.error('Pack listing contains forbidden paths:\n' + forbidden.join('\n'));
+            process.exit(1);
+          }
+          console.log('pack files:', files.length);
+          console.log('filename:', pack[0].filename);
+          const fs = require('node:fs');
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `pack_files=${files.length}\n`);
+          EOF
+
+      - name: Scanner 1.5.0 both passes
+        run: npm run scan
+
+      - name: Assert scanner JSON passed
+        run: |
+          node -e "
+          const r = require('./scanner-result.json');
+          if (r.status !== 'passed') {
+            console.error('scanner status:', r.status);
+            process.exit(1);
+          }
+          const findings = r.findings || [];
+          if (findings.length) {
+            console.error('scanner findings:', JSON.stringify(findings, null, 2));
+            process.exit(1);
+          }
+          const skipped = r.skippedChecks || [];
+          const allowed = new Set(['provenance', 'source']);
+          for (const s of skipped) {
+            if (!allowed.has(s)) {
+              console.error('unexpected skippedCheck:', s);
+              process.exit(1);
+            }
+          }
+          console.log(JSON.stringify({ status: r.status, findings: findings.length, skippedChecks: skipped }, null, 2));
+          "
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo '## CI gate'
+            echo
+            echo "- Node: $(node -v)"
+            echo "- Pack files (dry-run): ${{ steps.pack.outputs.pack_files || 'n/a' }}"
+            if [ -f scanner-result.json ]; then
+              echo "- Scanner: \`$(jq -r .status scanner-result.json)\`"
+              echo "- skippedChecks: \`$(jq -c .skippedChecks scanner-result.json)\`"
+            fi
+            echo "- Commit: \`${GITHUB_SHA}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload scanner JSON
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scanner-result-${{ github.run_id }}
+          path: scanner-result.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload pack dry-run JSON
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pack-dry-run-${{ github.run_id }}
+          path: pack-dry-run.json
+          if-no-files-found: warn
+          retention-days: 30
