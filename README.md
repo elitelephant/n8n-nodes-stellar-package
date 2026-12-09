@@ -2,7 +2,7 @@
 
 Community nodes for [Stellar](https://stellar.org/) on [n8n](https://n8n.io/): **Stellar**, **Stellar Signer**, and **Stellar Trigger**.
 
-- npm: `@elitelephant/n8n-nodes-stellar` (version line starts at **0.0.1**; not on the registry until first publish)
+- npm: `@elitelephant/n8n-nodes-stellar` (version **0.0.1** on npm)
 - Repository: https://github.com/elitelephant/n8n-nodes-stellar-package
 
 ## Install (when published)
