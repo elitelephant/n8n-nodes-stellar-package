@@ -369,7 +369,7 @@ export function matchInvokeHostTransfer(
 
 /**
  * Horizon client replacement: all network I/O goes through n8n's httpRequest.
- * No @stellar/stellar-sdk Horizon.Server and no timer setTimeout in this module.
+ * It does not use the SDK's Horizon client or timer globals; delays use n8n's sleep.
  */
 export class HorizonTransport {
 	private readonly httpRequest: HttpRequestFn;

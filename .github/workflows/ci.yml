@@ -42,8 +42,12 @@ jobs:
         run: |
           node -e "
           const d = require('./package.json').dependencies;
+          if (d === undefined) {
+            console.log('dependencies: field absent');
+            process.exit(0);
+          }
           if (!d || typeof d !== 'object' || Array.isArray(d)) {
-            console.error('dependencies must be an object');
+            console.error('dependencies must be absent or an object');
             process.exit(1);
           }
           const keys = Object.keys(d);

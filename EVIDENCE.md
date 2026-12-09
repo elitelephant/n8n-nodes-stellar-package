@@ -10,7 +10,7 @@ npm: https://www.npmjs.com/package/@elitelephant/n8n-nodes-stellar
 | Evidence | Link / command |
 |---|---|
 | Scanner 0 findings (source + published file set) | CI: https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/48420377213 — or `npm ci && npm run build && npm run scan` |
-| Empty `dependencies` (repo) | `"dependencies": {}` in `package.json` |
+| Empty `dependencies` (repo) | No `dependencies` field in `package.json` (`npm pkg get dependencies` prints `{}` for a missing field) |
 | Empty `dependencies` (npm) | `npm view @elitelephant/n8n-nodes-stellar dependencies` → `{}` (measured 2026-12-09 on `@elitelephant/n8n-nodes-stellar@0.0.1`) |
 | No `Horizon.Server(` / `setTimeout(` / `setInterval(` call sites in package source | Search `nodes/`, `credentials/`, `transport/`, `bundled/` (exclude `stellar-base.js`); also asserted in CI |
 | SDK license + bundle explanation | `THIRD_PARTY_NOTICES.md`, `COMPLIANCE.md` |
