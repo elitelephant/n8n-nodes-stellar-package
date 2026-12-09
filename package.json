@@ -1,0 +1,71 @@
+{
+  "name": "@elitelephant/n8n-nodes-stellar",
+  "version": "0.1.0",
+  "description": "Stellar nodes for n8n: Horizon via n8n httpRequest; bundled SDK /base for XDR decode and hash (submit signed XDR; signing deferred)",
+  "keywords": [
+    "n8n-community-node-package",
+    "stellar",
+    "xlm",
+    "horizon"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "elitelephant",
+    "email": "45107222+elitelephant@users.noreply.github.com"
+  },
+  "homepage": "https://github.com/elitelephant/n8n-nodes-stellar-package",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/elitelephant/n8n-nodes-stellar-package.git"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "main": "index.js",
+  "scripts": {
+    "build": "tsc && node scripts/build-bundle.mjs",
+    "build:bundle": "node scripts/build-bundle.mjs",
+    "check:xdr": "node scripts/check-xdr-parity.mjs",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "scan": "scan-community-package . --output scanner-result.json",
+    "prepublishOnly": "npm run build"
+  },
+  "files": [
+    "dist",
+    "THIRD_PARTY_NOTICES.md",
+    "COMPLIANCE.md",
+    "LICENSE.md",
+    "index.js",
+    "!dist/**/*.map",
+    "!dist/**/*.meta.json",
+    "!dist/tsconfig.tsbuildinfo"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "strict": true,
+    "credentials": [
+      "dist/credentials/StellarApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/Stellar/Stellar.node.js",
+      "dist/nodes/StellarSigner/StellarSigner.node.js",
+      "dist/nodes/StellarTrigger/StellarTrigger.node.js"
+    ]
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@n8n/node-cli": "^1.4.2",
+    "@n8n/scan-community-package": "1.5.0",
+    "@stellar/stellar-sdk": "17.1.0",
+    "@types/node": "^24.0.0",
+    "esbuild": "0.28.2",
+    "eslint": "^9.32.0",
+    "n8n-workflow": "*",
+    "typescript": "~5.9.2",
+    "vitest": "^3.2.4"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  }
+}
