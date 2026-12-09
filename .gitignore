@@ -13,8 +13,7 @@ npm-debug.log*
 # Local history-less backups (do not commit)
 *.bak-*
 
-# Process / evidence notes stay out of this remote (kept privately outside the package git)
+# Process notes stay out of this remote (kept privately outside the package git)
 DECISIONS.md
 DISCLOSURE.md
-EVIDENCE.md
 pack-dry-run.json
