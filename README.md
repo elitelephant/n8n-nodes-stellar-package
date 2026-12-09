@@ -25,7 +25,7 @@ Credentials: Horizon URL + network passphrase (public network id, not a secret k
 
 ## Packaging
 
-- Runtime `dependencies` are empty (`{}`).
+- No runtime `dependencies`: `package.json` has no `dependencies` field.
 - `@stellar/stellar-sdk/base` **17.1.0** is bundled at build time (esbuild + `globalThis` shim; see `COMPLIANCE.md` / `THIRD_PARTY_NOTICES.md`).
 - Network I/O goes through n8n’s `httpRequest` (`HorizonTransport`), not the SDK Horizon client and not `setTimeout` / `setInterval` in package source.
 - CI: `.github/workflows/ci.yml` (lint → build → XDR parity → test → community scanner).

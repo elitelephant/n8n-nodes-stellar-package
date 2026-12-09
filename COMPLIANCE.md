@@ -6,7 +6,7 @@ This package ships a build-time bundle of `@stellar/stellar-sdk/base` 17.1.0 so 
 
 - Entry: `bundled/entry.js` → `dist/bundled/stellar-base.js`
 - Tool: esbuild `0.28.2`, `platform: node`, `format: cjs`, `bundle: true`
-- SDK is a `devDependency` only. `package.json` declares `"dependencies": {}` explicitly.
+- SDK is a `devDependency` only. `package.json` has no `dependencies` field.
 
 ## Layout (scanner source pass)
 
