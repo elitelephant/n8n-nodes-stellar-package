@@ -1,6 +1,6 @@
 {
   "name": "@elitelephant/n8n-nodes-stellar",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Stellar nodes for n8n: Horizon via n8n httpRequest; bundled SDK /base for XDR decode and hash (submit signed XDR; signing deferred)",
   "keywords": [
     "n8n-community-node-package",
