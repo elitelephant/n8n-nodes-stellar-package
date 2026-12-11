@@ -1,0 +1,299 @@
+import {
+	Account,
+	Asset,
+	Memo,
+	Operation,
+	StrKey,
+	TransactionBuilder,
+	type StellarAccount,
+	type StellarAsset,
+} from '../bundled/stellarBase';
+import { amountToStroops, HorizonTransport } from './horizonTransport';
+import { HorizonTransportError, type HorizonJson } from './types';
+
+/** SEP-29 value "1" as Horizon base64. */
+const MEMO_REQUIRED_DATA_VALUE = 'MQ==';
+const MEMO_REQUIRED_DATA_KEY = 'config.memo_required';
+const MEMO_TEXT_MAX_BYTES = 28;
+
+export interface BuildPaymentParams {
+	sourceAccount: string;
+	destination: string;
+	amount: string;
+	assetCode?: string;
+	assetIssuer?: string;
+	/** Optional text memo (UTF-8, max 28 bytes). */
+	memo?: string;
+	/** Seconds the network accepts the tx after build (default 300). */
+	timeLimitSeconds?: number;
+	networkPassphrase: string;
+	/** Inclusive fee in stroops; default from HorizonTransport.suggestFee(1). */
+	fee?: string;
+}
+
+export interface BuildPaymentResult {
+	transactionXdr: string;
+	hash: string;
+	source: string;
+	destination: string;
+	amount: string;
+	asset: string;
+	fee: string;
+	sequence: string;
+	memo: string | null;
+	memoRequired: boolean;
+}
+
+/** Cached source Account objects so multi-item runs advance sequence in order. */
+export type SourceAccountCache = Map<string, StellarAccount>;
+
+function asRecord(value: unknown): HorizonJson {
+	if (value && typeof value === 'object' && !Array.isArray(value)) {
+		return value as HorizonJson;
+	}
+	return {};
+}
+
+function isNativeAssetCode(code: string | undefined): boolean {
+	if (code == null) return true;
+	const c = code.trim().toUpperCase();
+	return c === '' || c === 'XLM' || c === 'NATIVE';
+}
+
+function parseAsset(
+	assetCode: string | undefined,
+	assetIssuer: string | undefined,
+): { asset: StellarAsset; name: string } {
+	const code = (assetCode ?? 'XLM').trim() || 'XLM';
+	const issuer = (assetIssuer ?? '').trim();
+	if (isNativeAssetCode(code)) {
+		if (issuer) {
+			throw new HorizonTransportError(
+				'Asset Issuer must be empty when Asset Code is XLM/native',
+				{ kind: 'invalid_asset' },
+			);
+		}
+		return { asset: Asset.native(), name: 'XLM' };
+	}
+	if (!issuer) {
+		throw new HorizonTransportError(
+			'Asset Issuer is required when Asset Code is not XLM/native',
+			{ kind: 'invalid_asset' },
+		);
+	}
+	if (!StrKey.isValidEd25519PublicKey(issuer)) {
+		throw new HorizonTransportError(`Invalid asset issuer: ${issuer}`, {
+			kind: 'invalid_asset',
+		});
+	}
+	let asset: StellarAsset | undefined;
+	let assetError: unknown;
+	try {
+		asset = new Asset(code, issuer);
+	} catch (error) {
+		assetError = error;
+	}
+	if (asset !== undefined) {
+		return { asset, name: `${asset.getCode()}:${asset.getIssuer()}` };
+	}
+	throw new HorizonTransportError(
+		assetError instanceof Error ? assetError.message : `Invalid asset: ${code}:${issuer}`,
+		{ kind: 'invalid_asset' },
+	);
+}
+
+function requireGAccount(value: string, field: string): string {
+	const id = value.trim();
+	if (!id || !StrKey.isValidEd25519PublicKey(id)) {
+		throw new HorizonTransportError(
+			`${field} must be a valid G-address (muxed M-addresses are out of scope for Build)`,
+			{ kind: field === 'Destination' ? 'invalid_destination' : 'invalid_account' },
+		);
+	}
+	return id;
+}
+
+function readTextMemo(value: string | undefined): string | undefined {
+	if (value == null) return undefined;
+	const memo = value.trim() === '' ? undefined : value;
+	if (memo === undefined) return undefined;
+	if (Buffer.byteLength(memo, 'utf8') > MEMO_TEXT_MAX_BYTES) {
+		throw new HorizonTransportError(
+			`Memo is longer than ${MEMO_TEXT_MAX_BYTES} bytes (UTF-8)`,
+			{ kind: 'invalid_memo' },
+		);
+	}
+	return memo;
+}
+
+function normalizePaymentAmount(amount: string): string {
+	const stroops = amountToStroops(amount);
+	if (stroops <= 0n) {
+		throw new HorizonTransportError('Amount must be greater than zero', {
+			kind: 'invalid_amount',
+		});
+	}
+	const whole = stroops / 10_000_000n;
+	const frac = (stroops % 10_000_000n).toString().padStart(7, '0').replace(/0+$/, '');
+	return frac.length > 0 ? `${whole.toString()}.${frac}` : whole.toString();
+}
+
+function accountRequiresMemo(account: HorizonJson): boolean {
+	const dataAttr = asRecord(account.data_attr);
+	const data = asRecord(account.data);
+	const flag = dataAttr[MEMO_REQUIRED_DATA_KEY] ?? data[MEMO_REQUIRED_DATA_KEY];
+	return flag === MEMO_REQUIRED_DATA_VALUE || flag === '1';
+}
+
+function destinationCanReceive(
+	account: HorizonJson,
+	receiverId: string,
+	asset: StellarAsset,
+	assetName: string,
+): boolean {
+	if (asset.isNative() || assetName === 'XLM') return true;
+	if (asset.getIssuer() === receiverId) return true;
+	const balances = account.balances;
+	if (!Array.isArray(balances)) return false;
+	for (const raw of balances) {
+		const line = asRecord(raw);
+		if (line.asset_type === 'native') continue;
+		const code = line.asset_code != null ? String(line.asset_code) : '';
+		const lineIssuer = line.asset_issuer != null ? String(line.asset_issuer).trim() : '';
+		if (`${code}:${lineIssuer}` === assetName) return true;
+	}
+	return false;
+}
+
+async function loadAccountOrThrow(
+	transport: HorizonTransport,
+	accountId: string,
+	missingKind: 'account_not_found' | 'destination_not_found',
+	missingMessage: string,
+): Promise<HorizonJson> {
+	let account: HorizonJson | undefined;
+	let caught: unknown;
+	try {
+		account = await transport.getAccount(accountId);
+	} catch (error) {
+		caught = error;
+	}
+	if (account !== undefined) {
+		return account;
+	}
+	if (caught instanceof HorizonTransportError && caught.statusCode === 404) {
+		throw new HorizonTransportError(missingMessage, {
+			kind: missingKind,
+			statusCode: 404,
+			body: caught.body,
+		});
+	}
+	if (caught instanceof HorizonTransportError) {
+		throw caught;
+	}
+	throw new HorizonTransportError(
+		caught instanceof Error ? caught.message : 'Horizon request failed',
+		{ kind: 'network_error' },
+	);
+}
+
+/**
+ * Build one unsigned payment (native XLM or issued asset) via HorizonTransport + bundled /base.
+ * Does not sign. Destination muxed addresses are refused (out of Shine-Build scope).
+ */
+export async function buildPayment(
+	transport: HorizonTransport,
+	params: BuildPaymentParams,
+	sourceCache?: SourceAccountCache,
+): Promise<BuildPaymentResult> {
+	const sourceAccount = requireGAccount(params.sourceAccount, 'Source Account');
+	const destination = requireGAccount(params.destination, 'Destination');
+	const amount = normalizePaymentAmount(params.amount);
+	const { asset, name: assetName } = parseAsset(params.assetCode, params.assetIssuer);
+	const memo = readTextMemo(params.memo);
+	const timeLimit = params.timeLimitSeconds ?? 300;
+	if (!Number.isFinite(timeLimit) || !Number.isInteger(timeLimit) || timeLimit < 1) {
+		throw new HorizonTransportError(
+			'Time Limit (Seconds) must be a whole number of seconds, 1 or more',
+			{ kind: 'invalid_time_bounds' },
+		);
+	}
+	const passphrase = params.networkPassphrase.trim();
+	if (!passphrase) {
+		throw new HorizonTransportError('Network passphrase is required', {
+			kind: 'network_mismatch',
+		});
+	}
+
+	let sourceSdkAccount = sourceCache?.get(sourceAccount);
+	if (!sourceSdkAccount) {
+		const sourceRecord = await loadAccountOrThrow(
+			transport,
+			sourceAccount,
+			'account_not_found',
+			`Source account does not exist on Horizon: ${sourceAccount}`,
+		);
+		const sequence =
+			sourceRecord.sequence != null ? String(sourceRecord.sequence) : '';
+		if (!sequence) {
+			throw new HorizonTransportError(
+				`Source account response missing sequence: ${sourceAccount}`,
+				{ kind: 'account_not_found', body: sourceRecord },
+			);
+		}
+		sourceSdkAccount = new Account(sourceAccount, sequence);
+		sourceCache?.set(sourceAccount, sourceSdkAccount);
+	}
+
+	const destinationRecord = await loadAccountOrThrow(
+		transport,
+		destination,
+		'destination_not_found',
+		`Destination account does not exist on Horizon: ${destination}`,
+	);
+	if (!destinationCanReceive(destinationRecord, destination, asset, assetName)) {
+		throw new HorizonTransportError(`Destination has no trustline for ${assetName}`, {
+			kind: 'no_trustline',
+		});
+	}
+	const memoRequired = accountRequiresMemo(destinationRecord);
+	if (memoRequired && memo === undefined) {
+		throw new HorizonTransportError(
+			`SEP-29: destination ${destination} requires a memo (config.memo_required); nothing was built`,
+			{ kind: 'memo_required' },
+		);
+	}
+
+	const fee = params.fee?.trim() || (await transport.suggestFee(1));
+	const now = Math.floor(Date.now() / 1000);
+	const timebounds = transport.makeTimeBounds(now, now + timeLimit);
+
+	const builder = new TransactionBuilder(sourceSdkAccount, {
+		fee,
+		networkPassphrase: passphrase,
+		timebounds,
+	}).addOperation(
+		Operation.payment({
+			destination,
+			asset,
+			amount,
+		}),
+	);
+	if (memo !== undefined) {
+		builder.addMemo(Memo.text(memo));
+	}
+	const transaction = builder.build();
+
+	return {
+		transactionXdr: transaction.toXDR(),
+		hash: Buffer.from(transaction.hash()).toString('hex'),
+		source: sourceAccount,
+		destination,
+		amount,
+		asset: assetName,
+		fee: String(transaction.fee),
+		sequence: String(transaction.sequence),
+		memo: memo ?? null,
+		memoRequired,
+	};
+}

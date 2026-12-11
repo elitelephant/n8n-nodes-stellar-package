@@ -2,7 +2,8 @@
 
 Community nodes for [Stellar](https://stellar.org/) on [n8n](https://n8n.io/): **Stellar**, **Stellar Signer**, and **Stellar Trigger**.
 
-- npm: `@elitelephant/n8n-nodes-stellar` (**0.0.1** on npm; repo may be ahead)
+- npm published: `@elitelephant/n8n-nodes-stellar` **0.0.2** (signing still deferred on that cut)
+- This checkout: **0.0.3** local (Build Payment + within-policy Sign + refuse; **not** published; **not** `0.1.0`)
 - Repository: https://github.com/elitelephant/n8n-nodes-stellar-package
 
 ## Install
@@ -11,17 +12,26 @@ Community nodes for [Stellar](https://stellar.org/) on [n8n](https://n8n.io/): *
 npm install @elitelephant/n8n-nodes-stellar
 ```
 
-Or install from the community nodes UI in n8n using that package name. Latest published version is on npm; this repo may be ahead (see `package.json` / `EVIDENCE.md`).
+Or install from the community nodes UI in n8n using that package name. That installs the **published** npm cut (**0.0.2** today). For Build + Sign + refuse, use this repo’s **0.0.3** local build (see `package.json` / `EVIDENCE.md`). Do not treat local 0.0.3 as published.
 
 ## Nodes
 
 | Node | Role |
 |---|---|
-| **Stellar** | Horizon reads and Check Paid (and related account/payment operations). No secret key. |
-| **Stellar Signer** | Submits a **signed** transaction XDR to Horizon (form-urlencoded). Does not hold a secret key or sign. |
+| **Stellar** | Horizon reads, Check Paid, and **Build Payment** (unsigned XDR for native XLM or issued assets). No secret key. |
+| **Stellar Signer** | **Sign** within `stellarWalletApi` policy (bundled `/base`; optional Horizon submit). **Submit** already-signed XDR via `stellarApi` (no wallet secret). |
 | **Stellar Trigger** | Polls Horizon for **inbound** payments to an account and emits new ones. |
 
-Credentials: Horizon URL + network passphrase (public network id, not a secret key). Passphrase must match the Horizon network.
+Credentials: `stellarApi` (Horizon URL + network passphrase; no secret) for read/build/submit-signed; `stellarWalletApi` (secret + policy + Horizon) for Sign. Passphrase must match the Horizon network.
+
+## Build Payment
+
+- UI path: Resource **Payment** › Operation **Build**.
+- Builds one **unsigned** payment per item (native XLM or credit asset with issuer). Output includes `transactionXdr`, `hash`, `source`, `destination`, `amount`, `asset`, plus fee/sequence/memo helpers for Agents.
+- Fee from Horizon `fee_stats` via `suggestFee`; time bounds via `makeTimeBounds` (Time Limit seconds, default 300).
+- Requires existing source and destination G-accounts. Issued assets require a destination trustline (issuer exempt). SEP-29 `memo_required` destinations need a text memo.
+- Muxed M-addresses, Batch, Account Create, and SEP-7 are **not** included.
+- This node never holds a secret; hand the unsigned XDR to **Stellar Signer › Sign**.
 
 ## Packaging
 
@@ -52,6 +62,14 @@ First poll stores the newest paging token, or `0` when the account has no paymen
 - Fee-bumps look up the **inner** hash. An optional UI hash may be inner or envelope; it must match the hash derived from the XDR or submit is refused.
 - SEP-29 (muxed destination) is applied from the XDR when required.
 
+## Sign (policy + Keypair)
+
+- UI path: Operation **Sign** with credential `stellarWalletApi`.
+- Before any signing: emptiness **B** (Maximum Amounts or Allowed Destinations empty) → refuse on every path (**1D**, including human and AI-tool). Stable English *why* in the error message.
+- Tool detection (**2B+C**): `isToolExecution() || name.endsWith('Tool') || rewireOutputLogTo === 'ai_tool'` when reachable (does not soften 1D refuse).
+- After emptiness PASS: decode unsigned XDR → within-policy checks (operations, amounts, assets, destinations, fee) → `Keypair.sign` via bundled `/base`. Optional **Submit to Horizon** uses the wallet credential Horizon URL.
+- Outputs `signedXdr`, `hash`, `publicKey` — never `secretKey` / seed. Submit of already-signed XDR stays on `stellarApi` without a wallet secret.
+
 ## Develop
 
 ```bash
@@ -63,6 +81,11 @@ npm test
 npm run scan
 ```
 
-## Not included yet
+## Not included yet / not claimed
 
-Secret-key signing inside the Signer, credential policy / AI-tool refuse rules, and npm publish from CI.
+- Batch / Account Create / SEP-7 / muxed Build extras / Sign Message
+- Live Testnet Agent QA evidence (deferred; no agreed Testnet key location used yet)
+- Mainnet payment evidence
+- npm publish of **0.0.3**
+- npm publish from CI / Trusted Publisher / provenance attestations (`publish.yml` stays `if: false`; local `scan` skips provenance + attested-source)
+- Tag **0.1.0** / Deliverable 2 complete (SOW PDF §6 rows still open)

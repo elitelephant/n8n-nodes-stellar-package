@@ -6,12 +6,17 @@ import type {
 } from 'n8n-workflow';
 import { NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
-import { HorizonTransport, HorizonTransportError } from '../../transport';
+import {
+	buildPayment,
+	HorizonTransport,
+	HorizonTransportError,
+	type SourceAccountCache,
+} from '../../transport';
 import { bridgeHttpRequest } from '../helpers/httpRequestBridge';
 import { throwHorizonNodeApiError } from '../helpers/nodeApiError';
 
 /**
- * Stellar read node wired to HorizonTransport.
+ * Stellar node wired to HorizonTransport: reads + unsigned Payment › Build.
  * Does not hold a secret key. usableAsTool is set for the n8n community scanner.
  */
 export class Stellar implements INodeType {
@@ -22,7 +27,8 @@ export class Stellar implements INodeType {
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{$parameter["operation"]}}',
-		description: 'Read Stellar accounts and payments through n8n httpRequest',
+		description:
+			'Read Stellar accounts/payments and build unsigned payment XDR through n8n httpRequest',
 		defaults: {
 			name: 'Stellar',
 		},
@@ -37,26 +43,95 @@ export class Stellar implements INodeType {
 		],
 		properties: [
 			{
+				displayName: 'Resource',
+				name: 'resource',
+				type: 'options',
+				noDataExpression: true,
+				options: [
+					{ name: 'Account', value: 'account' },
+					{ name: 'Network', value: 'network' },
+					{ name: 'Payment', value: 'payment' },
+					{ name: 'Transaction', value: 'transaction' },
+				],
+				default: 'account',
+			},
+			{
 				displayName: 'Operation',
 				name: 'operation',
 				type: 'options',
 				noDataExpression: true,
+				displayOptions: {
+					show: {
+						resource: ['account'],
+					},
+				},
 				options: [
+					{ name: 'Get', value: 'getAccount', action: 'Get an account' },
+					{
+						name: 'Get Payments',
+						value: 'getPayments',
+						action: 'Get payments for an account',
+					},
+				],
+				default: 'getAccount',
+			},
+			{
+				displayName: 'Operation',
+				name: 'operation',
+				type: 'options',
+				noDataExpression: true,
+				displayOptions: {
+					show: {
+						resource: ['payment'],
+					},
+				},
+				options: [
+					{
+						name: 'Build',
+						value: 'buildPayment',
+						action: 'Build an unsigned payment transaction',
+					},
 					{
 						name: 'Check Paid',
 						value: 'checkPaid',
 						action: 'Check whether account ID received a matching payment',
 					},
-					{ name: 'Get Account', value: 'getAccount', action: 'Get an account' },
-					{ name: 'Get Fee Stats', value: 'getFeeStats', action: 'Get fee stats' },
-					{ name: 'Get Payments', value: 'getPayments', action: 'Get payments for an account' },
+				],
+				default: 'buildPayment',
+			},
+			{
+				displayName: 'Operation',
+				name: 'operation',
+				type: 'options',
+				noDataExpression: true,
+				displayOptions: {
+					show: {
+						resource: ['transaction'],
+					},
+				},
+				options: [
 					{
-						name: 'Get Transaction',
+						name: 'Get',
 						value: 'getTransaction',
 						action: 'Get a transaction by hash',
 					},
 				],
-				default: 'getAccount',
+				default: 'getTransaction',
+			},
+			{
+				displayName: 'Operation',
+				name: 'operation',
+				type: 'options',
+				noDataExpression: true,
+				displayOptions: {
+					show: {
+						resource: ['network'],
+					},
+				},
+				options: [
+					{ name: 'Get Fee Stats', value: 'getFeeStats', action: 'Get fee stats' },
+				],
+				default: 'getFeeStats',
 			},
 			{
 				displayName: 'Account ID',
@@ -66,7 +141,40 @@ export class Stellar implements INodeType {
 				required: true,
 				displayOptions: {
 					show: {
+						resource: ['account', 'payment'],
 						operation: ['getAccount', 'getPayments', 'checkPaid'],
+					},
+				},
+			},
+			{
+				displayName: 'Source Account',
+				name: 'sourceAccount',
+				type: 'string',
+				default: '',
+				required: true,
+				placeholder: 'G…',
+				description:
+					'G-address that pays. Sequence comes from Horizon; Signer will use the matching secret later.',
+				displayOptions: {
+					show: {
+						resource: ['payment'],
+						operation: ['buildPayment'],
+					},
+				},
+			},
+			{
+				displayName: 'Destination',
+				name: 'destination',
+				type: 'string',
+				default: '',
+				required: true,
+				placeholder: 'G…',
+				description:
+					'G-address that receives the payment. Must already exist. Muxed M-addresses are out of scope.',
+				displayOptions: {
+					show: {
+						resource: ['payment'],
+						operation: ['buildPayment'],
 					},
 				},
 			},
@@ -78,6 +186,7 @@ export class Stellar implements INodeType {
 				required: true,
 				displayOptions: {
 					show: {
+						resource: ['transaction'],
 						operation: ['getTransaction'],
 					},
 				},
@@ -88,10 +197,12 @@ export class Stellar implements INodeType {
 				type: 'string',
 				default: '',
 				required: true,
-				description: 'Exact amount received (stroop-precise; up to 7 decimals)',
+				description:
+					'For Check Paid: exact amount received (stroop-precise). For Build: how much to send (up to 7 decimals).',
 				displayOptions: {
 					show: {
-						operation: ['checkPaid'],
+						resource: ['payment'],
+						operation: ['checkPaid', 'buildPayment'],
 					},
 				},
 			},
@@ -103,7 +214,8 @@ export class Stellar implements INodeType {
 				description: 'Use XLM or native for lumens; otherwise the credit asset code',
 				displayOptions: {
 					show: {
-						operation: ['checkPaid'],
+						resource: ['payment'],
+						operation: ['checkPaid', 'buildPayment'],
 					},
 				},
 			},
@@ -115,7 +227,8 @@ export class Stellar implements INodeType {
 				description: 'Required when Asset Code is not XLM/native',
 				displayOptions: {
 					show: {
-						operation: ['checkPaid'],
+						resource: ['payment'],
+						operation: ['checkPaid', 'buildPayment'],
 					},
 				},
 			},
@@ -125,10 +238,11 @@ export class Stellar implements INodeType {
 				type: 'string',
 				default: '',
 				description:
-					'Optional. Empty = do not filter by memo (shared accounts may match the wrong payer). When set, Memo Type is required.',
+					'Check Paid: empty = no memo filter; when set, Memo Type is required. Build: optional text memo (max 28 UTF-8 bytes); required when destination publishes SEP-29 memo_required.',
 				displayOptions: {
 					show: {
-						operation: ['checkPaid'],
+						resource: ['payment'],
+						operation: ['checkPaid', 'buildPayment'],
 					},
 				},
 			},
@@ -146,7 +260,22 @@ export class Stellar implements INodeType {
 				description: 'Required when Memo is non-empty. Must match Horizon memo_type.',
 				displayOptions: {
 					show: {
+						resource: ['payment'],
 						operation: ['checkPaid'],
+					},
+				},
+			},
+			{
+				displayName: 'Time Limit (Seconds)',
+				name: 'timeLimit',
+				type: 'number',
+				default: 300,
+				description:
+					'How long after build the network accepts the transaction. Sign and submit before then, or build again.',
+				displayOptions: {
+					show: {
+						resource: ['payment'],
+						operation: ['buildPayment'],
 					},
 				},
 			},
@@ -158,6 +287,7 @@ export class Stellar implements INodeType {
 				description: 'Horizon page size for Check Paid (max useful ~200)',
 				displayOptions: {
 					show: {
+						resource: ['payment'],
 						operation: ['checkPaid'],
 					},
 				},
@@ -171,6 +301,7 @@ export class Stellar implements INodeType {
 					'Pages to scan newest-first. If exhausted without a match, result includes searchExhausted: true (not a hard node error).',
 				displayOptions: {
 					show: {
+						resource: ['payment'],
 						operation: ['checkPaid'],
 					},
 				},
@@ -183,11 +314,13 @@ export class Stellar implements INodeType {
 		const returnData: INodeExecutionData[] = [];
 		const credentials = await this.getCredentials('stellarApi');
 		const horizonUrl = String(credentials.horizonUrl ?? '');
+		const networkPassphrase = String(credentials.networkPassphrase ?? '');
 
 		const transport = new HorizonTransport({
 			httpRequest: bridgeHttpRequest(async (opts) => await this.helpers.httpRequest(opts as never)),
 			horizonUrl,
 		});
+		const sourceCache: SourceAccountCache = new Map();
 
 		for (let i = 0; i < items.length; i++) {
 			const operation = this.getNodeParameter('operation', i) as string;
@@ -207,6 +340,30 @@ export class Stellar implements INodeType {
 					json = await transport.getTransaction(hash);
 				} else if (operation === 'getFeeStats') {
 					json = await transport.getFeeStats();
+				} else if (operation === 'buildPayment') {
+					const sourceAccount = this.getNodeParameter('sourceAccount', i) as string;
+					const destination = this.getNodeParameter('destination', i) as string;
+					const amount = this.getNodeParameter('amount', i) as string;
+					const assetCode = this.getNodeParameter('assetCode', i) as string;
+					const assetIssuer = this.getNodeParameter('assetIssuer', i) as string;
+					const memo = this.getNodeParameter('memo', i) as string;
+					const timeLimit = this.getNodeParameter('timeLimit', i) as number;
+					json = await buildPayment(
+						transport,
+						{
+							sourceAccount,
+							destination,
+							amount,
+							assetCode,
+							assetIssuer,
+							memo,
+							timeLimitSeconds: Number.isFinite(timeLimit)
+								? Math.floor(timeLimit)
+								: 300,
+							networkPassphrase,
+						},
+						sourceCache,
+					);
 				} else if (operation === 'checkPaid') {
 					const accountId = this.getNodeParameter('accountId', i) as string;
 					const amount = this.getNodeParameter('amount', i) as string;
