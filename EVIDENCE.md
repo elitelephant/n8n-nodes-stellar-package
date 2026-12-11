@@ -12,7 +12,7 @@ Tag freeze: `v0.0.1`.
 
 | Evidence | Link / command |
 |---|---|
-| Scanner 0 findings (source + published file set) | CI: https://github.com/elitelephant/n8n-nodes-stellar-package/actions/workflows/ci.yml — or `npm ci && npm run build && npm run scan` |
+| Scanner 0 findings (source + published file set) | Tip CI `cb0ba3d`: https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/48849342231 — or `npm run ci` |
 | Empty runtime dependencies (repo) | No `dependencies` field in `package.json` |
 | Empty runtime dependencies (npm) | `npm view @elitelephant/n8n-nodes-stellar dependencies` prints nothing (on published **0.0.2**) |
 | No `Horizon.Server(` / `setTimeout(` / `setInterval(` call sites in package source | Search `nodes/`, `credentials/`, `transport/`, `bundled/` (exclude `stellar-base.js`); also asserted in CI |
