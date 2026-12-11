@@ -1,7 +1,8 @@
-# Package CI: lint → build → check:xdr → test → scan.
+# Package CI: lint → build → check:xdr → check:controls → test → scan.
 # Scanner: @n8n/scan-community-package 1.5.0 (devDependency). Local mode runs both
 # ESLint passes (source + published from `npm pack --dry-run`); it skips provenance
 # and attested-source until npm publish (listed in skippedChecks).
+# Fake Horizon suites cover submit outcome partition, Sign policy/SEP-29, and Submit.
 
 name: CI
 
@@ -101,6 +102,9 @@ jobs:
 
       - name: XDR parity (bundled /base vs unbundled)
         run: npm run check:xdr
+
+      - name: Package controls (usableAsTool / policy / submit kinds)
+        run: npm run check:controls
 
       - name: Fake Horizon suite
         run: npm test

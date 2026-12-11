@@ -26,10 +26,12 @@
     "build": "tsc && node scripts/build-bundle.mjs",
     "build:bundle": "node scripts/build-bundle.mjs",
     "check:xdr": "node scripts/check-xdr-parity.mjs",
+    "check:controls": "node scripts/assert-package-controls.mjs",
     "lint": "eslint .",
     "test": "vitest run",
     "scan": "scan-community-package . --output scanner-result.json",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "npm run build && npm run check:controls",
+    "ci": "npm run lint && npm run build && npm run check:xdr && npm run check:controls && npm test && npm run scan"
   },
   "files": [
     "dist",

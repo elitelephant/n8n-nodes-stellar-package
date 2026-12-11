@@ -1,17 +1,22 @@
-# Publish skeleton for a future Trusted Publisher / provenance release.
-# Do NOT enable live npm publish until the owner explicitly turns this on.
+# Trusted Publisher / provenance publish for @elitelephant/n8n-nodes-stellar.
 #
-# npm name: @elitelephant/n8n-nodes-stellar (2026-12-09).
-# Local folder n8n-nodes-stellar alone does not authorize the old unscoped name.
-# Publishing needs npm access to the @elitelephant scope.
+# HARD OFF until the owner sets `if` to true after review. Local folder name
+# does not authorize npm ownership; Trusted Publisher must bind this repo.
+#
+# Enable checklist (owner):
+# 1. npm Trusted Publisher: package ↔ this GitHub repo + this workflow
+# 2. Tip on main green in CI (lint → build → xdr → controls → test → scan)
+# 3. Explicit OK to publish this version
+# 4. Set job `if` from false → true (or remove the false guard)
+# 5. workflow_dispatch with confirm=publish
 
-name: Publish (disabled skeleton)
+name: Publish
 
 on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: 'Type publish to acknowledge this workflow is still a skeleton'
+        description: 'Type publish to acknowledge a real npm publish with provenance'
         required: true
         default: ''
 
@@ -25,7 +30,7 @@ permissions:
 
 jobs:
   publish:
-    # Hard off. Change only with an explicit owner decision.
+    # Hard off. Flip only with an explicit owner decision after deep review.
     if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -59,13 +64,23 @@ jobs:
       - name: XDR parity
         run: npm run check:xdr
 
-      - name: Test
+      - name: Package controls
+        run: npm run check:controls
+
+      - name: Test (fake Horizon)
         run: npm test
 
-      - name: Scan
+      - name: Scanner
         run: npm run scan
 
-      - name: Placeholder (not publishing)
+      - name: Assert scanner passed
         run: |
-          echo "Publish steps intentionally disabled until explicitly enabled"
-          echo "Would publish @elitelephant/n8n-nodes-stellar with provenance from this commit: $GITHUB_SHA"
+          node -e "
+          const r = require('./scanner-result.json');
+          if (r.status !== 'passed' || (r.findings || []).length) process.exit(1);
+          "
+
+      - name: Publish with provenance
+        run: npm publish --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
