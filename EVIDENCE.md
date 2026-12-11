@@ -4,46 +4,46 @@ Package: `@elitelephant/n8n-nodes-stellar`
 Repo: https://github.com/elitelephant/n8n-nodes-stellar-package  
 npm: https://www.npmjs.com/package/@elitelephant/n8n-nodes-stellar  
 
-Published on npm: **0.0.2** (latest) and **0.0.1**.  
-This checkout: **0.0.3** local (not published; not `0.1.0`).  
+Published on npm: **0.0.3** (latest, from GitHub Actions with provenance); **0.0.2**, **0.0.1** and **0.0.0-stage** (published before the Publish workflow existed, without provenance).  
+Not `0.1.0`.  
 Tag freeze: `v0.0.1`.
 
 ## Deliverable 1
 
 | Evidence | Link / command |
 |---|---|
-| Scanner 0 findings (source + published file set) | Tip CI `cb0ba3d`: https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/48849342231 — or `npm run ci` |
+| Scanner 0 findings (source + published file set) | CI on `dfa553e` (the 0.0.3 source commit): https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/48899811505 — or `npm run ci` |
 | Empty runtime dependencies (repo) | No `dependencies` field in `package.json` |
-| Empty runtime dependencies (npm) | `npm view @elitelephant/n8n-nodes-stellar dependencies` prints nothing (on published **0.0.2**) |
+| Empty runtime dependencies (npm) | `npm view @elitelephant/n8n-nodes-stellar dependencies` prints nothing (checked on published **0.0.3**, 2026-12-11) |
 | No `Horizon.Server(` / `setTimeout(` / `setInterval(` call sites in package source | Search `nodes/`, `credentials/`, `transport/`, `bundled/` (exclude `stellar-base.js`); also asserted in CI |
 | SDK license + bundle explanation | `THIRD_PARTY_NOTICES.md`, `COMPLIANCE.md` |
 
-## Deliverable 2 — in progress (local 0.0.3)
+## Deliverable 2 — in progress (0.0.3)
 
 What **runs** in this checkout (CI / fake Horizon), not claimed as SOW §6 closed:
 
 | Capability | Status |
 |---|---|
 | Payment › Build (unsigned XDR; XLM + issued) | Present; covered by suite |
-| Signer refuse without policy (1D+B) + English *why* | Present; covered by suite |
+| Signer refuse without policy (1D+B) + English *why* | Present; covered by suite. The execution JSON in `test/fixtures/signer-refuse-execution.json` is hand-written in n8n's shape, **not** exported from a real n8n run |
 | Signer Sign within policy (+ optional submit) | Present; covered by suite (fake Horizon) |
-| `usableAsTool` Stellar + Signer; Trigger outside | Present in node defs (QA path still open) |
-| Suite packaged: lint → build → check:xdr → check:controls → test → scan | Green locally (263 tests; scan 0 findings; skippedChecks: provenance, source) |
-| Provenance publish from GHA | **OFF** (`publish.yml` `if: false`; not enabled; wait audit + full gate phrase) |
-| Clean n8n QA (2.x npm + 3.x Docker) + Agent Testnet | **Partial:** spike Docker 2.50.9+3.5.5 linear Sign+Submit OK; **Agent 3.1 on 2.x and 3.x** + mock LLM stub → Testnet OK (local tarball). **Not** npm-registry. CoA S5 “from npm” still **BLOCKED** (publish wait) |
-| Live Testnet submit hash | **Present** under Instaward `qa-lote6/{2.x,3.x}/hashes/` (linear Sign+Submit + Agent path; public key + hashes only; seed in `.secrets/` mode 600, never in docs) |
-| Mainnet public payment + hash | **Not done** (Lote 7) |
+| `usableAsTool` Stellar + Signer; Trigger outside | Present in node defs; asserted by `check:controls` and the suite |
+| Suite packaged: lint → build → check:xdr → check:controls → test → scan | Green (263 tests; scan 0 findings; skippedChecks: provenance, source) |
+| Provenance publish from GHA | **0.0.3 published** by run [48899957469](https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/48899957469) (build + publish jobs) from owner-signed commit `dfa553e`, via Trusted Publisher OIDC (no npm token). Attestation: SLSA provenance v1 (`npm view @elitelephant/n8n-nodes-stellar@0.0.3 dist.attestations`; Sigstore https://search.sigstore.dev/?logIndex=4355978248). npm `gitHead` is empty because the publish uses the packed `.tgz`; the source commit is in the attestation. Registry tarball sha256 `1fee17677c0363a6a6ef1fa1d64523b7739bbf15033729b680e6a0372d7a26bc`. Verify after install: `npm audit signatures`. An earlier run, [48899516502](https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/48899516502), failed on the tarball path before reaching npm |
+| Clean n8n QA (2.x + 3.x Docker) + Agent Testnet | **Spikes only**, run 2026-12-10 (20:33–20:57Z) on a local tarball labelled 0.0.3, sha256 `71e795f3…3639`, not the published `1fee1767…26bc`. It predates the first 0.0.3 commit in this repo (`d030ac5`, 2026-12-11) and matches no commit. Agent driven by a scripted stub LLM. **Not** installed from npm and **not** the published 0.0.3 code: S5 still open |
+| Live Testnet submit hashes (spikes) | 4 successful payments, checked on Horizon Testnet 2026-12-11; kept in the Instaward workspace (`qa-lote6/{2.x,3.x}/hashes/`), not yet in this repo |
+| Mainnet public payment + hash | **Not done** |
 | Tag **0.1.0** / D2 complete | **Not claimed** |
 
-Published **0.0.2** description on npm still says signing deferred; do not treat npm install of 0.0.2 as the local 0.0.3 Sign/Build cut.
+Published **0.0.2** does not sign; its npm description says signing is deferred.
 
 ## Version line
 
 | Version | Meaning |
 |---|---|
 | **0.0.1** | First public npm + D1 evidence freeze (`v0.0.1`) |
-| **0.0.2** | Latest **published** npm (no runtime `dependencies` field; signing deferred on that cut) |
-| **0.0.3** | Local only: Build + Sign + refuse; not published; not `0.1.0` |
+| **0.0.2** | Published without provenance (no runtime `dependencies` field; does not sign) |
+| **0.0.3** | Latest **published**: Build + Sign + refuse; first version published from GitHub Actions with provenance. Its bundled README and COMPLIANCE still say "not published" / "`publish.yml` stays `if: false`" (written before the publish); corrected in the repo after 0.0.3 |
 | **0.0.x** | Further patches before D2 close |
 | **0.1.0** | D2 milestone (only when SOW PDF §6 rows are met) |
 | **0.2.0** | D3 milestone |

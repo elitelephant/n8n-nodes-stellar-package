@@ -3,17 +3,23 @@
 All notable changes to `@elitelephant/n8n-nodes-stellar`.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/).
 
-## [0.0.3] - 2026-12-10
+## [Unreleased]
+
+### Changed
+- README and COMPLIANCE no longer carry release status (published version, workflow on/off); that lives in `EVIDENCE.md`. The copies inside the published 0.0.3 tarball still say "not published" and "`publish.yml` stays `if: false`", which stopped being true when 0.0.3 was published.
+- README and COMPLIANCE list `check:controls` in the gate order. README no longer points to `qa-lote6/`, which is not in this repository.
+
+## [0.0.3] - 2026-12-11
 
 ### Added
 - **Stellar Signer › Sign**: within-policy checks then `Keypair.sign` via bundled `/base`; optional Submit to Horizon from the wallet credential.
 - CI assays: sign parity vs unbundled SDK, over-amount / bad destination reject, refuse still green, no secret in outputs.
 
 ### Changed
-- Local package version **0.0.3** (not published; not `0.1.0`). Signing is no longer a not-implemented stub.
-- Label honesty: README / COMPLIANCE / EVIDENCE / package description match what **runs** locally at 0.0.3 (Build + Sign + refuse). No provenance, Mainnet, or D2-complete claims.
+- Signing is no longer a not-implemented stub. Not `0.1.0`.
+- First version published from GitHub Actions (`publish.yml`, Trusted Publisher OIDC) with a provenance attestation.
 - Hostile-audit + thermo-nuclear fixes: emptiness B includes positive Maximum Fee; Allowed Operations limited to payment-shaped types (empty → `payment` only); amount caps cumulative per asset across the Sign run; refuse open-ended / over-window `maxTime` (3600s); refuse fee-bump and muxed M destinations; Horizon network pin before Sign return; SEP-29 before returning a signature (non-empty memo payload); Keypair loaded only after policy PASS; `continueOnFail` asserts no secret leak and omits `signedXdr` on pin/SEP-29/submit failure; Stellar node `version: [1, 2]` with `defaultVersion: 2`.
-- CI / suite controls: `npm run check:controls` (usableAsTool surface, policy locks, submit-kind partition); thermo-nuclear regression tests + Signer Submit fake-Horizon path; shared `test/helpers/fakeHorizon.ts`; publish workflow still hard-off but runs the same gates before a future provenance publish.
+- CI / suite controls: `npm run check:controls` (usableAsTool surface, policy locks, submit-kind partition); thermo-nuclear regression tests + Signer Submit fake-Horizon path; shared `test/helpers/fakeHorizon.ts`; Publish workflow: owner gate (owner actor, `main`, owner-signed commit), separate build and publish jobs (id-token only in publish), actions pinned by SHA, the same gates as CI before packing.
 
 ## Instawards week 1
 

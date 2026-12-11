@@ -2,9 +2,9 @@
 
 Community nodes for [Stellar](https://stellar.org/) on [n8n](https://n8n.io/): **Stellar**, **Stellar Signer**, and **Stellar Trigger**.
 
-- npm published: `@elitelephant/n8n-nodes-stellar` **0.0.2** (signing still deferred on that cut)
-- This checkout: **0.0.3** local (Build Payment + within-policy Sign + refuse; **not** published; **not** `0.1.0`)
 - Repository: https://github.com/elitelephant/n8n-nodes-stellar-package
+- Changes per version: `CHANGELOG.md` in the repository. Build + within-policy Sign + refuse start at **0.0.3**; earlier versions do not sign.
+- Delivery status (what is proven, and where): `EVIDENCE.md` in the repository.
 
 ## Install
 
@@ -12,7 +12,9 @@ Community nodes for [Stellar](https://stellar.org/) on [n8n](https://n8n.io/): *
 npm install @elitelephant/n8n-nodes-stellar
 ```
 
-Or install from the community nodes UI in n8n using that package name. That installs the **published** npm cut (**0.0.2** today). For Build + Sign + refuse, use this repo’s **0.0.3** local build (see `package.json` / `EVIDENCE.md`). Do not treat local 0.0.3 as published.
+Or install from the community nodes UI in n8n using that package name. Check the installed version in n8n's Community Nodes settings, or with `npm ls @elitelephant/n8n-nodes-stellar` in n8n's nodes folder.
+
+From 0.0.3, releases are published from GitHub Actions (`.github/workflows/publish.yml`) through npm Trusted Publisher, with a provenance attestation. Verify one after install with `npm audit signatures`.
 
 ## Nodes
 
@@ -38,7 +40,7 @@ Credentials: `stellarApi` (Horizon URL + network passphrase; no secret) for read
 - No runtime `dependencies`: `package.json` has no `dependencies` field.
 - `@stellar/stellar-sdk/base` **17.1.0** is bundled at build time (esbuild + `globalThis` shim; see `COMPLIANCE.md` / `THIRD_PARTY_NOTICES.md`).
 - Network I/O goes through n8n’s `httpRequest` (`HorizonTransport`), not the SDK Horizon client and not `setTimeout` / `setInterval` in package source.
-- CI: `.github/workflows/ci.yml` (lint → build → XDR parity → test → community scanner).
+- CI: `.github/workflows/ci.yml` (lint → build → XDR parity → package controls → test → community scanner, both passes).
 
 ## Check Paid
 
@@ -77,15 +79,15 @@ npm ci
 npm run build
 npm run lint
 npm run check:xdr
+npm run check:controls
 npm test
 npm run scan
 ```
 
-## Not included yet / not claimed
+`npm run ci` runs the same gate in CI order. A local `scan` lists `provenance` and `source` under `skippedChecks`: those checks need a published version.
+
+## Not included
 
 - Batch / Account Create / SEP-7 / muxed Build extras / Sign Message
-- CoA “clean n8n from **npm** registry” (local Docker spikes + Agent Testnet on the **0.0.3** tarball are recorded in `EVIDENCE.md` / `qa-lote6/`; publish of 0.0.3 still waits)
-- Mainnet payment evidence
-- npm publish of **0.0.3**
-- npm publish from CI / Trusted Publisher / provenance attestations (`publish.yml` stays `if: false`; local `scan` skips provenance + attested-source)
-- Tag **0.1.0** / Deliverable 2 complete (SOW PDF §6 rows still open)
+
+What has been proven so far (CI runs, Testnet hashes, clean-n8n QA, public-network payment) is tracked in `EVIDENCE.md` in the repository, not here.

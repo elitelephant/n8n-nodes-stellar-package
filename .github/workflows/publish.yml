@@ -1,6 +1,9 @@
 # Trusted Publisher / provenance publish for @elitelephant/n8n-nodes-stellar.
 #
-# HARD OFF until the owner sets the build job's `if` to true after review.
+# Enabled (build job `if: true`) on the owner's OK; first used to publish 0.0.3
+# on 2026-12-11. The owner gate below still refuses anything but the owner,
+# `main` and an owner-signed commit. To switch publishing off again, set the
+# build job `if` back to false.
 # Local folder name does not authorize npm ownership; Trusted Publisher must
 # bind this repo.
 #
@@ -10,13 +13,13 @@
 # - publish: id-token only here. No checkout, no npm ci, no cache. Checks the
 #   tarball sha256 against build's output, then publishes that file.
 #
-# Enable checklist (owner):
+# Checklist before each publish (owner):
 # 1. npm Trusted Publisher: package ↔ this GitHub repo + this workflow
 #    (workflow filename: publish.yml; no environment). No NPM_TOKEN secret.
 # 2. Tip on main green in CI (lint → build → xdr → controls → test → scan)
 # 3. Explicit OK to publish this version
-# 4. Set the build job `if` from false → true (publish needs build, so it
-#    stays skipped while build is off)
+# 4. Build job `if` is true (publish needs build, so both stay skipped
+#    while it is false)
 # 5. workflow_dispatch from main with confirm=publish, by the owner, on a
 #    commit the owner signed (GitHub "Verified")
 #
