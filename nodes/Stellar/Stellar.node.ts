@@ -25,7 +25,10 @@ export class Stellar implements INodeType {
 		name: 'stellar',
 		icon: { light: 'file:stellar.svg', dark: 'file:stellar.svg' },
 		group: ['transform'],
-		version: 1,
+		// v2: Resource + Operation split (Build and grouped reads). Keep [1, 2] so saved
+		// 0.0.2 workflows still load; new drops default to v2.
+		version: [1, 2],
+		defaultVersion: 2,
 		subtitle: '={{$parameter["operation"]}}',
 		description:
 			'Read Stellar accounts/payments and build unsigned payment XDR through n8n httpRequest',

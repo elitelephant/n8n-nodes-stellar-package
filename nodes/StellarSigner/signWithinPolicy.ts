@@ -1,13 +1,15 @@
 /**
  * Decode unsigned XDR → checkPolicy → Keypair.sign via bundled `/base`.
- * Never returns secretKey / seed. Pure relative to n8n (Horizon submit stays in the node).
+ * Never returns secretKey / seed. Key material is loaded only after policy PASS.
  */
 
 import { Keypair, TransactionBuilder } from '../../bundled/stellarBase';
 import {
 	checkPolicy,
+	paymentDestinationsOf,
 	policyTransactionFromDecoded,
 	type PolicyOperation,
+	type PolicyTransaction,
 	type PolicyViolation,
 } from './checkPolicy';
 import type { ParsedPolicy } from './policyParse';
@@ -20,6 +22,9 @@ export type SignWithinPolicyOk = {
 	source: string;
 	fee: string;
 	operationCount: number;
+	/** Destinations for optional SEP-29 Horizon checks before/with submit. */
+	paymentDestinations: string[];
+	hasMemo: boolean;
 };
 
 export type SignWithinPolicyFail =
@@ -33,6 +38,8 @@ const INVALID_XDR =
 	'Transaction XDR could not be decoded for this network passphrase. Enter a base64 transaction envelope built for the wallet network.';
 const INVALID_SECRET =
 	"'Secret Key' is not a valid Stellar secret seed. Enter a Stellar secret seed (56 characters starting with S) in the credential.";
+const SIGN_FAILED =
+	'Signing failed after policy check. Rebuild the transaction XDR and try again.';
 
 function envelopeToXdr(tx: { toXDR?: () => string; toXdr?: () => string }): string {
 	if (typeof tx.toXDR === 'function') {
@@ -44,9 +51,20 @@ function envelopeToXdr(tx: { toXDR?: () => string; toXdr?: () => string }): stri
 	throw new Error('Decoded transaction has no toXDR()');
 }
 
+function readTimeBounds(parsed: unknown): PolicyTransaction['timeBounds'] {
+	const record = parsed as {
+		timeBounds?: { minTime?: string | number; maxTime?: string | number };
+		innerTransaction?: {
+			timeBounds?: { minTime?: string | number; maxTime?: string | number };
+		};
+	};
+	return record.innerTransaction?.timeBounds ?? record.timeBounds;
+}
+
 /**
  * Sign an unsigned (or partially signed) envelope after within-policy checks.
  * Does not submit. Does not echo the secret in errors or the result.
+ * Loads Keypair only after checkPolicy passes.
  */
 export function signWithinPolicy(args: {
 	unsignedXdr: string;
@@ -59,13 +77,6 @@ export function signWithinPolicy(args: {
 		return { ok: false, kind: 'invalid_xdr', message: INVALID_XDR };
 	}
 
-	let keypair: { publicKey: () => string; secret: () => string };
-	try {
-		keypair = Keypair.fromSecret(args.secretKey.trim());
-	} catch {
-		return { ok: false, kind: 'invalid_secret', message: INVALID_SECRET };
-	}
-
 	let parsed: ReturnType<typeof TransactionBuilder.fromXDR>;
 	try {
 		parsed = TransactionBuilder.fromXDR(xdrText, args.networkPassphrase);
@@ -73,26 +84,46 @@ export function signWithinPolicy(args: {
 		return { ok: false, kind: 'invalid_xdr', message: INVALID_XDR };
 	}
 
-	const policyTx = policyTransactionFromDecoded(
-		parsed as {
-			fee?: string;
+	// Do not object-spread the SDK Transaction: fee/operations are often getters
+	// and would be dropped. Read fields explicitly.
+	const envelope = parsed as {
+		fee?: string | number | bigint;
+		operations?: PolicyOperation[];
+		memo?: { type?: string } | string | null;
+		innerTransaction?: {
+			fee?: string | number | bigint;
 			operations?: PolicyOperation[];
-			innerTransaction?: { fee?: string; operations?: PolicyOperation[] };
-		},
-	);
+			memo?: { type?: string } | string | null;
+			timeBounds?: { minTime?: string | number; maxTime?: string | number };
+		};
+	};
+	const policyTx = policyTransactionFromDecoded({
+		fee: envelope.fee,
+		operations: envelope.operations,
+		memo: envelope.memo,
+		innerTransaction: envelope.innerTransaction,
+		timeBounds: readTimeBounds(parsed),
+	});
+
 	const violation = checkPolicy(args.policy, policyTx);
 	if (violation !== undefined) {
 		return { ok: false, kind: 'policy', violation };
 	}
 
+	let keypair: { publicKey: () => string };
 	try {
-		parsed.sign(keypair);
-	} catch (error) {
-		const detail = error instanceof Error ? error.message : String(error);
+		keypair = Keypair.fromSecret(args.secretKey.trim());
+	} catch {
+		return { ok: false, kind: 'invalid_secret', message: INVALID_SECRET };
+	}
+
+	try {
+		parsed.sign(keypair as never);
+	} catch {
 		return {
 			ok: false,
 			kind: 'invalid_xdr',
-			message: `Signing failed after policy check. ${detail}`,
+			message: SIGN_FAILED,
 		};
 	}
 
@@ -111,5 +142,7 @@ export function signWithinPolicy(args: {
 		source,
 		fee: policyTx.fee,
 		operationCount: policyTx.operations.length,
+		paymentDestinations: paymentDestinationsOf(policyTx),
+		hasMemo: policyTx.hasMemo === true,
 	};
 }

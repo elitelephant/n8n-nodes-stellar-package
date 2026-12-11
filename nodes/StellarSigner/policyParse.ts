@@ -22,45 +22,22 @@ export const POLICY_LABELS = {
 
 export type PolicyFieldLabel = (typeof POLICY_LABELS)[keyof typeof POLICY_LABELS];
 
-/** Known Stellar operation type names (SDK spelling). */
-export const KNOWN_OPERATION_TYPES = [
-	'createAccount',
+/**
+ * Operation types this Signer may authorize (payment-shaped only).
+ * Listing accountMerge / setOptions / invokeHostFunction is rejected at parse time.
+ */
+export const SIGNABLE_OPERATION_TYPES = [
 	'payment',
-	'pathPaymentStrictReceive',
 	'pathPaymentStrictSend',
-	'manageSellOffer',
-	'manageBuyOffer',
-	'createPassiveSellOffer',
-	'setOptions',
-	'changeTrust',
-	'allowTrust',
-	'accountMerge',
-	'inflation',
-	'manageData',
-	'bumpSequence',
-	'createClaimableBalance',
-	'claimClaimableBalance',
-	'beginSponsoringFutureReserves',
-	'endSponsoringFutureReserves',
-	'revokeAccountSponsorship',
-	'revokeTrustlineSponsorship',
-	'revokeOfferSponsorship',
-	'revokeDataSponsorship',
-	'revokeClaimableBalanceSponsorship',
-	'revokeLiquidityPoolSponsorship',
-	'revokeSignerSponsorship',
-	'clawback',
-	'clawbackClaimableBalance',
-	'setTrustLineFlags',
-	'liquidityPoolDeposit',
-	'liquidityPoolWithdraw',
-	'invokeHostFunction',
-	'extendFootprintTtl',
-	'restoreFootprint',
+	'pathPaymentStrictReceive',
+	'createAccount',
 ] as const;
 
+/** @deprecated Use SIGNABLE_OPERATION_TYPES — Signer no longer accepts the full SDK op list. */
+export const KNOWN_OPERATION_TYPES = SIGNABLE_OPERATION_TYPES;
+
 const HOW_TO_WRITE_OPERATIONS =
-	'Write one operation type per line using Stellar SDK names (for example payment or createAccount).';
+	'Write one operation type per line: payment, pathPaymentStrictSend, pathPaymentStrictReceive, or createAccount. Other Stellar operations (for example accountMerge or setOptions) are not allowed for this Signer.';
 const HOW_TO_WRITE_AMOUNTS =
 	'Write one limit per line as asset=amount: XLM=100 or native=100, or CODE:ISSUER=100, with up to 7 decimals.';
 const HOW_TO_WRITE_ASSETS =
@@ -164,7 +141,7 @@ export function parsePolicyFields(
 		'an operation type',
 		HOW_TO_WRITE_OPERATIONS,
 		(text) =>
-			KNOWN_OPERATION_TYPES.find((name) => name.toLowerCase() === text.toLowerCase()),
+			SIGNABLE_OPERATION_TYPES.find((name) => name.toLowerCase() === text.toLowerCase()),
 	);
 	if (!Array.isArray(allowedOperations)) {
 		return { ok: false, invalid: allowedOperations };
@@ -216,9 +193,17 @@ export function parsePolicyFields(
 	if (typeof maxFee !== 'bigint') {
 		return { ok: false, invalid: maxFee };
 	}
-	if (maxFee > NO_FEE_LIMIT) {
-		policy.maxFee = maxFee;
+	if (maxFee <= NO_FEE_LIMIT) {
+		return {
+			ok: false,
+			invalid: {
+				field: POLICY_LABELS.maxFee,
+				problem: 'must be a positive number of stroops',
+				fix: 'Enter the highest fee as a whole number of stroops greater than 0 (for example 1000). 0 (no fee limit) is not allowed for this Signer.',
+			},
+		};
 	}
+	policy.maxFee = maxFee;
 
 	return { ok: true, policy };
 }
@@ -318,7 +303,7 @@ function readMaxFee(value: unknown): bigint | PolicyProblem {
 	return {
 		field: POLICY_LABELS.maxFee,
 		problem: 'is not a whole number of stroops',
-		fix: 'Enter the highest fee as a whole number of stroops (for example 1000), or 0 for no limit.',
+		fix: 'Enter the highest fee as a whole number of stroops greater than 0 (for example 1000).',
 	};
 }
 

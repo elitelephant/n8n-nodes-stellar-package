@@ -12,6 +12,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ### Changed
 - Local package version **0.0.3** (not published; not `0.1.0`). Signing is no longer a not-implemented stub.
 - Label honesty: README / COMPLIANCE / EVIDENCE / package description match what **runs** locally at 0.0.3 (Build + Sign + refuse). No provenance, Mainnet, or D2-complete claims.
+- Hostile-audit fixes before nuclear review: emptiness B includes positive Maximum Fee; Allowed Operations limited to payment-shaped types; amount caps cumulative per asset; refuse open-ended `maxTime`; SEP-29 before returning a signature; Keypair loaded only after policy PASS; `continueOnFail` paths assert no secret leak; Stellar node `version: [1, 2]` with `defaultVersion: 2`.
 
 ## Instawards week 1
 

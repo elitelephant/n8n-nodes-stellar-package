@@ -40,9 +40,10 @@ describe('policyGuard (product 1D+B)', () => {
 	});
 
 	it('exposes stable English why messages', () => {
-		expect(WHY.noPolicyB).toMatch(/Maximum Amounts and Allowed Destinations/);
+		expect(WHY.noPolicyB).toMatch(/Maximum Amounts, Allowed Destinations, and Maximum Fee/);
 		expect(WHY.missingMaxAmounts).toMatch(/Maximum Amounts is empty/);
 		expect(WHY.missingAllowedDestinations).toMatch(/Allowed Destinations is empty/);
+		expect(WHY.missingMaxFee).toMatch(/Maximum Fee must be a positive/);
 	});
 
 	for (const testCase of fixture.cases) {
