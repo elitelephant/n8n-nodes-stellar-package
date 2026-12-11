@@ -5,7 +5,8 @@ import type {
 } from 'n8n-workflow';
 
 /**
- * Horizon URL + network passphrase for transport.
+ * Horizon URL + network passphrase for transport (read/build).
+ * No wallet secret — signing secrets live only on `stellarWalletApi`.
  * Network passphrase is a public network identifier, not a secret key.
  */
 export class StellarApi implements ICredentialType {

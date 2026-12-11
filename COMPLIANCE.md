@@ -39,6 +39,30 @@ Runtime value is unchanged. The rule only flags static string literals, so the p
 
 `transport/horizonTransport.ts` replaces Horizon HTTP with `httpRequest`. Delays use `sleep` from `n8n-workflow`, not the timer global `setTimeout`. SEP-29 memo checks run before submit (`config.memo_required` / `MQ==`).
 
+## Wallet credential and residual expression risk
+
+- `stellarApi` holds Horizon URL + network passphrase only (read/build). It must not store a secret seed.
+- `stellarWalletApi` holds the secret seed, Horizon URL + network passphrase (credential reachability / future submit), and signing policy fields (Allowed Operations, Maximum Amounts, Allowed Assets, Allowed Destinations, Maximum Fee, Allow Message Signing). Its credential `test` hits Horizon only and must not surface `secretKey`.
+- Store the secret only in the credential password field. Never paste it into node parameters, workflow JSON, tests outputs, or docs.
+- Policy parsing is fail-closed: an illegible policy field invalidates the whole policy (it is never treated as “no limit”). Parser error text names the field and how to fix it; it must not echo the entered value.
+- A credential policy is enforced only by node code on the paths that run it — not by Stellar or by n8n itself. n8n expressions that resolve credential field values are a residual risk (Knowledge foundation §2.4 / research 2.4): whatever the expression resolves to is what the node reads. Prefer static credential fields for policy bounds.
+- Signer **Sign** evaluates emptiness B + refuse scope always (1D) before any signing use of `secretKey`. Refuse errors use stable English *why* strings and must not echo the seed. Tool signal 2B+C is recorded for SOW “as a tool” assays; under 1D it does not gate refuse. After emptiness PASS, the node parses policy fail-closed, decodes the XDR, runs within-policy checks (ops / amounts / assets / destinations / fee), then signs with bundled `/base` `Keypair`. Optional Sign+Submit uses the wallet Horizon URL via `HorizonTransport`. Execution JSON must never include `secretKey` or the seed string.
+
+## Release label honesty (local 0.0.3)
+
+What this checkout claims to run:
+
+- Unsigned **Payment › Build**, Signer **refuse** without policy (1D+B), within-policy **Sign** (+ optional submit), Submit of already-signed XDR, Horizon reads / Check Paid / Trigger.
+- Local assay: `lint` → `build` → `check:xdr` → `test` → `scan` (CI runs the same order; build before test and before the published-files scanner pass).
+- Scanner layout: `nodes/` and `credentials/` at the package root (not under `src/`), as required for scanner 1.5.0 local source glob.
+
+What this checkout does **not** claim:
+
+- npm publish of **0.0.3** (published latest remains **0.0.2**)
+- Provenance / Trusted Publisher / attested-source (local scan lists them in `skippedChecks`; `publish.yml` stays `if: false`)
+- Live Testnet Agent QA or Mainnet payment evidence
+- Deliverable 2 complete / tag **0.1.0**
+
 ## Notices
 
 Third-party license texts for the bundled graph: `THIRD_PARTY_NOTICES.md`.

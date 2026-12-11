@@ -6,26 +6,48 @@
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const stellarBase = require('./stellar-base.js') as StellarBaseModule;
 
+export interface StellarAsset {
+	isNative: () => boolean;
+	getCode: () => string;
+	getIssuer: () => string;
+}
+
+export interface StellarAccount {
+	accountId: () => string;
+	sequenceNumber: () => string;
+}
+
 export interface StellarBaseModule {
-	Account: new (accountId: string, sequence: string) => unknown;
-	Asset: { native: () => unknown };
+	Account: new (accountId: string, sequence: string) => StellarAccount;
+	Asset: (new (code: string, issuer: string) => StellarAsset) & {
+		native: () => StellarAsset;
+	};
 	Keypair: {
 		fromRawEd25519Seed: (seed: Buffer) => { publicKey: () => string; secret: () => string };
-		random: () => { publicKey: () => string };
+		fromSecret: (secret: string) => { publicKey: () => string; secret: () => string };
+		random: () => { publicKey: () => string; secret: () => string };
 	};
-	Memo: { text: (value: string) => unknown };
+	Memo: {
+		text: (value: string) => unknown;
+		id: (value: string) => unknown;
+		hash: (value: string | Buffer) => unknown;
+		return: (value: string | Buffer) => unknown;
+		none: () => unknown;
+	};
 	Networks: { TESTNET: string; PUBLIC: string };
 	Operation: {
 		payment: (opts: {
 			destination: string;
-			asset: unknown;
+			asset: StellarAsset | unknown;
 			amount: string;
 		}) => unknown;
 	};
 	StrKey: {
 		isValidEd25519PublicKey: (value: string) => boolean;
+		isValidEd25519SecretSeed: (value: string) => boolean;
 		isValidMed25519PublicKey: (value: string) => boolean;
 	};
+	extractBaseAddress: (address: string) => string;
 	MuxedAccount: {
 		fromAddress: (
 			address: string,
@@ -38,18 +60,76 @@ export interface StellarBaseModule {
 	};
 	Transaction: unknown;
 	TransactionBuilder: (new (
-		account: unknown,
+		account: StellarAccount | unknown,
 		opts: {
 			fee: string;
 			networkPassphrase: string;
 			timebounds?: { minTime: number; maxTime: number };
 		},
 	) => {
-		addOperation: (op: unknown) => unknown;
-		addMemo: (memo: unknown) => unknown;
-		build: () => { sign: (kp: unknown) => void; toXDR: () => string; hash: () => Buffer };
+		addOperation: (op: unknown) => {
+			addOperation: (op: unknown) => unknown;
+			addMemo: (memo: unknown) => unknown;
+			build: () => {
+				sign: (kp: unknown) => void;
+				toXDR: () => string;
+				toXdr?: () => string;
+				hash: () => Buffer;
+				sequence: string;
+				fee: string;
+				source: string;
+				operations: unknown[];
+				signatures: unknown[];
+			};
+		};
+		addMemo: (memo: unknown) => {
+			addOperation: (op: unknown) => unknown;
+			addMemo: (memo: unknown) => unknown;
+			build: () => {
+				sign: (kp: unknown) => void;
+				toXDR: () => string;
+				toXdr?: () => string;
+				hash: () => Buffer;
+				sequence: string;
+				fee: string;
+				source: string;
+				operations: unknown[];
+				signatures: unknown[];
+			};
+		};
+		build: () => {
+			sign: (kp: unknown) => void;
+			toXDR: () => string;
+			toXdr?: () => string;
+			hash: () => Buffer;
+			sequence: string;
+			fee: string;
+			source: string;
+			operations: unknown[];
+			signatures: unknown[];
+		};
 	}) & {
-		fromXDR: (envelope: string, networkPassphrase: string) => unknown;
+		fromXDR: (
+			envelope: string,
+			networkPassphrase: string,
+		) => {
+			sign: (kp: unknown) => void;
+			toXDR: () => string;
+			toXdr?: () => string;
+			hash: () => Buffer;
+			fee: string;
+			source?: string;
+			operations?: unknown[];
+			signatures: unknown[];
+			innerTransaction?: {
+				sign: (kp: unknown) => void;
+				toXDR: () => string;
+				hash: () => Buffer;
+				fee: string;
+				operations: unknown[];
+				signatures: unknown[];
+			};
+		};
 	};
 	xdr: unknown;
 }
@@ -67,4 +147,8 @@ export const {
 	Transaction,
 	TransactionBuilder,
 	xdr,
-} = stellarBase as StellarBaseModule & { MuxedAccount: StellarBaseModule['MuxedAccount'] };
+	extractBaseAddress,
+} = stellarBase as StellarBaseModule & {
+	MuxedAccount: StellarBaseModule['MuxedAccount'];
+	extractBaseAddress: StellarBaseModule['extractBaseAddress'];
+};

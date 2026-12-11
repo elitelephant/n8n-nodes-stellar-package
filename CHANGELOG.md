@@ -3,6 +3,16 @@
 All notable changes to `@elitelephant/n8n-nodes-stellar`.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/).
 
+## [0.0.3] - 2026-12-10
+
+### Added
+- **Stellar Signer › Sign**: within-policy checks then `Keypair.sign` via bundled `/base`; optional Submit to Horizon from the wallet credential.
+- CI assays: sign parity vs unbundled SDK, over-amount / bad destination reject, refuse still green, no secret in outputs.
+
+### Changed
+- Local package version **0.0.3** (not published; not `0.1.0`). Signing is no longer a not-implemented stub.
+- Label honesty: README / COMPLIANCE / EVIDENCE / package description match what **runs** locally at 0.0.3 (Build + Sign + refuse). No provenance, Mainnet, or D2-complete claims.
+
 ## Instawards week 1
 
 **Summary.** The package is public on GitHub and npm with no runtime dependencies. n8n's community scanner passes on the source and on the published files, in public CI on every change.

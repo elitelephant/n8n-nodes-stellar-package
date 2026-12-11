@@ -1,7 +1,7 @@
 {
   "name": "@elitelephant/n8n-nodes-stellar",
-  "version": "0.0.2",
-  "description": "Stellar nodes for n8n: Horizon via n8n httpRequest; bundled SDK /base for XDR decode and hash (submit signed XDR; signing deferred)",
+  "version": "0.0.3",
+  "description": "Stellar nodes for n8n: Horizon via n8n httpRequest; bundled SDK /base for unsigned payment build, XDR decode/hash, and Signer within-policy sign (+ optional submit)",
   "keywords": [
     "n8n-community-node-package",
     "stellar",
@@ -45,7 +45,8 @@
     "n8nNodesApiVersion": 1,
     "strict": true,
     "credentials": [
-      "dist/credentials/StellarApi.credentials.js"
+      "dist/credentials/StellarApi.credentials.js",
+      "dist/credentials/StellarWalletApi.credentials.js"
     ],
     "nodes": [
       "dist/nodes/Stellar/Stellar.node.js",

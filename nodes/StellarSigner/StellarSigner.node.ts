@@ -9,11 +9,38 @@ import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workf
 import { HorizonTransport, HorizonTransportError, MemoRequiredError } from '../../transport';
 import { bridgeHttpRequest } from '../helpers/httpRequestBridge';
 import { throwHorizonNodeApiError } from '../helpers/nodeApiError';
+import {
+	evaluatePolicyGuard,
+	type PolicyFields,
+	WHY,
+} from './policyGuard';
+import {
+	formatPolicyProblem,
+	parsePolicyFields,
+	parseSecretKeyFormat,
+} from './policyParse';
+import { signWithinPolicy } from './signWithinPolicy';
+import { isToolExecutionSignal } from './toolSignal';
 
 /**
- * Submit a signed transaction XDR through HorizonTransport.
- * Does not hold a secret key or sign. SEP-29 reads destinations and memo from the XDR
- * via the bundled `/base`. usableAsTool is set for the n8n community scanner.
+ * Map wallet credential policy fields without reading or returning secretKey.
+ */
+export function policyFieldsFromWalletCredential(
+	credential: Record<string, unknown>,
+): PolicyFields {
+	return {
+		allowedOperations: credential.allowedOperations,
+		maxAmounts: credential.maxAmounts,
+		allowedAssets: credential.allowedAssets,
+		allowedDestinations: credential.allowedDestinations,
+		maxFee: credential.maxFee,
+		allowMessageSigning: credential.allowMessageSigning,
+	};
+}
+
+/**
+ * Stellar Signer: Sign within wallet policy (bundled `/base`) and optional submit;
+ * Submit of already-signed XDR via stellarApi. usableAsTool for the community scanner.
  */
 export class StellarSigner implements INodeType {
 	description: INodeTypeDescription = {
@@ -23,7 +50,8 @@ export class StellarSigner implements INodeType {
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{$parameter["operation"]}}',
-		description: 'Submit signed Stellar transaction XDR through n8n httpRequest transport',
+		description:
+			'Sign a transaction within wallet policy (optional Horizon submit) or submit an already-signed XDR',
 		defaults: {
 			name: 'Stellar Signer',
 		},
@@ -34,6 +62,20 @@ export class StellarSigner implements INodeType {
 			{
 				name: 'stellarApi',
 				required: true,
+				displayOptions: {
+					show: {
+						operation: ['submit'],
+					},
+				},
+			},
+			{
+				name: 'stellarWalletApi',
+				required: true,
+				displayOptions: {
+					show: {
+						operation: ['sign'],
+					},
+				},
 			},
 		],
 		properties: [
@@ -44,9 +86,17 @@ export class StellarSigner implements INodeType {
 				noDataExpression: true,
 				options: [
 					{
+						name: 'Sign',
+						value: 'sign',
+						action: 'Sign a transaction within wallet policy',
+						description:
+							'Refuses without Maximum Amounts and Allowed Destinations; checks the decoded XDR against the wallet policy, then signs with the credential key',
+					},
+					{
 						name: 'Submit',
 						value: 'submit',
 						action: 'Submit a signed transaction',
+						description: 'Submits an already-signed envelope via Horizon (no wallet secret)',
 					},
 				],
 				default: 'submit',
@@ -57,13 +107,50 @@ export class StellarSigner implements INodeType {
 				type: 'string',
 				default: '',
 				required: true,
-				description: 'Signed transaction envelope (base64 XDR). This node does not sign.',
+				displayOptions: {
+					show: {
+						operation: ['submit'],
+					},
+				},
+				description: 'Signed transaction envelope (base64 XDR). This operation does not sign.',
+			},
+			{
+				displayName: 'Transaction XDR',
+				name: 'transactionXdr',
+				type: 'string',
+				default: '',
+				required: true,
+				displayOptions: {
+					show: {
+						operation: ['sign'],
+					},
+				},
+				description:
+					'Unsigned transaction envelope (base64 XDR). Emptiness B and within-policy checks run before any signing.',
+			},
+			{
+				displayName: 'Submit to Horizon',
+				name: 'submit',
+				type: 'boolean',
+				default: false,
+				displayOptions: {
+					show: {
+						operation: ['sign'],
+					},
+				},
+				description:
+					'Whether to submit the signed envelope through the wallet credential Horizon URL after a successful within-policy sign. Uses the Horizon URL and network on the credential (keep Testnet until Mainnet evidence is deliberate).',
 			},
 			{
 				displayName: 'Transaction Hash',
 				name: 'transactionHash',
 				type: 'string',
 				default: '',
+				displayOptions: {
+					show: {
+						operation: ['submit'],
+					},
+				},
 				description:
 					'Optional. If set, must match the envelope hash or the lookup hash (inner hash for fee-bumps). Lookup uses the inner hash for fee-bumps.',
 			},
@@ -72,28 +159,130 @@ export class StellarSigner implements INodeType {
 
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
 		const items = this.getInputData();
-		const returnData: INodeExecutionData[] = [];
-		const credentials = await this.getCredentials('stellarApi');
-		const horizonUrl = String(credentials.horizonUrl ?? '');
-		const networkPassphrase = String(credentials.networkPassphrase ?? '');
+		const operation = this.getNodeParameter('operation', 0) as string;
 
-		const transport = new HorizonTransport({
-			httpRequest: bridgeHttpRequest(async (opts) => await this.helpers.httpRequest(opts as never)),
-			horizonUrl,
+		if (operation === 'sign') {
+			return await executeSign.call(this, items);
+		}
+
+		return await executeSubmit.call(this, items);
+	}
+}
+
+/**
+ * Sign path: tool signal → emptiness B / 1D refuse → parse policy → decode XDR →
+ * checkPolicy → Keypair.sign → optional submit. Never emit secretKey.
+ */
+async function executeSign(
+	this: IExecuteFunctions,
+	items: INodeExecutionData[],
+): Promise<INodeExecutionData[][]> {
+	const asTool = isToolExecutionSignal(this);
+	const wallet = (await this.getCredentials('stellarWalletApi')) as Record<string, unknown>;
+	const fields = policyFieldsFromWalletCredential(wallet);
+	const guarded = evaluatePolicyGuard({ fields, asTool });
+
+	const returnData: INodeExecutionData[] = [];
+
+	for (let i = 0; i < items.length; i++) {
+		if (guarded.refuse) {
+			const why = guarded.why ?? WHY.noPolicyB;
+			if (this.continueOnFail()) {
+				returnData.push({
+					json: { error: why, refused: true, asTool },
+					pairedItem: { item: i },
+				});
+				continue;
+			}
+			throw new NodeOperationError(this.getNode(), why, { itemIndex: i });
+		}
+
+		const parsedPolicy = parsePolicyFields(wallet);
+		if (!parsedPolicy.ok) {
+			const message = formatPolicyProblem(parsedPolicy.invalid);
+			if (this.continueOnFail()) {
+				returnData.push({
+					json: { error: message, refused: true, asTool },
+					pairedItem: { item: i },
+				});
+				continue;
+			}
+			throw new NodeOperationError(this.getNode(), message, { itemIndex: i });
+		}
+
+		const secretFormat = parseSecretKeyFormat(wallet.secretKey);
+		if (!secretFormat.ok) {
+			const message = formatPolicyProblem(secretFormat.invalid);
+			if (this.continueOnFail()) {
+				returnData.push({
+					json: { error: message, refused: true, asTool },
+					pairedItem: { item: i },
+				});
+				continue;
+			}
+			throw new NodeOperationError(this.getNode(), message, { itemIndex: i });
+		}
+
+		const transactionXdr = this.getNodeParameter('transactionXdr', i) as string;
+		const submit = this.getNodeParameter('submit', i, false) as boolean;
+		const networkPassphrase = String(wallet.networkPassphrase ?? '');
+		const secretKey = String(wallet.secretKey ?? '');
+
+		const signed = signWithinPolicy({
+			unsignedXdr: transactionXdr,
+			networkPassphrase,
+			secretKey,
+			policy: parsedPolicy.policy,
 		});
 
-		for (let i = 0; i < items.length; i++) {
-			const transactionXdr = this.getNodeParameter('transactionXdr', i) as string;
-			const transactionHash = this.getNodeParameter('transactionHash', i) as string;
+		if (!signed.ok) {
+			const message =
+				signed.kind === 'policy' ? signed.violation.message : signed.message;
+			const description = signed.kind === 'policy' ? signed.violation.description : undefined;
+			if (this.continueOnFail()) {
+				returnData.push({
+					json: {
+						error: message,
+						refused: signed.kind === 'policy',
+						asTool,
+						...(description ? { description } : {}),
+					},
+					pairedItem: { item: i },
+				});
+				continue;
+			}
+			throw new NodeOperationError(this.getNode(), message, {
+				itemIndex: i,
+				...(description ? { description } : {}),
+			});
+		}
+
+		const json: Record<string, unknown> = {
+			signedXdr: signed.signedXdr,
+			hash: signed.hash,
+			publicKey: signed.publicKey,
+			source: signed.source,
+			fee: signed.fee,
+			operationCount: signed.operationCount,
+			networkPassphrase,
+			refused: false,
+			asTool,
+			submitted: false,
+		};
+
+		if (submit) {
+			const horizonUrl = String(wallet.horizonUrl ?? '');
+			const transport = new HorizonTransport({
+				httpRequest: bridgeHttpRequest(async (opts) => await this.helpers.httpRequest(opts as never)),
+				horizonUrl,
+			});
 
 			let caught: unknown;
-			let result:
-				| Awaited<ReturnType<HorizonTransport['submitAndResolve']>>
-				| undefined;
+			let result: Awaited<ReturnType<HorizonTransport['submitAndResolve']>> | undefined;
 			try {
-				result = await transport.submitAndResolve(transactionXdr, {
+				result = await transport.submitAndResolve(signed.signedXdr, {
 					networkPassphrase,
-					expectedHash: transactionHash.trim() ? transactionHash : undefined,
+					expectedHash: signed.hash,
 				});
 			} catch (error) {
 				caught = error;
@@ -104,6 +293,7 @@ export class StellarSigner implements INodeType {
 					if (this.continueOnFail()) {
 						returnData.push({
 							json: {
+								...json,
 								error: caught.message,
 								kind: caught.kind,
 								statusCode: caught.statusCode,
@@ -115,8 +305,11 @@ export class StellarSigner implements INodeType {
 					throwHorizonNodeApiError(this.getNode(), caught, i);
 				}
 				if (this.continueOnFail()) {
-					const message = caught instanceof Error ? caught.message : String(caught);
-					returnData.push({ json: { error: message }, pairedItem: { item: i } });
+					const errMessage = caught instanceof Error ? caught.message : String(caught);
+					returnData.push({
+						json: { ...json, error: errMessage },
+						pairedItem: { item: i },
+					});
 					continue;
 				}
 				throw new NodeOperationError(
@@ -126,46 +319,151 @@ export class StellarSigner implements INodeType {
 				);
 			}
 
-			if (!result) continue;
+			if (result) {
+				json.submitted = true;
+				json.submit = result;
+				if (!result.settled) {
+					const kind = result.submit.kind;
+					const message = `Signed successfully but submit did not settle (${kind})`;
+					if (this.continueOnFail()) {
+						returnData.push({
+							json: { ...json, error: message, kind },
+							pairedItem: { item: i },
+						});
+						continue;
+					}
+					throw new NodeApiError(
+						this.getNode(),
+						{ message, description: kind, body: result } as never,
+						{ message, description: kind, itemIndex: i },
+					);
+				}
+			}
+		}
 
-			if (!result.settled) {
-				const kind = result.submit.kind;
-				const lookupStatus =
-					result.lookup?.statusCode != null ? ` HTTP ${result.lookup.statusCode}` : '';
-				const detail = result.lookup?.found
-					? `lookup successful=${String(result.lookup.successful)}`
-					: result.lookup
-						? `lookup not found yet${lookupStatus} (do not rebuild; Horizon may still be ingesting)`
-						: 'no lookup';
-				const message = `Submit did not settle (${kind}; ${detail})`;
+		if (executionJsonLeaksSecret(json, secretKey)) {
+			throw new NodeOperationError(
+				this.getNode(),
+				'Refusing to return execution data that contains wallet secret material',
+				{ itemIndex: i },
+			);
+		}
+		returnData.push({
+			json: json as INodeExecutionData['json'],
+			pairedItem: { item: i },
+		});
+	}
+
+	return [returnData];
+}
+
+/** Defense in depth: never ship the credential secret string in execution json. */
+function executionJsonLeaksSecret(json: Record<string, unknown>, secretKey: string): boolean {
+	if (!secretKey) return false;
+	if (
+		Object.prototype.hasOwnProperty.call(json, 'secretKey') ||
+		Object.prototype.hasOwnProperty.call(json, 'seed')
+	) {
+		return true;
+	}
+	return JSON.stringify(json).includes(secretKey);
+}
+
+async function executeSubmit(
+	this: IExecuteFunctions,
+	items: INodeExecutionData[],
+): Promise<INodeExecutionData[][]> {
+	const returnData: INodeExecutionData[] = [];
+	const credentials = await this.getCredentials('stellarApi');
+	const horizonUrl = String(credentials.horizonUrl ?? '');
+	const networkPassphrase = String(credentials.networkPassphrase ?? '');
+
+	const transport = new HorizonTransport({
+		httpRequest: bridgeHttpRequest(async (opts) => await this.helpers.httpRequest(opts as never)),
+		horizonUrl,
+	});
+
+	for (let i = 0; i < items.length; i++) {
+		const transactionXdr = this.getNodeParameter('transactionXdr', i) as string;
+		const transactionHash = this.getNodeParameter('transactionHash', i) as string;
+
+		let caught: unknown;
+		let result: Awaited<ReturnType<HorizonTransport['submitAndResolve']>> | undefined;
+		try {
+			result = await transport.submitAndResolve(transactionXdr, {
+				networkPassphrase,
+				expectedHash: transactionHash.trim() ? transactionHash : undefined,
+			});
+		} catch (error) {
+			caught = error;
+		}
+
+		if (caught !== undefined) {
+			if (caught instanceof MemoRequiredError || caught instanceof HorizonTransportError) {
 				if (this.continueOnFail()) {
 					returnData.push({
 						json: {
-							...result,
-							error: message,
-							kind,
-						} as unknown as INodeExecutionData['json'],
+							error: caught.message,
+							kind: caught.kind,
+							statusCode: caught.statusCode,
+						},
 						pairedItem: { item: i },
 					});
 					continue;
 				}
-				throw new NodeApiError(
-					this.getNode(),
-					{
-						message,
-						description: kind,
-						body: result,
-					} as never,
-					{ message, description: kind, itemIndex: i },
-				);
+				throwHorizonNodeApiError(this.getNode(), caught, i);
 			}
-
-			returnData.push({
-				json: result as unknown as INodeExecutionData['json'],
-				pairedItem: { item: i },
-			});
+			if (this.continueOnFail()) {
+				const message = caught instanceof Error ? caught.message : String(caught);
+				returnData.push({ json: { error: message }, pairedItem: { item: i } });
+				continue;
+			}
+			throw new NodeOperationError(
+				this.getNode(),
+				caught instanceof Error ? caught.message : String(caught),
+				{ itemIndex: i },
+			);
 		}
 
-		return [returnData];
+		if (!result) continue;
+
+		if (!result.settled) {
+			const kind = result.submit.kind;
+			const lookupStatus =
+				result.lookup?.statusCode != null ? ` HTTP ${result.lookup.statusCode}` : '';
+			const detail = result.lookup?.found
+				? `lookup successful=${String(result.lookup.successful)}`
+				: result.lookup
+					? `lookup not found yet${lookupStatus} (do not rebuild; Horizon may still be ingesting)`
+					: 'no lookup';
+			const message = `Submit did not settle (${kind}; ${detail})`;
+			if (this.continueOnFail()) {
+				returnData.push({
+					json: {
+						...result,
+						error: message,
+						kind,
+					} as unknown as INodeExecutionData['json'],
+					pairedItem: { item: i },
+				});
+				continue;
+			}
+			throw new NodeApiError(
+				this.getNode(),
+				{
+					message,
+					description: kind,
+					body: result,
+				} as never,
+				{ message, description: kind, itemIndex: i },
+			);
+		}
+
+		returnData.push({
+			json: result as unknown as INodeExecutionData['json'],
+			pairedItem: { item: i },
+		});
 	}
+
+	return [returnData];
 }

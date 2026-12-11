@@ -1,0 +1,72 @@
+{
+	"$comment": "Sanitized n8n-shaped execution data for SOW PDF §6 Signer refuse (as a tool). No secrets, no real XDR, no Mainnet. Checked 2026-12-10.",
+	"workflow": {
+		"name": "Instaward D2 — Signer refuse (sanitized)",
+		"nodes": [
+			{
+				"id": "agent-1",
+				"name": "AI Agent",
+				"type": "n8n-nodes-langchain.agent",
+				"typeVersion": 1.7,
+				"position": [0, 0],
+				"parameters": {}
+			},
+			{
+				"id": "signer-1",
+				"name": "Stellar Signer Tool",
+				"type": "n8n-nodes-stellar.stellarSigner",
+				"typeVersion": 1,
+				"position": [300, 0],
+				"parameters": {
+					"operation": "sign",
+					"transactionXdr": "[redacted-unsigned-xdr]"
+				},
+				"credentials": {
+					"stellarWalletApi": {
+						"id": "cred-wallet-sanitized",
+						"name": "Wallet (policy empty — fixture)"
+					}
+				}
+			}
+		]
+	},
+	"execution": {
+		"id": "exec-signer-refuse-fixture",
+		"finished": true,
+		"mode": "manual",
+		"status": "error",
+		"data": {
+			"resultData": {
+				"error": {
+					"message": "Signing refused: wallet credential has no policy. Maximum Amounts and Allowed Destinations must both be set (non-empty).",
+					"name": "NodeOperationError",
+					"node": {
+						"name": "Stellar Signer Tool",
+						"type": "n8n-nodes-stellar.stellarSigner"
+					}
+				},
+				"runData": {
+					"Stellar Signer Tool": [
+						{
+							"startTime": 0,
+							"executionTime": 1,
+							"executionStatus": "error",
+							"error": {
+								"message": "Signing refused: wallet credential has no policy. Maximum Amounts and Allowed Destinations must both be set (non-empty).",
+								"description": null
+							},
+							"data": {}
+						}
+					]
+				}
+			}
+		}
+	},
+	"assay": {
+		"sowRow": "PDF §6 — Signer refuse without policy + why (as a tool)",
+		"product": "1D+B",
+		"toolSignal": "2B+C (name ends with Tool)",
+		"expectWhy": "Signing refused: wallet credential has no policy. Maximum Amounts and Allowed Destinations must both be set (non-empty).",
+		"secretsPresent": false
+	}
+}
