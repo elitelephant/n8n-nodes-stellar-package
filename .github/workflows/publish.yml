@@ -5,6 +5,7 @@
 #
 # Enable checklist (owner):
 # 1. npm Trusted Publisher: package ↔ this GitHub repo + this workflow
+#    (workflow filename: publish.yml; no environment). No NPM_TOKEN secret.
 # 2. Tip on main green in CI (lint → build → xdr → controls → test → scan)
 # 3. Explicit OK to publish this version
 # 4. Set job `if` from false → true (or remove the false guard)
@@ -80,7 +81,21 @@ jobs:
           if (r.status !== 'passed' || (r.findings || []).length) process.exit(1);
           "
 
-      - name: Publish with provenance
+      # Trusted Publisher (OIDC) needs npm CLI >= 11.5.1. Pin it so the
+      # runner's bundled npm cannot silently fall below that.
+      - name: Pin npm for Trusted Publisher
+        run: |
+          npm install -g npm@11.21.3
+          node -e "
+          const [a, b, c] = process.argv[1].split('.').map(Number);
+          if (a < 11 || (a === 11 && (b < 5 || (b === 5 && c < 1)))) {
+            console.error('npm ' + process.argv[1] + ' is below 11.5.1; Trusted Publisher needs 11.5.1+');
+            process.exit(1);
+          }
+          console.log('npm', process.argv[1]);
+          " "$(npm -v)"
+
+      # No NPM_TOKEN: auth comes only from the OIDC id-token (permissions above),
+      # so a publish cannot happen outside the configured Trusted Publisher.
+      - name: Publish with provenance (Trusted Publisher)
         run: npm publish --access public --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
