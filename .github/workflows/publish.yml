@@ -191,4 +191,6 @@ jobs:
       - name: Publish with provenance (Trusted Publisher)
         env:
           TARBALL: ${{ needs.build.outputs.tarball }}
-        run: npm publish "out/$TARBALL" --access public --provenance
+        # "./" is required: without it npm reads out/<file> as a GitHub
+        # owner/repo shorthand and tries git ls-remote.
+        run: npm publish "./out/$TARBALL" --access public --provenance
