@@ -13,6 +13,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Local package version **0.0.3** (not published; not `0.1.0`). Signing is no longer a not-implemented stub.
 - Label honesty: README / COMPLIANCE / EVIDENCE / package description match what **runs** locally at 0.0.3 (Build + Sign + refuse). No provenance, Mainnet, or D2-complete claims.
 - Hostile-audit + thermo-nuclear fixes: emptiness B includes positive Maximum Fee; Allowed Operations limited to payment-shaped types (empty → `payment` only); amount caps cumulative per asset across the Sign run; refuse open-ended / over-window `maxTime` (3600s); refuse fee-bump and muxed M destinations; Horizon network pin before Sign return; SEP-29 before returning a signature (non-empty memo payload); Keypair loaded only after policy PASS; `continueOnFail` asserts no secret leak and omits `signedXdr` on pin/SEP-29/submit failure; Stellar node `version: [1, 2]` with `defaultVersion: 2`.
+- CI / suite controls: `npm run check:controls` (usableAsTool surface, policy locks, submit-kind partition); thermo-nuclear regression tests + Signer Submit fake-Horizon path; shared `test/helpers/fakeHorizon.ts`; publish workflow still hard-off but runs the same gates before a future provenance publish.
 
 ## Instawards week 1
 
