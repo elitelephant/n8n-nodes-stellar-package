@@ -1,15 +1,26 @@
 # Trusted Publisher / provenance publish for @elitelephant/n8n-nodes-stellar.
 #
-# HARD OFF until the owner sets `if` to true after review. Local folder name
-# does not authorize npm ownership; Trusted Publisher must bind this repo.
+# HARD OFF until the owner sets the build job's `if` to true after review.
+# Local folder name does not authorize npm ownership; Trusted Publisher must
+# bind this repo.
+#
+# Two jobs so devDependencies never run next to the publish credential:
+# - build: owner gate, full gate (lint → build → xdr → controls → test → scan),
+#   npm pack. No id-token. Uploads the tarball and its sha256.
+# - publish: id-token only here. No checkout, no npm ci, no cache. Checks the
+#   tarball sha256 against build's output, then publishes that file.
 #
 # Enable checklist (owner):
 # 1. npm Trusted Publisher: package ↔ this GitHub repo + this workflow
 #    (workflow filename: publish.yml; no environment). No NPM_TOKEN secret.
 # 2. Tip on main green in CI (lint → build → xdr → controls → test → scan)
 # 3. Explicit OK to publish this version
-# 4. Set job `if` from false → true (or remove the false guard)
-# 5. workflow_dispatch with confirm=publish
+# 4. Set the build job `if` from false → true (publish needs build, so it
+#    stays skipped while build is off)
+# 5. workflow_dispatch from main with confirm=publish, by the owner, on a
+#    commit the owner signed (GitHub "Verified")
+#
+# Actions are pinned by commit SHA (tag noted alongside).
 
 name: Publish
 
@@ -27,33 +38,30 @@ concurrency:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
-  publish:
+  build:
     # Hard off. Flip only with an explicit owner decision after deep review.
     if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      tarball: ${{ steps.pack.outputs.tarball }}
+      sha256: ${{ steps.pack.outputs.sha256 }}
     steps:
-      - name: Guard input
-        run: |
-          if [ "${{ inputs.confirm }}" != "publish" ]; then
-            echo "Refusing: confirm input must be exactly publish" >&2
-            exit 1
-          fi
-
-      # Owner gate: only the owner may publish, only from main, and only a
-      # commit authored and committed by the owner with a GitHub-verified
-      # signature (signed by a key on the owner's account).
-      - name: Owner gate (actor, branch, commit author, signature)
+      # Runs first, before checkout: no repo code is trusted yet. Inputs reach
+      # the shell only as environment variables, never as ${{ }} in the script.
+      - name: Owner gate (confirm, actor, branch, commit author, signature)
         env:
           GH_TOKEN: ${{ github.token }}
           OWNER: elitelephant
-        # Inline on purpose: runs before checkout, so no repo code is trusted yet.
+          CONFIRM: ${{ inputs.confirm }}
         run: |
           set -euo pipefail
           fail() { echo "Refusing to publish: $*" >&2; exit 1; }
+          [ "$CONFIRM" = "publish" ] || fail "confirm input must be exactly publish"
           [ "$GITHUB_REF" = "refs/heads/main" ] || fail "ref $GITHUB_REF is not refs/heads/main"
           [ "$GITHUB_ACTOR" = "$OWNER" ] || fail "actor $GITHUB_ACTOR is not $OWNER"
           [ "$GITHUB_TRIGGERING_ACTOR" = "$OWNER" ] || fail "triggering actor $GITHUB_TRIGGERING_ACTOR is not $OWNER"
@@ -68,14 +76,15 @@ jobs:
           echo "Owner gate passed: $GITHUB_SHA by $OWNER, signature verified ($reason)"
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24'
           cache: npm
-          registry-url: 'https://registry.npmjs.org'
 
       - name: Install
         run: npm ci
@@ -105,6 +114,62 @@ jobs:
           if (r.status !== 'passed' || (r.findings || []).length) process.exit(1);
           "
 
+      - name: Pack tarball
+        id: pack
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          npm pack --json --pack-destination out > pack.json
+          tarball="$(node -p "require('./pack.json')[0].filename")"
+          case "$tarball" in
+            elitelephant-n8n-nodes-stellar-*.tgz) ;;
+            *) echo "unexpected tarball name: $tarball" >&2; exit 1 ;;
+          esac
+          sha="$(sha256sum "out/$tarball" | cut -d' ' -f1)"
+          echo "tarball=$tarball" >> "$GITHUB_OUTPUT"
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+          echo "$tarball $sha"
+
+      - name: Upload tarball
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: package-tarball
+          path: out/${{ steps.pack.outputs.tarball }}
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download tarball
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: package-tarball
+          path: out
+
+      - name: Verify tarball matches build
+        env:
+          TARBALL: ${{ needs.build.outputs.tarball }}
+          EXPECTED_SHA256: ${{ needs.build.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          count="$(find out -type f | wc -l)"
+          [ "$count" = "1" ] || { echo "expected exactly 1 file in out/, found $count" >&2; exit 1; }
+          [ -f "out/$TARBALL" ] || { echo "missing out/$TARBALL" >&2; exit 1; }
+          echo "$EXPECTED_SHA256  out/$TARBALL" | sha256sum -c -
+
+      # No cache here: nothing from earlier runs enters the job that holds id-token.
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+
       # Trusted Publisher (OIDC) needs npm CLI >= 11.5.1. Pin it so the
       # runner's bundled npm cannot silently fall below that.
       - name: Pin npm for Trusted Publisher
@@ -122,4 +187,6 @@ jobs:
       # No NPM_TOKEN: auth comes only from the OIDC id-token (permissions above),
       # so a publish cannot happen outside the configured Trusted Publisher.
       - name: Publish with provenance (Trusted Publisher)
-        run: npm publish --access public --provenance
+        env:
+          TARBALL: ${{ needs.build.outputs.tarball }}
+        run: npm publish "out/$TARBALL" --access public --provenance
