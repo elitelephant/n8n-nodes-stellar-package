@@ -131,7 +131,7 @@ export class HorizonTransportError extends Error {
 export class MemoRequiredError extends HorizonTransportError {
 	constructor(destination: string) {
 		super(
-			`SEP-29: destination ${destination} requires a memo (config.memo_required); submission blocked`,
+			`SEP-29: destination ${destination} requires a memo (config.memo_required); signing/submit blocked`,
 			{ kind: 'memo_required' },
 		);
 		this.name = 'MemoRequiredError';

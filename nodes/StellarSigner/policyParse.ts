@@ -37,13 +37,13 @@ export const SIGNABLE_OPERATION_TYPES = [
 export const KNOWN_OPERATION_TYPES = SIGNABLE_OPERATION_TYPES;
 
 const HOW_TO_WRITE_OPERATIONS =
-	'Write one operation type per line: payment, pathPaymentStrictSend, pathPaymentStrictReceive, or createAccount. Other Stellar operations (for example accountMerge or setOptions) are not allowed for this Signer.';
+	'Write one operation type per line: payment, pathPaymentStrictSend, pathPaymentStrictReceive, or createAccount. Leave empty to allow payment only. Other Stellar operations (for example accountMerge or setOptions) are not allowed for this Signer.';
 const HOW_TO_WRITE_AMOUNTS =
 	'Write one limit per line as asset=amount: XLM=100 or native=100, or CODE:ISSUER=100, with up to 7 decimals.';
 const HOW_TO_WRITE_ASSETS =
 	'Write one asset per line: XLM or native, or CODE:ISSUER with a valid issuing account.';
 const HOW_TO_WRITE_DESTINATIONS =
-	'Write one address per line: a G account (56 characters) or an M muxed address (69 characters).';
+	'Write one G-account per line (56 characters starting with G). Muxed M-addresses are not signed by this Signer.';
 
 const NO_FEE_LIMIT = BigInt(0);
 const STROOPS_PER_UNIT = BigInt(10_000_000);
@@ -146,9 +146,9 @@ export function parsePolicyFields(
 	if (!Array.isArray(allowedOperations)) {
 		return { ok: false, invalid: allowedOperations };
 	}
-	if (allowedOperations.length > 0) {
-		policy.allowedOperations = allowedOperations;
-	}
+	// Empty list → payment only (path payments / createAccount need an explicit line).
+	policy.allowedOperations =
+		allowedOperations.length > 0 ? allowedOperations : ['payment'];
 
 	const maxAmounts = readMaxAmounts(credential?.maxAmounts);
 	if (!(maxAmounts instanceof Map)) {
@@ -175,12 +175,9 @@ export function parsePolicyFields(
 	const allowedDestinations = readList(
 		credential?.allowedDestinations,
 		POLICY_LABELS.allowedDestinations,
-		'a Stellar address',
+		'a Stellar G-account',
 		HOW_TO_WRITE_DESTINATIONS,
-		(text) =>
-			StrKey.isValidEd25519PublicKey(text) || StrKey.isValidMed25519PublicKey(text)
-				? text
-				: undefined,
+		(text) => (StrKey.isValidEd25519PublicKey(text) ? text : undefined),
 	);
 	if (!Array.isArray(allowedDestinations)) {
 		return { ok: false, invalid: allowedDestinations };

@@ -121,7 +121,7 @@ describe('parsePolicyFields (fail-closed)', () => {
 		});
 		expect(result.ok).toBe(true);
 		if (result.ok) {
-			expect(result.policy.allowedOperations).toBeUndefined();
+			expect(result.policy.allowedOperations).toEqual(['payment']);
 			expect(result.policy.maxAmounts).toBeUndefined();
 			expect(result.policy.allowedAssets).toBeUndefined();
 			expect(result.policy.allowedDestinations).toBeUndefined();

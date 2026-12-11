@@ -91,7 +91,7 @@ export class StellarSigner implements INodeType {
 						value: 'sign',
 						action: 'Sign a transaction within wallet policy',
 						description:
-							'Refuses without Maximum Amounts and Allowed Destinations; checks the decoded XDR against the wallet policy, then signs with the credential key',
+							'Refuses without Maximum Amounts, Allowed Destinations, and a positive Maximum Fee; pins Horizon to the wallet network; checks the XDR against policy; SEP-29; then signs',
 					},
 					{
 						name: 'Submit',
@@ -171,8 +171,9 @@ export class StellarSigner implements INodeType {
 }
 
 /**
- * Sign path: tool signal → emptiness B / 1D refuse → parse policy → decode XDR →
- * checkPolicy → Keypair.sign → optional submit. Never emit secretKey.
+ * Sign path: tool signal → emptiness B / 1D refuse → parse policy → pin Horizon network →
+ * checkPolicy → Keypair.sign → SEP-29 → optional submit. Never emit secretKey.
+ * Amount caps accumulate across items in one execute.
  */
 async function executeSign(
 	this: IExecuteFunctions,
@@ -182,6 +183,8 @@ async function executeSign(
 	const wallet = (await this.getCredentials('stellarWalletApi')) as Record<string, unknown>;
 	const fields = policyFieldsFromWalletCredential(wallet);
 	const guarded = evaluatePolicyGuard({ fields, asTool });
+	const secretKey = String(wallet.secretKey ?? '');
+	const spentByAsset = new Map<string, bigint>();
 
 	const returnData: INodeExecutionData[] = [];
 
@@ -189,10 +192,9 @@ async function executeSign(
 		if (guarded.refuse) {
 			const why = guarded.why ?? WHY.noPolicyB;
 			if (this.continueOnFail()) {
-				returnData.push({
-					json: { error: why, refused: true, asTool },
-					pairedItem: { item: i },
-				});
+				const failed = { error: why, refused: true, asTool };
+				assertNoSecretLeak(failed, secretKey, this.getNode(), i);
+				returnData.push({ json: failed, pairedItem: { item: i } });
 				continue;
 			}
 			throw new NodeOperationError(this.getNode(), why, { itemIndex: i });
@@ -202,10 +204,9 @@ async function executeSign(
 		if (!parsedPolicy.ok) {
 			const message = formatPolicyProblem(parsedPolicy.invalid);
 			if (this.continueOnFail()) {
-				returnData.push({
-					json: { error: message, refused: true, asTool },
-					pairedItem: { item: i },
-				});
+				const failed = { error: message, refused: true, asTool };
+				assertNoSecretLeak(failed, secretKey, this.getNode(), i);
+				returnData.push({ json: failed, pairedItem: { item: i } });
 				continue;
 			}
 			throw new NodeOperationError(this.getNode(), message, { itemIndex: i });
@@ -215,10 +216,9 @@ async function executeSign(
 		if (!secretFormat.ok) {
 			const message = formatPolicyProblem(secretFormat.invalid);
 			if (this.continueOnFail()) {
-				returnData.push({
-					json: { error: message, refused: true, asTool },
-					pairedItem: { item: i },
-				});
+				const failed = { error: message, refused: true, asTool };
+				assertNoSecretLeak(failed, secretKey, this.getNode(), i);
+				returnData.push({ json: failed, pairedItem: { item: i } });
 				continue;
 			}
 			throw new NodeOperationError(this.getNode(), message, { itemIndex: i });
@@ -227,13 +227,54 @@ async function executeSign(
 		const transactionXdr = this.getNodeParameter('transactionXdr', i) as string;
 		const submit = this.getNodeParameter('submit', i, false) as boolean;
 		const networkPassphrase = String(wallet.networkPassphrase ?? '');
-		const secretKey = String(wallet.secretKey ?? '');
+		const horizonUrl = String(wallet.horizonUrl ?? '');
+		const transport = new HorizonTransport({
+			httpRequest: bridgeHttpRequest(async (opts) => await this.helpers.httpRequest(opts as never)),
+			horizonUrl,
+		});
+
+		// Pin Horizon to the signing network before any signature is returned.
+		try {
+			await transport.assertNetworkPassphrase(networkPassphrase);
+		} catch (error) {
+			if (error instanceof HorizonTransportError) {
+				if (this.continueOnFail()) {
+					const failed = {
+						error: error.message,
+						refused: true,
+						asTool,
+						kind: error.kind,
+						statusCode: error.statusCode,
+					};
+					assertNoSecretLeak(failed, secretKey, this.getNode(), i);
+					returnData.push({ json: failed, pairedItem: { item: i } });
+					continue;
+				}
+				throwHorizonNodeApiError(this.getNode(), error, i);
+			}
+			if (this.continueOnFail()) {
+				const failed = {
+					error: error instanceof Error ? error.message : String(error),
+					refused: true,
+					asTool,
+				};
+				assertNoSecretLeak(failed, secretKey, this.getNode(), i);
+				returnData.push({ json: failed, pairedItem: { item: i } });
+				continue;
+			}
+			throw new NodeOperationError(
+				this.getNode(),
+				error instanceof Error ? error.message : String(error),
+				{ itemIndex: i },
+			);
+		}
 
 		const signed = signWithinPolicy({
 			unsignedXdr: transactionXdr,
 			networkPassphrase,
 			secretKey,
 			policy: parsedPolicy.policy,
+			spentByAsset,
 		});
 
 		if (!signed.ok) {
@@ -241,15 +282,14 @@ async function executeSign(
 				signed.kind === 'policy' ? signed.violation.message : signed.message;
 			const description = signed.kind === 'policy' ? signed.violation.description : undefined;
 			if (this.continueOnFail()) {
-				returnData.push({
-					json: {
-						error: message,
-						refused: signed.kind === 'policy',
-						asTool,
-						...(description ? { description } : {}),
-					},
-					pairedItem: { item: i },
-				});
+				const failed = {
+					error: message,
+					refused: signed.kind === 'policy',
+					asTool,
+					...(description ? { description } : {}),
+				};
+				assertNoSecretLeak(failed, secretKey, this.getNode(), i);
+				returnData.push({ json: failed, pairedItem: { item: i } });
 				continue;
 			}
 			throw new NodeOperationError(this.getNode(), message, {
@@ -258,26 +298,7 @@ async function executeSign(
 			});
 		}
 
-		const json: Record<string, unknown> = {
-			signedXdr: signed.signedXdr,
-			hash: signed.hash,
-			publicKey: signed.publicKey,
-			source: signed.source,
-			fee: signed.fee,
-			operationCount: signed.operationCount,
-			networkPassphrase,
-			refused: false,
-			asTool,
-			submitted: false,
-		};
-
-		const horizonUrl = String(wallet.horizonUrl ?? '');
-		const transport = new HorizonTransport({
-			httpRequest: bridgeHttpRequest(async (opts) => await this.helpers.httpRequest(opts as never)),
-			horizonUrl,
-		});
-
-		// SEP-29 before returning a signature (and before optional submit).
+		// SEP-29 after network pin (404 ⇒ account absent on this network ⇒ not memo_required).
 		try {
 			await transport.assertMemoRequirements({
 				destinations: signed.paymentDestinations,
@@ -316,6 +337,19 @@ async function executeSign(
 			);
 		}
 
+		const json: Record<string, unknown> = {
+			signedXdr: signed.signedXdr,
+			hash: signed.hash,
+			publicKey: signed.publicKey,
+			source: signed.source,
+			fee: signed.fee,
+			operationCount: signed.operationCount,
+			networkPassphrase,
+			refused: false,
+			asTool,
+			submitted: false,
+		};
+
 		if (submit) {
 			let caught: unknown;
 			let result: Awaited<ReturnType<HorizonTransport['submitAndResolve']>> | undefined;
@@ -324,16 +358,25 @@ async function executeSign(
 					networkPassphrase,
 					expectedHash: signed.hash,
 					skipMemoRequiredCheck: true,
+					skipNetworkPassphraseCheck: true,
 				});
 			} catch (error) {
 				caught = error;
 			}
 
 			if (caught !== undefined) {
+				// Do not return signedXdr on continueOnFail after a failed submit.
+				const safeMeta = {
+					hash: signed.hash,
+					publicKey: signed.publicKey,
+					refused: false,
+					asTool,
+					submitted: false,
+				};
 				if (caught instanceof MemoRequiredError || caught instanceof HorizonTransportError) {
 					if (this.continueOnFail()) {
 						const failed = {
-							...json,
+							...safeMeta,
 							error: caught.message,
 							kind: caught.kind,
 							statusCode: caught.statusCode,
@@ -346,7 +389,7 @@ async function executeSign(
 				}
 				if (this.continueOnFail()) {
 					const errMessage = caught instanceof Error ? caught.message : String(caught);
-					const failed = { ...json, error: errMessage };
+					const failed = { ...safeMeta, error: errMessage };
 					assertNoSecretLeak(failed, secretKey, this.getNode(), i);
 					returnData.push({ json: failed, pairedItem: { item: i } });
 					continue;
@@ -365,7 +408,15 @@ async function executeSign(
 					const kind = result.submit.kind;
 					const message = `Signed successfully but submit did not settle (${kind})`;
 					if (this.continueOnFail()) {
-						const failed = { ...json, error: message, kind };
+						const failed = {
+							hash: signed.hash,
+							publicKey: signed.publicKey,
+							refused: false,
+							asTool,
+							submitted: false,
+							error: message,
+							kind,
+						};
 						assertNoSecretLeak(failed, secretKey, this.getNode(), i);
 						returnData.push({ json: failed, pairedItem: { item: i } });
 						continue;

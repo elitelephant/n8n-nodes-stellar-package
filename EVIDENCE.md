@@ -28,7 +28,7 @@ What **runs** in this checkout (CI / fake Horizon), not claimed as SOW §6 close
 | Signer refuse without policy (1D+B) + English *why* | Present; covered by suite |
 | Signer Sign within policy (+ optional submit) | Present; covered by suite (fake Horizon) |
 | `usableAsTool` Stellar + Signer; Trigger outside | Present in node defs (QA path still open) |
-| Suite packaged: lint → build → check:xdr → test → scan | Green locally (247 tests; scan 0 findings; skippedChecks: provenance, source) |
+| Suite packaged: lint → build → check:xdr → test → scan | Green locally (253 tests; scan 0 findings; skippedChecks: provenance, source) |
 | Provenance publish from GHA | **OFF** (`publish.yml` `if: false`; not enabled; wait audit + full gate phrase) |
 | Clean n8n QA (2.x npm + 3.x Docker) + Agent Testnet | **Partial:** spike Docker 2.50.9+3.5.5 linear Sign+Submit OK; **Agent 3.1 on 2.x and 3.x** + mock LLM stub → Testnet OK (local tarball). **Not** npm-registry. CoA S5 “from npm” still **BLOCKED** (publish wait) |
 | Live Testnet submit hash | **Present** under Instaward `qa-lote6/{2.x,3.x}/hashes/` (linear Sign+Submit + Agent path; public key + hashes only; seed in `.secrets/` mode 600, never in docs) |

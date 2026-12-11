@@ -74,12 +74,40 @@ type MockOpts = {
 	httpRequest?: (opts: Record<string, unknown>) => Promise<unknown>;
 };
 
+/** Horizon root pin + optional account SEP-29 stub (Sign always pins before return). */
+function horizonPinMock(opts: {
+	passphrase?: string;
+	accountId?: string;
+	memoRequired?: boolean;
+	onOther?: (method: string, url: string) => Promise<unknown>;
+}) {
+	const passphrase = opts.passphrase ?? PASSPHRASE;
+	return vi.fn(async (req: Record<string, unknown>) => {
+		const url = String(req.url ?? '');
+		const method = String(req.method ?? 'GET').toUpperCase();
+		if (method === 'GET' && (url.endsWith('stellar.org/') || url.endsWith('stellar.org'))) {
+			return { network_passphrase: passphrase };
+		}
+		if (opts.accountId && method === 'GET' && url.includes(`/accounts/${opts.accountId}`)) {
+			const flag = opts.memoRequired ? { 'config.memo_required': 'MQ==' } : {};
+			return {
+				id: opts.accountId,
+				account_id: opts.accountId,
+				data: flag,
+				data_attr: flag,
+			};
+		}
+		if (opts.onOther) return opts.onOther(method, url);
+		throw new Error(`unexpected http ${method} ${url}`);
+	});
+}
+
 function createSignMock(opts: MockOpts) {
 	const node = { name: opts.nodeName ?? 'Stellar Signer' };
 	const httpRequest =
 		opts.httpRequest ??
 		vi.fn(async () => {
-			throw new Error('httpRequest must not run unless submit is on');
+			throw new Error('httpRequest must not run unless Horizon mock is provided');
 		});
 
 	const ctx = {
@@ -213,15 +241,7 @@ describe('Signer Sign execute (within policy + refuse + no-leak)', () => {
 			destination: dest,
 			amount: '2',
 		});
-		// SEP-29 runs before returning a signature even when submit is off.
-		const httpRequest = vi.fn(async (opts: Record<string, unknown>) => {
-			const url = String(opts.url ?? '');
-			const method = String(opts.method ?? 'GET').toUpperCase();
-			if (method === 'GET' && url.includes(`/accounts/${dest}`)) {
-				return { id: dest, account_id: dest, data: {}, data_attr: {} };
-			}
-			throw new Error(`unexpected http ${method} ${url}`);
-		});
+		const httpRequest = horizonPinMock({ accountId: dest });
 		const { ctx } = createSignMock({
 			wallet: {
 				secretKey: source.secret(),
@@ -275,6 +295,7 @@ describe('Signer Sign execute (within policy + refuse + no-leak)', () => {
 				horizonUrl: 'https://horizon-testnet.stellar.org',
 			},
 			transactionXdr: built.xdr,
+			httpRequest: horizonPinMock({}),
 		});
 
 		const node = new StellarSigner();
@@ -307,12 +328,45 @@ describe('Signer Sign execute (within policy + refuse + no-leak)', () => {
 				horizonUrl: 'https://horizon-testnet.stellar.org',
 			},
 			transactionXdr: built.xdr,
+			httpRequest: horizonPinMock({}),
 		});
 
 		const node = new StellarSigner();
 		await expect(node.execute.call(ctx as never)).rejects.toSatisfy((err: unknown) => {
 			const message = err instanceof Error ? err.message : String(err);
 			expect(message).toMatch(/time bound|maxTime/i);
+			expect(message).not.toContain(source.secret());
+			return true;
+		});
+	});
+
+	it('refuses when Horizon network_passphrase does not match the wallet', async () => {
+		const source = sdk.Keypair.random();
+		const dest = sdk.Keypair.random().publicKey();
+		const built = buildUnsignedPayment({
+			sourceSecret: source.secret(),
+			destination: dest,
+			amount: '1',
+		});
+		const { ctx } = createSignMock({
+			wallet: {
+				secretKey: source.secret(),
+				maxAmounts: 'XLM=10',
+				allowedDestinations: dest,
+				allowedOperations: 'payment',
+				maxFee: 1000,
+				allowMessageSigning: false,
+				networkPassphrase: PASSPHRASE,
+				horizonUrl: 'https://horizon-testnet.stellar.org',
+			},
+			transactionXdr: built.xdr,
+			httpRequest: horizonPinMock({ passphrase: sdk.Networks.PUBLIC }),
+		});
+
+		const node = new StellarSigner();
+		await expect(node.execute.call(ctx as never)).rejects.toSatisfy((err: unknown) => {
+			const message = err instanceof Error ? err.message : String(err);
+			expect(message).toMatch(/network_passphrase|network/i);
 			expect(message).not.toContain(source.secret());
 			return true;
 		});
@@ -340,16 +394,18 @@ describe('Signer Sign execute (within policy + refuse + no-leak)', () => {
 			},
 			transactionXdr: built.xdr,
 			continueOnFail: true,
+			httpRequest: horizonPinMock({}),
 		});
 
 		const node = new StellarSigner();
 		const out = await node.execute.call(ctx as never);
 		const json = out[0][0].json as Record<string, unknown>;
 		expect(String(json.error ?? '')).toMatch(/Allowed Destinations/);
+		expect(json).not.toHaveProperty('signedXdr');
 		expect(JSON.stringify(json)).not.toContain(source.secret());
 	});
 
-	it('SEP-29 memo_required blocks signature before submit', async () => {
+	it('SEP-29 memo_required blocks returning a signature', async () => {
 		const source = sdk.Keypair.random();
 		const dest = sdk.Keypair.random().publicKey();
 		const built = buildUnsignedPayment({
@@ -358,20 +414,7 @@ describe('Signer Sign execute (within policy + refuse + no-leak)', () => {
 			amount: '1',
 		});
 
-		const httpRequest = vi.fn(async (opts: Record<string, unknown>) => {
-			const url = String(opts.url ?? '');
-			const method = String(opts.method ?? 'GET').toUpperCase();
-			if (method === 'GET' && url.includes(`/accounts/${dest}`)) {
-				return {
-					id: dest,
-					account_id: dest,
-					data: { 'config.memo_required': 'MQ==' },
-					data_attr: { 'config.memo_required': 'MQ==' },
-				};
-			}
-			throw new Error(`unexpected http ${method} ${url}`);
-		});
-
+		const httpRequest = horizonPinMock({ accountId: dest, memoRequired: true });
 		const { ctx } = createSignMock({
 			wallet: {
 				secretKey: source.secret(),
@@ -408,30 +451,18 @@ describe('Signer Sign execute (within policy + refuse + no-leak)', () => {
 			amount: '1',
 		});
 
-		const httpRequest = vi.fn(async (opts: Record<string, unknown>) => {
-			const url = String(opts.url ?? '');
-			const method = String(opts.method ?? 'GET').toUpperCase();
-			// Horizon root (network_passphrase assert).
-			if (method === 'GET' && (url.endsWith('stellar.org/') || url.endsWith('stellar.org'))) {
-				return { network_passphrase: PASSPHRASE };
-			}
-			if (method === 'GET' && url.includes(`/accounts/${dest}`)) {
-				return {
-					id: dest,
-					account_id: dest,
-					data: {},
-					data_attr: {},
-				};
-			}
-			// submitTransactionXdr uses returnFullResponse — statusCode must be present.
-			if (method === 'POST' && url.endsWith('/transactions')) {
-				return {
-					statusCode: 200,
-					body: { hash: built.hash, successful: true, ledger: 1 },
-					headers: {},
-				};
-			}
-			throw new Error(`unexpected http ${method} ${url}`);
+		const httpRequest = horizonPinMock({
+			accountId: dest,
+			onOther: async (method, url) => {
+				if (method === 'POST' && url.endsWith('/transactions')) {
+					return {
+						statusCode: 200,
+						body: { hash: built.hash, successful: true, ledger: 1 },
+						headers: {},
+					};
+				}
+				throw new Error(`unexpected http ${method} ${url}`);
+			},
 		});
 
 		const { ctx } = createSignMock({
