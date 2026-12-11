@@ -33,8 +33,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - A publish failed with 404 because the npm login had expired. Logging in again fixed it.
 
 **Links.**
-- Video: [link]
-- Post on X: [link]
 - CI: https://github.com/elitelephant/n8n-nodes-stellar-package/actions/workflows/ci.yml
 - npm: https://www.npmjs.com/package/@elitelephant/n8n-nodes-stellar
 
