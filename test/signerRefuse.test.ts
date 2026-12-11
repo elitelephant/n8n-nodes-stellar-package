@@ -242,6 +242,14 @@ describe('Signer Sign refuse (1D+B)', () => {
 	it('with policy present but invalid XDR fails without leaking secret (signing path live)', async () => {
 		const secretKey = fixtureSecret();
 		const dest = sdk.Keypair.random().publicKey();
+		const httpRequest = vi.fn(async (opts: Record<string, unknown>) => {
+			const url = String(opts.url ?? '');
+			const method = String(opts.method ?? 'GET').toUpperCase();
+			if (method === 'GET' && (url.endsWith('stellar.org/') || url.endsWith('stellar.org'))) {
+				return { network_passphrase: sdk.Networks.TESTNET };
+			}
+			throw new Error(`unexpected http ${method} ${url}`);
+		});
 		const { ctx, getCredentials } = createExecuteMock({
 			operation: 'sign',
 			wallet: {
@@ -257,6 +265,7 @@ describe('Signer Sign refuse (1D+B)', () => {
 			},
 			transactionXdr: 'AAAA-not-valid-xdr',
 		});
+		(ctx.helpers as { httpRequest: unknown }).httpRequest = httpRequest;
 
 		const node = new StellarSigner();
 		await expect(node.execute.call(ctx as never)).rejects.toSatisfy((err: unknown) => {
@@ -267,6 +276,7 @@ describe('Signer Sign refuse (1D+B)', () => {
 			return true;
 		});
 		expect(getCredentials).toHaveBeenCalledWith('stellarWalletApi');
+		expect(httpRequest).toHaveBeenCalled();
 	});
 
 	it('continueOnFail on refuse returns sanitized error json without secret', async () => {

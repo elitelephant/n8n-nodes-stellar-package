@@ -60,14 +60,14 @@ First poll stores the newest paging token, or `0` when the account has no paymen
 
 - Uncertain Horizon outcomes are looked up by transaction hash (see `transport/types.ts`).
 - Fee-bumps look up the **inner** hash. An optional UI hash may be inner or envelope; it must match the hash derived from the XDR or submit is refused.
-- SEP-29 (muxed destination) is applied from the XDR when required.
+- SEP-29 memo checks run on G payment destinations from the XDR when required (muxed M is exempt per SEP-29; this Signer's Sign path refuses M destinations).
 
 ## Sign (policy + Keypair)
 
 - UI path: Operation **Sign** with credential `stellarWalletApi`.
 - Before any signing: emptiness **B** (Maximum Amounts **or** Allowed Destinations empty **or** Maximum Fee blank/zero) → refuse on every path (**1D**, including human and AI-tool). Stable English *why* in the error message.
 - Tool detection (**2B+C**): `isToolExecution() || name.endsWith('Tool') || rewireOutputLogTo === 'ai_tool'` when reachable (does not soften 1D refuse).
-- After emptiness PASS: decode unsigned XDR → within-policy checks (payment-shaped ops only; cumulative per-asset amount caps; destinations; assets; positive Maximum Fee; finite `maxTime`) → `Keypair.sign` via bundled `/base` (Keypair loaded only after policy PASS). SEP-29 `memo_required` is checked **before** returning a signature (and before optional submit). Optional **Submit to Horizon** uses the wallet credential Horizon URL.
+- After emptiness PASS: pin Horizon `network_passphrase` to the wallet credential → decode unsigned XDR → within-policy checks (G destinations only; no fee-bump; payment default if Allowed Operations empty; cumulative per-asset caps across the Sign run; positive Maximum Fee; `maxTime` within 3600s) → `Keypair.sign` via bundled `/base` (Keypair loaded only after policy PASS). SEP-29 `memo_required` (non-empty memo payload) is checked **before returning** a signature. Optional **Submit to Horizon** uses the same pinned Horizon URL.
 - Outputs `signedXdr`, `hash`, `publicKey` — never `secretKey` / seed. Submit of already-signed XDR stays on `stellarApi` without a wallet secret.
 
 ## Develop

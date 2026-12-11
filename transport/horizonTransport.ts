@@ -279,9 +279,37 @@ export function extractMemoCheckFromXdr(
 			}
 		}
 	}
-	const memoType = tx.memo?.type != null ? String(tx.memo.type) : 'none';
-	const hasMemo = memoType !== 'none';
+	const hasMemo = memoRecordHasPayload(tx.memo);
 	return { destinations, hasMemo };
+}
+
+/** Non-empty memo payload only (empty text / id 0 do not satisfy SEP-29). */
+function memoRecordHasPayload(memo: { type?: string; value?: unknown } | undefined): boolean {
+	if (memo == null) return false;
+	const type = memo.type != null ? String(memo.type) : 'none';
+	if (type === 'none' || type === '') return false;
+	if (type === 'text') {
+		const value = memo.value;
+		if (typeof value === 'string') return value.trim().length > 0;
+		if (Buffer.isBuffer(value) || value instanceof Uint8Array) return value.length > 0;
+		return false;
+	}
+	if (type === 'id') {
+		const value = String(memo.value ?? '').trim();
+		return value !== '' && value !== '0';
+	}
+	if (type === 'hash' || type === 'return') {
+		const value = memo.value;
+		if (Buffer.isBuffer(value) || value instanceof Uint8Array) {
+			return Array.from(value as Uint8Array).some((byte) => byte !== 0);
+		}
+		if (typeof value === 'string') {
+			const trimmed = value.trim();
+			return trimmed.length > 0 && !/^0+$/.test(trimmed);
+		}
+		return false;
+	}
+	return false;
 }
 
 /**
@@ -1011,7 +1039,7 @@ export class HorizonTransport {
 			root.network_passphrase != null ? String(root.network_passphrase).trim() : '';
 		if (!got) {
 			throw new HorizonTransportError(
-				'Horizon root did not return network_passphrase; refusing submit',
+				'Horizon root did not return network_passphrase; refusing Sign/Submit',
 				{ kind: 'network_mismatch', body: root },
 			);
 		}

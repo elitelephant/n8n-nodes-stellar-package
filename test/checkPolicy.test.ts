@@ -13,6 +13,8 @@ const {
 	checkPolicy,
 	policyTransactionFromDecoded,
 	isAllowedDestination,
+	memoHasPayload,
+	MAX_SIGN_TIME_WINDOW_SECONDS,
 } = require(join(root, 'dist/nodes/StellarSigner/checkPolicy.js')) as typeof import('../nodes/StellarSigner/checkPolicy');
 
 const { parsePolicyFields } = require(join(
@@ -23,7 +25,8 @@ const { parsePolicyFields } = require(join(
 const sdk = require('@stellar/stellar-sdk/base') as typeof import('@stellar/stellar-sdk/base');
 
 const PASSPHRASE = sdk.Networks.TESTNET;
-const FUTURE = Math.floor(Date.now() / 1000) + 3600;
+const NOW = Math.floor(Date.now() / 1000);
+const FUTURE = NOW + 300;
 
 function buildPaymentXdr(opts: {
 	source: ReturnType<typeof sdk.Keypair.random>;
@@ -32,9 +35,10 @@ function buildPaymentXdr(opts: {
 	fee?: string;
 	maxTime?: number;
 	extraOps?: object[];
+	memo?: ReturnType<typeof sdk.Memo.text>;
 }): string {
 	const account = new sdk.Account(opts.source.publicKey(), '1');
-	const builder = new sdk.TransactionBuilder(account, {
+	let builder = new sdk.TransactionBuilder(account, {
 		fee: opts.fee ?? '100',
 		networkPassphrase: PASSPHRASE,
 		timebounds: { minTime: 0, maxTime: opts.maxTime ?? FUTURE },
@@ -46,7 +50,10 @@ function buildPaymentXdr(opts: {
 		}),
 	);
 	for (const op of opts.extraOps ?? []) {
-		builder.addOperation(op as never);
+		builder = builder.addOperation(op as never) as typeof builder;
+	}
+	if (opts.memo) {
+		builder = builder.addMemo(opts.memo) as typeof builder;
 	}
 	return builder.build().toXDR();
 }
@@ -71,7 +78,7 @@ describe('checkPolicy (within-policy)', () => {
 		const xdr = buildPaymentXdr({ source, destination: dest, amount: '1' });
 		const decoded = sdk.TransactionBuilder.fromXDR(xdr, PASSPHRASE);
 		const tx = policyTransactionFromDecoded(decoded as never);
-		expect(checkPolicy(policyFor(dest), tx)).toBeUndefined();
+		expect(checkPolicy(policyFor(dest), tx, { nowSeconds: NOW })).toBeUndefined();
 	});
 
 	it('rejects over-amount XLM', () => {
@@ -80,7 +87,7 @@ describe('checkPolicy (within-policy)', () => {
 		const xdr = buildPaymentXdr({ source, destination: dest, amount: '50' });
 		const decoded = sdk.TransactionBuilder.fromXDR(xdr, PASSPHRASE);
 		const tx = policyTransactionFromDecoded(decoded as never);
-		const violation = checkPolicy(policyFor(dest, '10'), tx);
+		const violation = checkPolicy(policyFor(dest, '10'), tx, { nowSeconds: NOW });
 		expect(violation?.message).toMatch(/more than 'Maximum Amounts'/);
 	});
 
@@ -91,7 +98,7 @@ describe('checkPolicy (within-policy)', () => {
 		const xdr = buildPaymentXdr({ source, destination: dest, amount: '1' });
 		const decoded = sdk.TransactionBuilder.fromXDR(xdr, PASSPHRASE);
 		const tx = policyTransactionFromDecoded(decoded as never);
-		const violation = checkPolicy(policyFor(other), tx);
+		const violation = checkPolicy(policyFor(other), tx, { nowSeconds: NOW });
 		expect(violation?.message).toMatch(/Allowed Destinations/);
 		expect(violation?.description ?? '').not.toContain(dest);
 	});
@@ -102,7 +109,7 @@ describe('checkPolicy (within-policy)', () => {
 		const xdr = buildPaymentXdr({ source, destination: dest, amount: '1', fee: '5000' });
 		const decoded = sdk.TransactionBuilder.fromXDR(xdr, PASSPHRASE);
 		const tx = policyTransactionFromDecoded(decoded as never);
-		const violation = checkPolicy(policyFor(dest, '10', 1000), tx);
+		const violation = checkPolicy(policyFor(dest, '10', 1000), tx, { nowSeconds: NOW });
 		expect(violation?.message).toMatch(/fee is over/);
 	});
 
@@ -117,11 +124,55 @@ describe('checkPolicy (within-policy)', () => {
 		});
 		const decoded = sdk.TransactionBuilder.fromXDR(xdr, PASSPHRASE);
 		const tx = policyTransactionFromDecoded(decoded as never);
-		const violation = checkPolicy(policyFor(dest), tx);
+		const violation = checkPolicy(policyFor(dest), tx, { nowSeconds: NOW });
 		expect(violation?.message).toMatch(/no upper time bound/);
 	});
 
-	it('rejects non-payment operations even if listed would have been allowed historically', () => {
+	it('rejects maxTime beyond the Sign window', () => {
+		const source = sdk.Keypair.random();
+		const dest = sdk.Keypair.random().publicKey();
+		const xdr = buildPaymentXdr({
+			source,
+			destination: dest,
+			amount: '1',
+			maxTime: NOW + MAX_SIGN_TIME_WINDOW_SECONDS + 60,
+		});
+		const decoded = sdk.TransactionBuilder.fromXDR(xdr, PASSPHRASE);
+		const tx = policyTransactionFromDecoded(decoded as never);
+		const violation = checkPolicy(policyFor(dest), tx, { nowSeconds: NOW });
+		expect(violation?.message).toMatch(/too far in the future/);
+	});
+
+	it('rejects missing Maximum Amounts even if parse omitted them', () => {
+		const source = sdk.Keypair.random();
+		const dest = sdk.Keypair.random().publicKey();
+		const xdr = buildPaymentXdr({ source, destination: dest, amount: '1' });
+		const decoded = sdk.TransactionBuilder.fromXDR(xdr, PASSPHRASE);
+		const tx = policyTransactionFromDecoded(decoded as never);
+		const violation = checkPolicy(
+			{
+				maxFee: 1000n,
+				allowedDestinations: [dest],
+				allowMessageSigning: false,
+			},
+			tx,
+			{ nowSeconds: NOW },
+		);
+		expect(violation?.message).toMatch(/Maximum Amounts/);
+	});
+
+	it('rejects muxed destinations', () => {
+		const source = sdk.Keypair.random();
+		const base = sdk.Keypair.random().publicKey();
+		const mux = new sdk.MuxedAccount(new sdk.Account(base, '0'), '7').accountId();
+		const xdr = buildPaymentXdr({ source, destination: mux, amount: '1' });
+		const decoded = sdk.TransactionBuilder.fromXDR(xdr, PASSPHRASE);
+		const tx = policyTransactionFromDecoded(decoded as never);
+		const violation = checkPolicy(policyFor(base), tx, { nowSeconds: NOW });
+		expect(violation?.message).toMatch(/muxed/);
+	});
+
+	it('rejects non-payment operations', () => {
 		const source = sdk.Keypair.random();
 		const dest = sdk.Keypair.random().publicKey();
 		const mergeDest = sdk.Keypair.random().publicKey();
@@ -133,16 +184,7 @@ describe('checkPolicy (within-policy)', () => {
 		});
 		const decoded = sdk.TransactionBuilder.fromXDR(xdr, PASSPHRASE);
 		const tx = policyTransactionFromDecoded(decoded as never);
-		const policy = parsePolicyFields({
-			maxAmounts: 'XLM=10',
-			allowedDestinations: `${dest}\n${mergeDest}`,
-			allowedOperations: 'payment',
-			allowedAssets: 'XLM',
-			maxFee: 1000,
-			allowMessageSigning: false,
-		});
-		if (!policy.ok) throw new Error('policy');
-		const violation = checkPolicy(policy.policy, tx);
+		const violation = checkPolicy(policyFor(dest), tx, { nowSeconds: NOW });
 		expect(violation?.message).toMatch(/accountMerge/);
 	});
 
@@ -163,11 +205,43 @@ describe('checkPolicy (within-policy)', () => {
 		});
 		const decoded = sdk.TransactionBuilder.fromXDR(xdr, PASSPHRASE);
 		const tx = policyTransactionFromDecoded(decoded as never);
-		const violation = checkPolicy(policyFor(dest, '10'), tx);
+		const violation = checkPolicy(policyFor(dest, '10'), tx, { nowSeconds: NOW });
 		expect(violation?.message).toMatch(/exceeds 'Maximum Amounts'|more than 'Maximum Amounts'/);
 	});
 
-	it('G allow-list entry covers muxed M of that account', () => {
+	it('accumulates caps across Sign items via spentByAsset', () => {
+		const source = sdk.Keypair.random();
+		const dest = sdk.Keypair.random().publicKey();
+		const spent = new Map<string, bigint>();
+		const first = policyTransactionFromDecoded(
+			sdk.TransactionBuilder.fromXDR(
+				buildPaymentXdr({ source, destination: dest, amount: '6' }),
+				PASSPHRASE,
+			) as never,
+		);
+		expect(checkPolicy(policyFor(dest, '10'), first, { spentByAsset: spent, nowSeconds: NOW })).toBeUndefined();
+		const second = policyTransactionFromDecoded(
+			sdk.TransactionBuilder.fromXDR(
+				buildPaymentXdr({ source, destination: dest, amount: '6' }),
+				PASSPHRASE,
+			) as never,
+		);
+		const violation = checkPolicy(policyFor(dest, '10'), second, {
+			spentByAsset: spent,
+			nowSeconds: NOW,
+		});
+		expect(violation?.message).toMatch(/exceeds 'Maximum Amounts'/);
+	});
+
+	it('memoHasPayload rejects empty text and id 0', () => {
+		expect(memoHasPayload({ type: 'text', value: '' })).toBe(false);
+		expect(memoHasPayload({ type: 'text', value: '   ' })).toBe(false);
+		expect(memoHasPayload({ type: 'id', value: '0' })).toBe(false);
+		expect(memoHasPayload({ type: 'text', value: 'ok' })).toBe(true);
+		expect(memoHasPayload(sdk.Memo.text(''))).toBe(false);
+	});
+
+	it('G allow-list helper still documents G→M coverage (ops refuse M separately)', () => {
 		const base = sdk.Keypair.random().publicKey();
 		const mux = new sdk.MuxedAccount(new sdk.Account(base, '0'), '7').accountId();
 		expect(isAllowedDestination([base], mux)).toBe(true);

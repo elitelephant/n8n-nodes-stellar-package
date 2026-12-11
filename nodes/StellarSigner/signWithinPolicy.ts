@@ -71,6 +71,9 @@ export function signWithinPolicy(args: {
 	networkPassphrase: string;
 	secretKey: string;
 	policy: ParsedPolicy;
+	/** Shared spend across Sign items; mutated on PASS. */
+	spentByAsset?: Map<string, bigint>;
+	nowSeconds?: number;
 }): SignWithinPolicyResult {
 	const xdrText = typeof args.unsignedXdr === 'string' ? args.unsignedXdr.trim() : '';
 	if (xdrText === '') {
@@ -89,11 +92,11 @@ export function signWithinPolicy(args: {
 	const envelope = parsed as {
 		fee?: string | number | bigint;
 		operations?: PolicyOperation[];
-		memo?: { type?: string } | string | null;
+		memo?: { type?: string; value?: unknown } | string | null;
 		innerTransaction?: {
 			fee?: string | number | bigint;
 			operations?: PolicyOperation[];
-			memo?: { type?: string } | string | null;
+			memo?: { type?: string; value?: unknown } | string | null;
 			timeBounds?: { minTime?: string | number; maxTime?: string | number };
 		};
 	};
@@ -105,7 +108,10 @@ export function signWithinPolicy(args: {
 		timeBounds: readTimeBounds(parsed),
 	});
 
-	const violation = checkPolicy(args.policy, policyTx);
+	const violation = checkPolicy(args.policy, policyTx, {
+		spentByAsset: args.spentByAsset,
+		nowSeconds: args.nowSeconds,
+	});
 	if (violation !== undefined) {
 		return { ok: false, kind: 'policy', violation };
 	}

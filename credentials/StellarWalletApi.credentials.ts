@@ -62,7 +62,7 @@ export class StellarWalletApi implements ICredentialType {
 			default: '',
 			placeholder: 'e.g. payment',
 			description:
-				'Operation types this wallet may sign, one per line (SDK names such as payment or createAccount). A transaction with any other operation is refused. Leave empty to allow any operation type unless Maximum Amounts, Allowed Assets, or Allowed Destinations are set (payment-shaped ops only in that case).',
+				'Operation types this wallet may sign, one per line: payment, pathPaymentStrictSend, pathPaymentStrictReceive, or createAccount. Leave empty to allow payment only. Non-payment Stellar ops (accountMerge, setOptions, …) are always refused.',
 		},
 		{
 			displayName: 'Maximum Amounts',
@@ -74,7 +74,7 @@ export class StellarWalletApi implements ICredentialType {
 			default: '',
 			placeholder: 'e.g. XLM=100',
 			description:
-				'Highest amount per payment-shaped operation, one per line: XLM=100 or CODE:ISSUER=100 (ISSUER = issuing account). XLM may also be written native. While any limit is set, a payment in an asset without a line is refused. Required (non-empty) for a product policy (emptiness B).',
+				'Highest amount per asset for the whole Sign run (all ops in all items), one per line: XLM=100 or CODE:ISSUER=100. XLM may also be written native. An asset without a line is refused. Required (non-empty) for a product policy (emptiness B).',
 		},
 		{
 			displayName: 'Allowed Assets',
@@ -98,7 +98,7 @@ export class StellarWalletApi implements ICredentialType {
 			default: '',
 			placeholder: 'e.g. G…',
 			description:
-				'Addresses this wallet may pay, one per line (G or muxed M). A G entry also allows muxed addresses of that account; an M entry allows only itself. Required (non-empty) for a product policy (emptiness B).',
+				'G-accounts this wallet may pay, one per line. Muxed M-addresses are not signed (use G + memo when SEP-29 requires one). Required (non-empty) for a product policy (emptiness B).',
 		},
 		{
 			displayName: 'Maximum Fee',
