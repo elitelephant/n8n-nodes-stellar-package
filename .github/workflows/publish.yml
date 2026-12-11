@@ -41,8 +41,10 @@ permissions:
 
 jobs:
   build:
-    # Hard off. Flip only with an explicit owner decision after deep review.
-    if: ${{ false }}
+    # Enabled on the owner's explicit OK to publish 0.0.3 (2026-12-11).
+    # The owner gate below still refuses anything but the owner, main and an
+    # owner-signed commit.
+    if: ${{ true }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
