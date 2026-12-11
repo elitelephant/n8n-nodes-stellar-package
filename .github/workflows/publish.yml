@@ -43,6 +43,30 @@ jobs:
             exit 1
           fi
 
+      # Owner gate: only the owner may publish, only from main, and only a
+      # commit authored and committed by the owner with a GitHub-verified
+      # signature (signed by a key on the owner's account).
+      - name: Owner gate (actor, branch, commit author, signature)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: elitelephant
+        # Inline on purpose: runs before checkout, so no repo code is trusted yet.
+        run: |
+          set -euo pipefail
+          fail() { echo "Refusing to publish: $*" >&2; exit 1; }
+          [ "$GITHUB_REF" = "refs/heads/main" ] || fail "ref $GITHUB_REF is not refs/heads/main"
+          [ "$GITHUB_ACTOR" = "$OWNER" ] || fail "actor $GITHUB_ACTOR is not $OWNER"
+          [ "$GITHUB_TRIGGERING_ACTOR" = "$OWNER" ] || fail "triggering actor $GITHUB_TRIGGERING_ACTOR is not $OWNER"
+          commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA")"
+          author="$(jq -r '.author.login // ""' <<<"$commit")"
+          committer="$(jq -r '.committer.login // ""' <<<"$commit")"
+          verified="$(jq -r '.commit.verification.verified' <<<"$commit")"
+          reason="$(jq -r '.commit.verification.reason // ""' <<<"$commit")"
+          [ "$author" = "$OWNER" ] || fail "commit $GITHUB_SHA author is '$author', not $OWNER"
+          [ "$committer" = "$OWNER" ] || fail "commit $GITHUB_SHA committer is '$committer', not $OWNER"
+          [ "$verified" = "true" ] || fail "commit $GITHUB_SHA signature not verified ($reason)"
+          echo "Owner gate passed: $GITHUB_SHA by $OWNER, signature verified ($reason)"
+
       - name: Checkout
         uses: actions/checkout@v4
 
