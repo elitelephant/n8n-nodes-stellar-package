@@ -48,21 +48,19 @@ Runtime value is unchanged. The rule only flags static string literals, so the p
 - A credential policy is enforced only by node code on the paths that run it — not by Stellar or by n8n itself. n8n expressions that resolve credential field values are a residual risk (Knowledge foundation §2.4 / research 2.4): whatever the expression resolves to is what the node reads. Prefer static credential fields for policy bounds.
 - Signer **Sign** evaluates emptiness B + refuse scope always (1D) before any signing use of `secretKey`. Emptiness B requires Maximum Amounts, Allowed Destinations, **and** a positive Maximum Fee. Refuse errors use stable English *why* strings and must not echo the seed (`continueOnFail` paths call `assertNoSecretLeak` and do not return `signedXdr` on pin/SEP-29/submit failure). Tool signal 2B+C is recorded for SOW “as a tool” assays; under 1D it does not gate refuse. After emptiness PASS, the node pins Horizon to the wallet network, parses policy fail-closed (`checkPolicy` also requires Amounts+Destinations; empty Allowed Operations → `payment` only; no fee-bump; no muxed M), runs within-policy checks (cumulative amounts across the Sign run / assets / G destinations / fee / maxTime within 3600s), loads `Keypair` only after policy PASS, then signs with bundled `/base`. SEP-29 runs before a signature is returned. Optional Sign+Submit reuses the pinned Horizon URL. Execution JSON must never include `secretKey` or the seed string.
 
-## Release label honesty (local 0.0.3)
-
-What this checkout claims to run:
+## What this package runs (from 0.0.3)
 
 - Unsigned **Payment › Build**, Signer **refuse** without policy (1D+B), within-policy **Sign** (+ optional submit), Submit of already-signed XDR, Horizon reads / Check Paid / Trigger.
-- Local assay: `lint` → `build` → `check:xdr` → `test` → `scan` (CI runs the same order; build before test and before the published-files scanner pass).
+- Gate, locally and in CI, in this order: `lint` → `build` → `check:xdr` → `check:controls` → `test` → `scan` (build runs before the tests and before the published-files scanner pass).
 - Scanner layout: `nodes/` and `credentials/` at the package root (not under `src/`), as required for scanner 1.5.0 local source glob.
 
-What this checkout does **not** claim:
+## How releases are published
 
-- npm publish of **0.0.3** (published latest remains **0.0.2**)
-- Provenance / Trusted Publisher / attested-source (local scan lists them in `skippedChecks`; `publish.yml` stays `if: false`)
-- CoA “from npm registry” clean n8n QA (local tarball Docker + Agent Testnet spikes are recorded in `EVIDENCE.md`; they are not npm-registry CoA)
-- Mainnet payment evidence
-- Deliverable 2 complete / tag **0.1.0**
+- From 0.0.3: from GitHub Actions, `.github/workflows/publish.yml`, through npm Trusted Publisher (OIDC). The workflow holds no npm token.
+- The build job runs the full gate above and packs the tarball. The publish job checks the tarball's sha256 and publishes that file with `--provenance`.
+- A local `scan` lists `provenance` and `source` under `skippedChecks`: those checks need a published version.
+
+Delivery status (what has been proven, with links and hashes) is kept in `EVIDENCE.md` in the repository, not in this package.
 
 ## Notices
 
