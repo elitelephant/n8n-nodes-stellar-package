@@ -208,6 +208,7 @@ describe('Signer Sign refuse (1D+B)', () => {
 				secretKey,
 				maxAmounts: 'XLM=10',
 				allowedDestinations: '',
+				maxFee: 1000,
 				allowMessageSigning: false,
 			},
 		});
@@ -215,6 +216,26 @@ describe('Signer Sign refuse (1D+B)', () => {
 		const node = new StellarSigner();
 		await expect(node.execute.call(ctx as never)).rejects.toMatchObject({
 			message: WHY.missingAllowedDestinations,
+		});
+	});
+
+	it('refuses with specific why when only Maximum Fee is missing or zero', async () => {
+		const secretKey = fixtureSecret();
+		const dest = sdk.Keypair.random().publicKey();
+		const { ctx } = createExecuteMock({
+			operation: 'sign',
+			wallet: {
+				secretKey,
+				maxAmounts: 'XLM=10',
+				allowedDestinations: dest,
+				maxFee: 0,
+				allowMessageSigning: false,
+			},
+		});
+
+		const node = new StellarSigner();
+		await expect(node.execute.call(ctx as never)).rejects.toMatchObject({
+			message: WHY.missingMaxFee,
 		});
 	});
 

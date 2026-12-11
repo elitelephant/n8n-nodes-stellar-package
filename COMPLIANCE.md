@@ -37,7 +37,7 @@ Runtime value is unchanged. The rule only flags static string literals, so the p
 
 ## Transport
 
-`transport/horizonTransport.ts` replaces Horizon HTTP with `httpRequest`. Delays use `sleep` from `n8n-workflow`, not the timer global `setTimeout`. SEP-29 memo checks run before submit (`config.memo_required` / `MQ==`).
+`transport/horizonTransport.ts` replaces Horizon HTTP with `httpRequest`. Delays use `sleep` from `n8n-workflow`, not the timer global `setTimeout`. SEP-29 memo checks run before submit on already-signed Submit (`config.memo_required` / `MQ==`). Signer **Sign** also runs SEP-29 **before** returning a signature (and before optional Sign+Submit).
 
 ## Wallet credential and residual expression risk
 
@@ -46,7 +46,7 @@ Runtime value is unchanged. The rule only flags static string literals, so the p
 - Store the secret only in the credential password field. Never paste it into node parameters, workflow JSON, tests outputs, or docs.
 - Policy parsing is fail-closed: an illegible policy field invalidates the whole policy (it is never treated as “no limit”). Parser error text names the field and how to fix it; it must not echo the entered value.
 - A credential policy is enforced only by node code on the paths that run it — not by Stellar or by n8n itself. n8n expressions that resolve credential field values are a residual risk (Knowledge foundation §2.4 / research 2.4): whatever the expression resolves to is what the node reads. Prefer static credential fields for policy bounds.
-- Signer **Sign** evaluates emptiness B + refuse scope always (1D) before any signing use of `secretKey`. Refuse errors use stable English *why* strings and must not echo the seed. Tool signal 2B+C is recorded for SOW “as a tool” assays; under 1D it does not gate refuse. After emptiness PASS, the node parses policy fail-closed, decodes the XDR, runs within-policy checks (ops / amounts / assets / destinations / fee), then signs with bundled `/base` `Keypair`. Optional Sign+Submit uses the wallet Horizon URL via `HorizonTransport`. Execution JSON must never include `secretKey` or the seed string.
+- Signer **Sign** evaluates emptiness B + refuse scope always (1D) before any signing use of `secretKey`. Emptiness B requires Maximum Amounts, Allowed Destinations, **and** a positive Maximum Fee. Refuse errors use stable English *why* strings and must not echo the seed (including `continueOnFail` error JSON). Tool signal 2B+C is recorded for SOW “as a tool” assays; under 1D it does not gate refuse. After emptiness PASS, the node parses policy fail-closed (payment-shaped Allowed Operations only), decodes the XDR, runs within-policy checks (ops / cumulative amounts / assets / destinations / fee / finite maxTime), loads `Keypair` only after policy PASS, then signs with bundled `/base`. SEP-29 runs before a signature is returned. Optional Sign+Submit uses the wallet Horizon URL via `HorizonTransport`. Execution JSON must never include `secretKey` or the seed string.
 
 ## Release label honesty (local 0.0.3)
 
@@ -60,7 +60,8 @@ What this checkout does **not** claim:
 
 - npm publish of **0.0.3** (published latest remains **0.0.2**)
 - Provenance / Trusted Publisher / attested-source (local scan lists them in `skippedChecks`; `publish.yml` stays `if: false`)
-- Live Testnet Agent QA or Mainnet payment evidence
+- CoA “from npm registry” clean n8n QA (local tarball Docker + Agent Testnet spikes are recorded in `EVIDENCE.md`; they are not npm-registry CoA)
+- Mainnet payment evidence
 - Deliverable 2 complete / tag **0.1.0**
 
 ## Notices

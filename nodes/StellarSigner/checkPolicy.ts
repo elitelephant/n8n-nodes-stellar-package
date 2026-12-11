@@ -1,10 +1,14 @@
 /**
- * Within-policy checks on a decoded Stellar transaction (Instaward D2 Lote 4).
+ * Within-policy checks on a decoded Stellar transaction (Instaward D2).
  *
- * Contrast: Encendidos `policy.ts` checkPolicy behaviour (amounts, assets, destinations,
- * operations, fee). Implementation uses Instaward `ParsedPolicy` + bundled `/base` only.
- * Pure relative to n8n. Error *message* stays short; details go in *description* so n8n
- * does not rewrite the message when it overlaps Node error-code heuristics.
+ * Rules (hostile-audit fixes 2026-12-11):
+ * - Only payment-shaped operations may be signed (payment, pathPayment*, createAccount).
+ * - Amount / destination / asset limits always apply to those ops.
+ * - Amount caps are cumulative per asset across the envelope (not only per op).
+ * - Maximum Fee is required (parse already rejects 0); fee is always checked.
+ * - maxTime === 0 (no upper time bound) is refused.
+ *
+ * Pure relative to n8n. Error *message* stays short; details go in *description*.
  */
 
 import {
@@ -13,18 +17,13 @@ import {
 	StrKey,
 	type StellarAsset,
 } from '../../bundled/stellarBase';
-import { POLICY_LABELS, type ParsedPolicy } from './policyParse';
+import { POLICY_LABELS, SIGNABLE_OPERATION_TYPES, type ParsedPolicy } from './policyParse';
 
 const IN_CREDENTIAL = 'in the Stellar Wallet API credential';
 const NOT_SIGNED = 'This item was not signed.';
 
 /** Payment-shaped ops whose amount / asset / destination this module checks. */
-const PAYMENT_TYPES = [
-	'payment',
-	'pathPaymentStrictSend',
-	'pathPaymentStrictReceive',
-	'createAccount',
-] as const;
+export const PAYMENT_TYPES = SIGNABLE_OPERATION_TYPES;
 
 export type PolicyViolation = {
 	message: string;
@@ -48,6 +47,9 @@ export type PolicyOperation = {
 export type PolicyTransaction = {
 	fee: string;
 	operations: PolicyOperation[];
+	/** Unix seconds; maxTime 0 means “no upper bound” and is refused. */
+	timeBounds?: { minTime?: string | number; maxTime?: string | number };
+	hasMemo?: boolean;
 };
 
 type Outflow = {
@@ -66,23 +68,70 @@ export function checkPolicy(
 	policy: ParsedPolicy,
 	transaction: PolicyTransaction,
 ): PolicyViolation | undefined {
-	const { maxFee } = policy;
-	if (maxFee !== undefined) {
-		const fee = /^\d+$/.test(transaction.fee) ? BigInt(transaction.fee) : undefined;
-		if (fee === undefined || fee > maxFee) {
-			const field = POLICY_LABELS.maxFee;
-			return {
-				message: `The transaction's fee is over '${field}'`,
-				description: `The transaction's fee is ${transaction.fee} stroops. '${field}' ${IN_CREDENTIAL} allows up to ${maxFee}. ${NOT_SIGNED} Build the transaction with a lower fee, or raise the limit in the credential.`,
-			};
-		}
+	const timeViolation = checkTimeBounds(transaction);
+	if (timeViolation !== undefined) {
+		return timeViolation;
 	}
 
+	const { maxFee } = policy;
+	if (maxFee === undefined || maxFee <= BigInt(0)) {
+		return {
+			message: `'${POLICY_LABELS.maxFee}' is missing or zero`,
+			description: `This Signer requires a positive '${POLICY_LABELS.maxFee}' ${IN_CREDENTIAL}. ${NOT_SIGNED}`,
+		};
+	}
+	const fee = /^\d+$/.test(transaction.fee) ? BigInt(transaction.fee) : undefined;
+	if (fee === undefined || fee > maxFee) {
+		const field = POLICY_LABELS.maxFee;
+		return {
+			message: `The transaction's fee is over '${field}'`,
+			description: `The transaction's fee is ${transaction.fee} stroops. '${field}' ${IN_CREDENTIAL} allows up to ${maxFee}. ${NOT_SIGNED} Build the transaction with a lower fee, or raise the limit in the credential.`,
+		};
+	}
+
+	const spentByAsset = new Map<string, bigint>();
+
 	for (let index = 0; index < transaction.operations.length; index++) {
-		const violation = checkOperation(policy, transaction.operations[index], index + 1);
+		const violation = checkOperation(
+			policy,
+			transaction.operations[index],
+			index + 1,
+			spentByAsset,
+		);
 		if (violation !== undefined) {
 			return violation;
 		}
+	}
+	return undefined;
+}
+
+function checkTimeBounds(transaction: PolicyTransaction): PolicyViolation | undefined {
+	const raw = transaction.timeBounds?.maxTime;
+	if (raw === undefined || raw === null || raw === '') {
+		return {
+			message: 'The transaction has no upper time bound',
+			description: `Signing requires a finite maxTime (unix seconds). maxTime 0 or missing means the transaction never expires. ${NOT_SIGNED} Rebuild with a finite time bound.`,
+		};
+	}
+	const maxTime =
+		typeof raw === 'bigint'
+			? raw
+			: typeof raw === 'number' && Number.isFinite(raw)
+				? BigInt(Math.trunc(raw))
+				: /^\d+$/.test(String(raw).trim())
+					? BigInt(String(raw).trim())
+					: undefined;
+	if (maxTime === undefined) {
+		return {
+			message: 'The transaction time bound is not readable',
+			description: `maxTime must be a whole number of unix seconds. ${NOT_SIGNED}`,
+		};
+	}
+	if (maxTime <= BigInt(0)) {
+		return {
+			message: 'The transaction has no upper time bound',
+			description: `maxTime is 0 (never expires). ${NOT_SIGNED} Rebuild with a finite maxTime.`,
+		};
 	}
 	return undefined;
 }
@@ -91,31 +140,57 @@ export function checkPolicy(
  * Prefer the envelope that carries operations: fee-bump → inner; else the transaction itself.
  * Fee for the limit check is always the outer envelope fee.
  */
+function feeToString(fee: unknown): string {
+	if (typeof fee === 'string' && /^\d+$/.test(fee)) return fee;
+	if (typeof fee === 'number' && Number.isFinite(fee) && fee >= 0 && Number.isInteger(fee)) {
+		return String(fee);
+	}
+	if (typeof fee === 'bigint' && fee >= BigInt(0)) return fee.toString();
+	return '';
+}
+
 export function policyTransactionFromDecoded(parsed: {
-	fee?: string;
+	fee?: string | number | bigint;
 	operations?: PolicyOperation[];
-	innerTransaction?: { fee?: string; operations?: PolicyOperation[] };
+	timeBounds?: { minTime?: string | number; maxTime?: string | number };
+	memo?: { type?: string } | string | null;
+	innerTransaction?: {
+		fee?: string | number | bigint;
+		operations?: PolicyOperation[];
+		timeBounds?: { minTime?: string | number; maxTime?: string | number };
+		memo?: { type?: string } | string | null;
+	};
 }): PolicyTransaction {
 	const inner = parsed.innerTransaction;
 	const opsSource = inner ?? parsed;
 	const operations = Array.isArray(opsSource.operations) ? opsSource.operations : [];
-	const fee =
-		typeof parsed.fee === 'string'
-			? parsed.fee
-			: typeof opsSource.fee === 'string'
-				? opsSource.fee
-				: '';
-	return { fee, operations };
+	// Outer envelope fee is what the signer pays (fee-bump outer, else the tx itself).
+	const fee = feeToString(parsed.fee !== undefined ? parsed.fee : opsSource.fee);
+	const timeBounds = opsSource.timeBounds ?? parsed.timeBounds;
+	const memo = opsSource.memo ?? parsed.memo;
+	const hasMemo =
+		memo != null &&
+		memo !== '' &&
+		!(typeof memo === 'object' && (memo.type === 'none' || memo.type === undefined));
+	return { fee, operations, timeBounds, hasMemo };
 }
 
 function checkOperation(
 	policy: ParsedPolicy,
 	operation: PolicyOperation,
 	operationNumber: number,
+	spentByAsset: Map<string, bigint>,
 ): PolicyViolation | undefined {
 	const { type } = operation;
 	const outflow = outflowOf(operation);
 	const start = `Operation ${operationNumber} of the transaction`;
+
+	if (!isSignableOpType(type)) {
+		return {
+			message: `Operation ${operationNumber} is ${type}, which this Signer does not allow`,
+			description: `${start} is ${type}. This Signer only signs ${listOf([...PAYMENT_TYPES])}. ${NOT_SIGNED} Do not list non-payment operations in '${POLICY_LABELS.allowedOperations}'.`,
+		};
+	}
 
 	const { allowedOperations } = policy;
 	if (allowedOperations !== undefined) {
@@ -126,15 +201,14 @@ function checkOperation(
 				description: `${start} is ${type}. '${field}' ${IN_CREDENTIAL} lists ${allowedOperations.join(', ')}. ${NOT_SIGNED} Build the transaction without that operation, or add ${type} to '${field}'.`,
 			};
 		}
-	} else if (limitsPayments(policy) && outflow === undefined) {
-		return {
-			message: `This credential signs only payments, and operation ${operationNumber} is ${type}`,
-			description: `The Stellar Wallet API credential has limits on amounts, destinations or assets, and this node checks them only on ${listOf([...PAYMENT_TYPES])} operations. ${NOT_SIGNED} To sign ${type} with this credential, list it in '${POLICY_LABELS.allowedOperations}' together with the payment types it should sign.`,
-		};
 	}
 
+	// Payment-shaped ops always run amount / destination / asset checks when those bounds exist.
 	if (outflow === undefined) {
-		return undefined;
+		return {
+			message: `Operation ${operationNumber} (${type}) is missing amount or destination fields`,
+			description: `${start} could not be read as a payment-shaped operation. ${NOT_SIGNED}`,
+		};
 	}
 
 	const { allowedDestinations } = policy;
@@ -181,14 +255,28 @@ function checkOperation(
 			};
 		}
 		const sent = readAmountStroops(outflow.amount);
-		if (sent === undefined || sent > limit) {
+		if (sent === undefined) {
+			return {
+				message: `Operation ${operationNumber} amount is not readable`,
+				description: `${start} (${type}) has an amount this node could not parse. ${NOT_SIGNED}`,
+			};
+		}
+		const previous = spentByAsset.get(key) ?? BigInt(0);
+		const total = previous + sent;
+		spentByAsset.set(key, total);
+		if (sent > limit) {
 			const [sends, sendsInFull] = outflow.isCeiling
 				? ['may send', 'may send up to']
 				: ['sends', 'sends'];
-			const amount = sent === undefined ? outflow.amount : writeAmount(sent);
 			return {
 				message: `Operation ${operationNumber} ${sends} more than '${field}' allows`,
-				description: `${start} (${type}) ${sendsInFull} ${amount} ${key}. '${field}' ${IN_CREDENTIAL} allows up to ${writeAmount(limit)} ${key} per operation. ${NOT_SIGNED} Lower the amount, or raise the limit in the credential.`,
+				description: `${start} (${type}) ${sendsInFull} ${writeAmount(sent)} ${key}. '${field}' ${IN_CREDENTIAL} allows up to ${writeAmount(limit)} ${key} per operation. ${NOT_SIGNED} Lower the amount, or raise the limit in the credential.`,
+			};
+		}
+		if (total > limit) {
+			return {
+				message: `The transaction exceeds '${field}' for ${key}`,
+				description: `Operations in this envelope send ${writeAmount(total)} ${key} in total. '${field}' ${IN_CREDENTIAL} allows up to ${writeAmount(limit)} ${key} for the whole transaction. ${NOT_SIGNED} Lower the amounts, split the payments, or raise the limit.`,
 			};
 		}
 	}
@@ -196,12 +284,8 @@ function checkOperation(
 	return undefined;
 }
 
-function limitsPayments(policy: ParsedPolicy): boolean {
-	return (
-		policy.maxAmounts !== undefined ||
-		policy.allowedAssets !== undefined ||
-		policy.allowedDestinations !== undefined
-	);
+function isSignableOpType(type: string): boolean {
+	return (PAYMENT_TYPES as readonly string[]).includes(type);
 }
 
 function outflowOf(operation: PolicyOperation): Outflow | undefined {
@@ -285,6 +369,18 @@ export function isAllowedDestination(allowed: string[], destination: string): bo
 
 export function assetKey(asset: StellarAsset): string {
 	return asset.isNative() ? 'XLM' : `${asset.getCode()}:${asset.getIssuer()}`;
+}
+
+/** Destinations that need SEP-29 memo checks (payment-shaped, non-muxed). */
+export function paymentDestinationsOf(transaction: PolicyTransaction): string[] {
+	const out: string[] = [];
+	for (const op of transaction.operations) {
+		const flow = outflowOf(op);
+		if (flow === undefined) continue;
+		if (flow.destination.startsWith('M')) continue;
+		if (!out.includes(flow.destination)) out.push(flow.destination);
+	}
+	return out;
 }
 
 const STROOPS_PER_UNIT = BigInt(10_000_000);

@@ -105,12 +105,12 @@ export class StellarWalletApi implements ICredentialType {
 			name: 'maxFee',
 			type: 'number',
 			typeOptions: {
-				minValue: 0,
+				minValue: 1,
 				numberPrecision: 0,
 			},
-			default: 0,
+			default: 1000,
 			description:
-				"Highest transaction fee in stroops (1 XLM = 10,000,000 stroops). Total fee for the transaction. 0 means no fee limit.",
+				'Highest transaction fee in stroops (1 XLM = 10,000,000 stroops). Required and must be greater than 0. Required (with Maximum Amounts and Allowed Destinations) for a product policy (emptiness B).',
 		},
 		{
 			displayName: 'Allow Message Signing',
@@ -118,7 +118,7 @@ export class StellarWalletApi implements ICredentialType {
 			type: 'boolean',
 			default: false,
 			description:
-				'Whether this wallet may sign arbitrary messages. Leave off unless a workflow needs it: a signature can prove control of the key to another service.',
+				'Reserved. Sign Message is not implemented in this package — leave off. The field is parsed only so a future op can respect it without changing the credential shape.',
 		},
 	];
 

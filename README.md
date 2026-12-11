@@ -65,9 +65,9 @@ First poll stores the newest paging token, or `0` when the account has no paymen
 ## Sign (policy + Keypair)
 
 - UI path: Operation **Sign** with credential `stellarWalletApi`.
-- Before any signing: emptiness **B** (Maximum Amounts or Allowed Destinations empty) → refuse on every path (**1D**, including human and AI-tool). Stable English *why* in the error message.
+- Before any signing: emptiness **B** (Maximum Amounts **or** Allowed Destinations empty **or** Maximum Fee blank/zero) → refuse on every path (**1D**, including human and AI-tool). Stable English *why* in the error message.
 - Tool detection (**2B+C**): `isToolExecution() || name.endsWith('Tool') || rewireOutputLogTo === 'ai_tool'` when reachable (does not soften 1D refuse).
-- After emptiness PASS: decode unsigned XDR → within-policy checks (operations, amounts, assets, destinations, fee) → `Keypair.sign` via bundled `/base`. Optional **Submit to Horizon** uses the wallet credential Horizon URL.
+- After emptiness PASS: decode unsigned XDR → within-policy checks (payment-shaped ops only; cumulative per-asset amount caps; destinations; assets; positive Maximum Fee; finite `maxTime`) → `Keypair.sign` via bundled `/base` (Keypair loaded only after policy PASS). SEP-29 `memo_required` is checked **before** returning a signature (and before optional submit). Optional **Submit to Horizon** uses the wallet credential Horizon URL.
 - Outputs `signedXdr`, `hash`, `publicKey` — never `secretKey` / seed. Submit of already-signed XDR stays on `stellarApi` without a wallet secret.
 
 ## Develop
@@ -84,7 +84,7 @@ npm run scan
 ## Not included yet / not claimed
 
 - Batch / Account Create / SEP-7 / muxed Build extras / Sign Message
-- Live Testnet Agent QA evidence (deferred; no agreed Testnet key location used yet)
+- CoA “clean n8n from **npm** registry” (local Docker spikes + Agent Testnet on the **0.0.3** tarball are recorded in `EVIDENCE.md` / `qa-lote6/`; publish of 0.0.3 still waits)
 - Mainnet payment evidence
 - npm publish of **0.0.3**
 - npm publish from CI / Trusted Publisher / provenance attestations (`publish.yml` stays `if: false`; local `scan` skips provenance + attested-source)

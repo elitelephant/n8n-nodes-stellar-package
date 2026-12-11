@@ -1,15 +1,15 @@
 {
-	"$comment": "Parameterized policy fixtures for D2. Decided 2026-12-10: refuseScope always (1D) + emptiness B (product). A/C remain for contrast only. Product module: nodes/StellarSigner/policyGuard.ts. Checked 2026-12-10.",
+	"$comment": "Parameterized policy fixtures for D2. Emptiness B = Amounts OR Destinations empty OR Maximum Fee blank/zero. 1D refuse always. Updated 2026-12-11 hostile-audit fixes.",
 	"decided": {
 		"refuseScope": "always",
 		"emptiness": "B",
 		"q1": "1D",
 		"date": "2026-12-10",
-		"note": "1D exceeds SOW 'As a tool' for security/excellence. Emptiness B = Maximum Amounts OR Allowed Destinations empty → no policy. Evidence row PDF §6 still satisfied by a tool-path test."
+		"note": "1D exceeds SOW 'As a tool'. Emptiness B requires Maximum Amounts, Allowed Destinations, and positive Maximum Fee."
 	},
 	"definitions": {
 		"A": "Contrast only. No effective limits: all list fields empty, maxFee 0, allowMessageSigning false → no policy.",
-		"B": "PRODUCT. Minimum bounds missing: maxAmounts empty OR allowedDestinations empty → no policy.",
+		"B": "PRODUCT. maxAmounts empty OR allowedDestinations empty OR maxFee blank/zero → no policy.",
 		"C": "Contrast only. Explicit flag: policyEnabled !== true → no policy.",
 		"D": "WHEN to refuse: always (decided 1D). Not a fourth emptiness rule."
 	},
@@ -29,7 +29,7 @@
 			"expectRefuseAlways": { "A": true, "B": true, "C": true },
 			"expectRefuseAsToolOnlyWhenTool": { "A": true, "B": true, "C": true },
 			"expectRefuseAsToolOnlyWhenHuman": { "A": false, "B": false, "C": false },
-			"expectProductWhy": "Signing refused: wallet credential has no policy. Maximum Amounts and Allowed Destinations must both be set (non-empty)."
+			"expectProductWhy": "Signing refused: wallet credential has no policy. Maximum Amounts, Allowed Destinations, and Maximum Fee (non-zero) must all be set."
 		},
 		{
 			"id": "amounts-only",
@@ -38,7 +38,7 @@
 				"maxAmounts": "XLM=10",
 				"allowedAssets": "",
 				"allowedDestinations": "",
-				"maxFee": 0,
+				"maxFee": 1000,
 				"allowMessageSigning": false,
 				"policyEnabled": false
 			},
@@ -55,7 +55,7 @@
 				"maxAmounts": "",
 				"allowedAssets": "",
 				"allowedDestinations": "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
-				"maxFee": 0,
+				"maxFee": 1000,
 				"allowMessageSigning": false,
 				"policyEnabled": false
 			},
@@ -64,6 +64,23 @@
 			"expectRefuseAsToolOnlyWhenTool": { "A": false, "B": true, "C": true },
 			"expectRefuseAsToolOnlyWhenHuman": { "A": false, "B": false, "C": false },
 			"expectProductWhy": "Signing refused: wallet policy is incomplete — Maximum Amounts is empty."
+		},
+		{
+			"id": "amounts-and-destinations-fee-zero",
+			"fields": {
+				"allowedOperations": "payment",
+				"maxAmounts": "XLM=10",
+				"allowedAssets": "XLM",
+				"allowedDestinations": "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+				"maxFee": 0,
+				"allowMessageSigning": false,
+				"policyEnabled": false
+			},
+			"expectNoPolicy": { "A": false, "B": true, "C": true },
+			"expectRefuseAlways": { "A": false, "B": true, "C": true },
+			"expectRefuseAsToolOnlyWhenTool": { "A": false, "B": true, "C": true },
+			"expectRefuseAsToolOnlyWhenHuman": { "A": false, "B": false, "C": false },
+			"expectProductWhy": "Signing refused: wallet policy is incomplete — Maximum Fee must be a positive number of stroops (0 means no fee limit and is refused)."
 		},
 		{
 			"id": "amounts-and-destinations-flag-off",
@@ -114,7 +131,7 @@
 			"expectRefuseAlways": { "A": false, "B": true, "C": true },
 			"expectRefuseAsToolOnlyWhenTool": { "A": false, "B": true, "C": true },
 			"expectRefuseAsToolOnlyWhenHuman": { "A": false, "B": false, "C": false },
-			"expectProductWhy": "Signing refused: wallet credential has no policy. Maximum Amounts and Allowed Destinations must both be set (non-empty)."
+			"expectProductWhy": "Signing refused: wallet credential has no policy. Maximum Amounts, Allowed Destinations, and Maximum Fee (non-zero) must all be set."
 		},
 		{
 			"id": "message-signing-only",
@@ -131,7 +148,7 @@
 			"expectRefuseAlways": { "A": false, "B": true, "C": true },
 			"expectRefuseAsToolOnlyWhenTool": { "A": false, "B": true, "C": true },
 			"expectRefuseAsToolOnlyWhenHuman": { "A": false, "B": false, "C": false },
-			"expectProductWhy": "Signing refused: wallet credential has no policy. Maximum Amounts and Allowed Destinations must both be set (non-empty)."
+			"expectProductWhy": "Signing refused: wallet credential has no policy. Maximum Amounts, Allowed Destinations, and Maximum Fee (non-zero) must all be set."
 		}
 	]
 }

@@ -33,19 +33,21 @@ const sdk = require('@stellar/stellar-sdk/base') as typeof import('@stellar/stel
 const bundled = require(join(root, 'dist/bundled/stellar-base.js')) as typeof import('@stellar/stellar-sdk/base');
 
 const PASSPHRASE = sdk.Networks.TESTNET;
+const FUTURE = Math.floor(Date.now() / 1000) + 3600;
 
 function buildUnsignedPayment(opts: {
 	sourceSecret: string;
 	destination: string;
 	amount: string;
 	fee?: string;
+	maxTime?: number;
 }): { xdr: string; hash: string; sourcePublic: string } {
 	const source = sdk.Keypair.fromSecret(opts.sourceSecret);
 	const account = new sdk.Account(source.publicKey(), '10');
 	const tx = new sdk.TransactionBuilder(account, {
 		fee: opts.fee ?? '100',
 		networkPassphrase: PASSPHRASE,
-		timebounds: { minTime: 0, maxTime: 0 },
+		timebounds: { minTime: 0, maxTime: opts.maxTime ?? FUTURE },
 	})
 		.addOperation(
 			sdk.Operation.payment({
@@ -211,6 +213,15 @@ describe('Signer Sign execute (within policy + refuse + no-leak)', () => {
 			destination: dest,
 			amount: '2',
 		});
+		// SEP-29 runs before returning a signature even when submit is off.
+		const httpRequest = vi.fn(async (opts: Record<string, unknown>) => {
+			const url = String(opts.url ?? '');
+			const method = String(opts.method ?? 'GET').toUpperCase();
+			if (method === 'GET' && url.includes(`/accounts/${dest}`)) {
+				return { id: dest, account_id: dest, data: {}, data_attr: {} };
+			}
+			throw new Error(`unexpected http ${method} ${url}`);
+		});
 		const { ctx } = createSignMock({
 			wallet: {
 				secretKey: source.secret(),
@@ -225,6 +236,7 @@ describe('Signer Sign execute (within policy + refuse + no-leak)', () => {
 			},
 			transactionXdr: built.xdr,
 			submit: false,
+			httpRequest,
 		});
 
 		const node = new StellarSigner();
@@ -239,6 +251,7 @@ describe('Signer Sign execute (within policy + refuse + no-leak)', () => {
 		expect(policyFieldsFromWalletCredential({ secretKey: source.secret() })).not.toHaveProperty(
 			'secretKey',
 		);
+		expect(httpRequest).toHaveBeenCalled();
 	});
 
 	it('rejects bad destination via NodeOperationError (policy)', async () => {
@@ -271,6 +284,119 @@ describe('Signer Sign execute (within policy + refuse + no-leak)', () => {
 			expect(message).not.toContain(source.secret());
 			return true;
 		});
+	});
+
+	it('rejects open-ended maxTime 0 before signing', async () => {
+		const source = sdk.Keypair.random();
+		const dest = sdk.Keypair.random().publicKey();
+		const built = buildUnsignedPayment({
+			sourceSecret: source.secret(),
+			destination: dest,
+			amount: '1',
+			maxTime: 0,
+		});
+		const { ctx } = createSignMock({
+			wallet: {
+				secretKey: source.secret(),
+				maxAmounts: 'XLM=10',
+				allowedDestinations: dest,
+				allowedOperations: 'payment',
+				maxFee: 1000,
+				allowMessageSigning: false,
+				networkPassphrase: PASSPHRASE,
+				horizonUrl: 'https://horizon-testnet.stellar.org',
+			},
+			transactionXdr: built.xdr,
+		});
+
+		const node = new StellarSigner();
+		await expect(node.execute.call(ctx as never)).rejects.toSatisfy((err: unknown) => {
+			const message = err instanceof Error ? err.message : String(err);
+			expect(message).toMatch(/time bound|maxTime/i);
+			expect(message).not.toContain(source.secret());
+			return true;
+		});
+	});
+
+	it('continueOnFail on policy reject returns sanitized error without secret', async () => {
+		const source = sdk.Keypair.random();
+		const dest = sdk.Keypair.random().publicKey();
+		const other = sdk.Keypair.random().publicKey();
+		const built = buildUnsignedPayment({
+			sourceSecret: source.secret(),
+			destination: dest,
+			amount: '1',
+		});
+		const { ctx } = createSignMock({
+			wallet: {
+				secretKey: source.secret(),
+				maxAmounts: 'XLM=10',
+				allowedDestinations: other,
+				allowedOperations: 'payment',
+				maxFee: 1000,
+				allowMessageSigning: false,
+				networkPassphrase: PASSPHRASE,
+				horizonUrl: 'https://horizon-testnet.stellar.org',
+			},
+			transactionXdr: built.xdr,
+			continueOnFail: true,
+		});
+
+		const node = new StellarSigner();
+		const out = await node.execute.call(ctx as never);
+		const json = out[0][0].json as Record<string, unknown>;
+		expect(String(json.error ?? '')).toMatch(/Allowed Destinations/);
+		expect(JSON.stringify(json)).not.toContain(source.secret());
+	});
+
+	it('SEP-29 memo_required blocks signature before submit', async () => {
+		const source = sdk.Keypair.random();
+		const dest = sdk.Keypair.random().publicKey();
+		const built = buildUnsignedPayment({
+			sourceSecret: source.secret(),
+			destination: dest,
+			amount: '1',
+		});
+
+		const httpRequest = vi.fn(async (opts: Record<string, unknown>) => {
+			const url = String(opts.url ?? '');
+			const method = String(opts.method ?? 'GET').toUpperCase();
+			if (method === 'GET' && url.includes(`/accounts/${dest}`)) {
+				return {
+					id: dest,
+					account_id: dest,
+					data: { 'config.memo_required': 'MQ==' },
+					data_attr: { 'config.memo_required': 'MQ==' },
+				};
+			}
+			throw new Error(`unexpected http ${method} ${url}`);
+		});
+
+		const { ctx } = createSignMock({
+			wallet: {
+				secretKey: source.secret(),
+				maxAmounts: 'XLM=10',
+				allowedDestinations: dest,
+				allowedOperations: 'payment',
+				allowedAssets: 'XLM',
+				maxFee: 1000,
+				allowMessageSigning: false,
+				networkPassphrase: PASSPHRASE,
+				horizonUrl: 'https://horizon-testnet.stellar.org',
+			},
+			transactionXdr: built.xdr,
+			submit: false,
+			httpRequest,
+		});
+
+		const node = new StellarSigner();
+		await expect(node.execute.call(ctx as never)).rejects.toSatisfy((err: unknown) => {
+			const message = err instanceof Error ? err.message : String(err);
+			expect(message).toMatch(/memo_required|SEP-29|requires a memo/i);
+			expect(message).not.toContain(source.secret());
+			return true;
+		});
+		expect(httpRequest).toHaveBeenCalled();
 	});
 
 	it('Sign+Submit settles through fake Horizon without leaking the secret', async () => {

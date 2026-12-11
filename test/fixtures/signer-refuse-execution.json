@@ -1,5 +1,5 @@
 {
-	"$comment": "Sanitized n8n-shaped execution data for SOW PDF §6 Signer refuse (as a tool). No secrets, no real XDR, no Mainnet. Checked 2026-12-10.",
+	"$comment": "Sanitized n8n-shaped execution data for SOW PDF §6 Signer refuse (as a tool). No secrets, no real XDR, no Mainnet. Updated 2026-12-11 for emptiness B + Maximum Fee.",
 	"workflow": {
 		"name": "Instaward D2 — Signer refuse (sanitized)",
 		"nodes": [
@@ -38,7 +38,7 @@
 		"data": {
 			"resultData": {
 				"error": {
-					"message": "Signing refused: wallet credential has no policy. Maximum Amounts and Allowed Destinations must both be set (non-empty).",
+					"message": "Signing refused: wallet credential has no policy. Maximum Amounts, Allowed Destinations, and Maximum Fee (non-zero) must all be set.",
 					"name": "NodeOperationError",
 					"node": {
 						"name": "Stellar Signer Tool",
@@ -52,7 +52,7 @@
 							"executionTime": 1,
 							"executionStatus": "error",
 							"error": {
-								"message": "Signing refused: wallet credential has no policy. Maximum Amounts and Allowed Destinations must both be set (non-empty).",
+								"message": "Signing refused: wallet credential has no policy. Maximum Amounts, Allowed Destinations, and Maximum Fee (non-zero) must all be set.",
 								"description": null
 							},
 							"data": {}
@@ -66,7 +66,7 @@
 		"sowRow": "PDF §6 — Signer refuse without policy + why (as a tool)",
 		"product": "1D+B",
 		"toolSignal": "2B+C (name ends with Tool)",
-		"expectWhy": "Signing refused: wallet credential has no policy. Maximum Amounts and Allowed Destinations must both be set (non-empty).",
+		"expectWhy": "Signing refused: wallet credential has no policy. Maximum Amounts, Allowed Destinations, and Maximum Fee (non-zero) must all be set.",
 		"secretsPresent": false
 	}
 }

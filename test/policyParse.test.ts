@@ -97,13 +97,26 @@ describe('parsePolicyFields (fail-closed)', () => {
 		}
 	});
 
-	it('treats empty lists as omitted limits (still a readable policy)', () => {
-		const result = parsePolicyFields({
+	it('treats empty lists as omitted limits but requires positive Maximum Fee', () => {
+		const zeroFee = parsePolicyFields({
 			allowedOperations: '',
 			maxAmounts: '',
 			allowedAssets: '',
 			allowedDestinations: '',
 			maxFee: 0,
+			allowMessageSigning: false,
+		});
+		expect(zeroFee.ok).toBe(false);
+		if (!zeroFee.ok) {
+			expect(zeroFee.invalid.field).toBe(POLICY_LABELS.maxFee);
+		}
+
+		const result = parsePolicyFields({
+			allowedOperations: '',
+			maxAmounts: '',
+			allowedAssets: '',
+			allowedDestinations: '',
+			maxFee: 1000,
 			allowMessageSigning: false,
 		});
 		expect(result.ok).toBe(true);
@@ -112,8 +125,20 @@ describe('parsePolicyFields (fail-closed)', () => {
 			expect(result.policy.maxAmounts).toBeUndefined();
 			expect(result.policy.allowedAssets).toBeUndefined();
 			expect(result.policy.allowedDestinations).toBeUndefined();
-			expect(result.policy.maxFee).toBeUndefined();
+			expect(result.policy.maxFee).toBe(1000n);
 			expect(result.policy.allowMessageSigning).toBe(false);
+		}
+	});
+
+	it('rejects non-payment operation types in Allowed Operations', () => {
+		const result = parsePolicyFields({
+			allowedOperations: 'accountMerge',
+			maxFee: 1000,
+			allowMessageSigning: false,
+		});
+		expect(result.ok).toBe(false);
+		if (!result.ok) {
+			expect(result.invalid.field).toBe(POLICY_LABELS.allowedOperations);
 		}
 	});
 
@@ -162,6 +187,7 @@ describe('parseWalletCredentialFields', () => {
 			secretKey,
 			maxAmounts: 'XLM=1',
 			allowedDestinations: dest,
+			maxFee: 1000,
 			allowMessageSigning: false,
 		});
 		expect(good.ok).toBe(true);
@@ -171,6 +197,7 @@ describe('parseWalletCredentialFields', () => {
 			secretKey: 'bad',
 			maxAmounts: 'XLM=1',
 			allowedDestinations: dest,
+			maxFee: 1000,
 		});
 		expect(badSecret.ok).toBe(false);
 		assertNoSecretLeak(secretKey, badSecret);
@@ -179,6 +206,7 @@ describe('parseWalletCredentialFields', () => {
 			secretKey,
 			maxAmounts: '===',
 			allowedDestinations: dest,
+			maxFee: 1000,
 		});
 		expect(badPolicy.ok).toBe(false);
 		assertNoSecretLeak(secretKey, badPolicy);
