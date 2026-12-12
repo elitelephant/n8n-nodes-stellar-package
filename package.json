@@ -37,6 +37,7 @@
     "dist",
     "THIRD_PARTY_NOTICES.md",
     "COMPLIANCE.md",
+    "EVIDENCE.md",
     "LICENSE.md",
     "index.js",
     "!dist/**/*.map",

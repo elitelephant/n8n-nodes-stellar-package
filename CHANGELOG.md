@@ -6,7 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ## [Unreleased]
 
 ### Changed
-- README (and COMPLIANCE pointer) now include a public GitHub URL to `EVIDENCE.md` and one sample Stellar Testnet explorer link, so npm page readers are not left with a relative `EVIDENCE.md` path that is absent from the published tarball `files` list. Lands on the registry only with the next publish.
+- README lists all four exploratory Testnet payment hashes with stellar.expert links (Sign+Submit and Agent on n8n 2.x and 3.x), with clear limits vs the npm install.
+- `package.json` `files` includes `EVIDENCE.md` so the next registry publish (**0.0.5**) ships evidence inside the tarball alongside the README table.
 
 ## [0.0.4] - 2026-12-12
 

@@ -4,8 +4,18 @@ Community nodes for [Stellar](https://stellar.org/) on [n8n](https://n8n.io/): *
 
 - Repository: https://github.com/elitelephant/n8n-nodes-stellar-package
 - Changes per version: `CHANGELOG.md` in the repository. Build + within-policy Sign + refuse start at **0.0.3**; earlier versions do not sign.
-- **Evidence (tip vs npm, CI, Testnet hashes):** [EVIDENCE.md on GitHub](https://github.com/elitelephant/n8n-nodes-stellar-package/blob/main/EVIDENCE.md) — do not infer registry status from this README alone.
-- **Sample Testnet payment (exploratory, local tarball — not the npm install):** https://stellar.expert/explorer/testnet/tx/4624c883cc6d78e879871faccb1ba49d65f62b592fdd779af699851efbbe0d95 (more hashes in that Evidence file).
+- **Evidence (tip vs npm, CI, packaging):** [EVIDENCE.md on GitHub](https://github.com/elitelephant/n8n-nodes-stellar-package/blob/main/EVIDENCE.md) — do not infer registry status from this README alone.
+
+## Testnet transactions (exploratory)
+
+Four successful Horizon Testnet payments from local-tarball QA (2026-12-10). **Not** installed from npm; **not** the published 0.0.3/0.0.4 registry tarball. Live proof against the registry package remains open (see `EVIDENCE.md`).
+
+| Path | n8n | Hash | Explorer |
+|---|---|---|---|
+| Sign+Submit | 2.x | `4624c883cc6d78e879871faccb1ba49d65f62b592fdd779af699851efbbe0d95` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/4624c883cc6d78e879871faccb1ba49d65f62b592fdd779af699851efbbe0d95) |
+| Agent | 2.x | `0d4648b533c00e3ec06a95947fc5d35ff5d5d4c598606d51fc8179e2b5c66386` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/0d4648b533c00e3ec06a95947fc5d35ff5d5d4c598606d51fc8179e2b5c66386) |
+| Sign+Submit | 3.x | `ff5c5653ba16e18d4dbc2e773401429258e2892d6c57724cc43dfeec53cfc3c0` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/ff5c5653ba16e18d4dbc2e773401429258e2892d6c57724cc43dfeec53cfc3c0) |
+| Agent | 3.x | `dea82d7b31211689a2f08b0bc561ec049c544667e19801edc92a374c59d8a1c0` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/dea82d7b31211689a2f08b0bc561ec049c544667e19801edc92a374c59d8a1c0) |
 
 ## Install
 
