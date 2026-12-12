@@ -1,0 +1,413 @@
+{
+  "id": "REPLACE_EXECUTION_ID",
+  "workflowId": "REPLACE_WORKFLOW_ID",
+  "finished": false,
+  "mode": "cli",
+  "startedAt": "2026-12-12 22:41:59.763",
+  "stoppedAt": "2026-12-12 22:42:14.862",
+  "status": "error",
+  "data": {
+    "version": 1,
+    "startData": {},
+    "resultData": {
+      "error": {
+        "name": "NodeOperationError",
+        "level": "warning",
+        "shouldReport": true,
+        "tags": {},
+        "timestamp": 1797115334846,
+        "context": {
+          "itemIndex": 0
+        },
+        "functionality": "regular",
+        "node": {
+          "parameters": {
+            "operation": "sign",
+            "transactionXdr": "={{ $json.transactionXdr }}",
+            "submit": false
+          },
+          "id": "5f29facc5c148079",
+          "name": "Stellar Signer Refuse",
+          "type": "@elitelephant/n8n-nodes-stellar.stellarSigner",
+          "typeVersion": 1,
+          "position": [
+            720,
+            0
+          ],
+          "credentials": {
+            "stellarWalletApi": {
+              "id": "REPLACE_STELLAR_WALLET_CREDENTIAL_ID",
+              "name": "REPLACE_STELLAR_WALLET_CREDENTIAL"
+            }
+          }
+        },
+        "messages": [],
+        "message": "Signing refused: wallet credential has no policy. Maximum Amounts, Allowed Destinations, and Maximum Fee (non-zero) must all be set.",
+        "stack": "NodeOperationError: Signing refused: wallet credential has no policy. Maximum Amounts, Allowed Destinations, and Maximum Fee (non-zero) must all be set."
+      },
+      "runData": {
+        "Manual Trigger": [
+          {
+            "startTime": 1797115319783,
+            "executionIndex": 0,
+            "source": [],
+            "hints": [],
+            "executionTime": 2,
+            "executionStatus": "success",
+            "data": {
+              "main": [
+                [
+                  {
+                    "json": {},
+                    "pairedItem": {
+                      "item": 0
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "Stellar Build": [
+          {
+            "startTime": 1797115319785,
+            "executionIndex": 1,
+            "source": [
+              {
+                "previousNode": "Manual Trigger",
+                "previousNodeOutput": 0,
+                "previousNodeRun": 0
+              }
+            ],
+            "hints": [],
+            "executionTime": 3020,
+            "executionStatus": "success",
+            "data": {
+              "main": [
+                [
+                  {
+                    "json": {
+                      "transactionXdr": "AAAAAgAAAADk6kCt8qmBtOBQ2JJcYuozXz++SbmTFain1IAD4XuhxwAAAGQAXlXQAAAACwAAAAEAAAAAax3NfgAAAABrHc7mAAAAAQAAAA10aXAwNS1yZWYtMi54AAAAAAAAAQAAAAAAAAABAAAAAPGnKnaDYps4Sx6s8aTqyJ+SseeKjOlopMmPcaWmEB4yAAAAAAAAAAAAAAPoAAAAAAAAAAA=",
+                      "hash": "636037e682a45b7810e43664ed536d3bd5ff81465376aa66fa27d33c9e0c04a2",
+                      "source": "GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS",
+                      "destination": "GDY2OKTWQNRJWOCLD2WPDJHKZCPZFMPHRKGOS2FEZGHXDJNGCAPDFTRH",
+                      "amount": "0.0001",
+                      "asset": "XLM",
+                      "fee": "100",
+                      "sequence": "26552999652360203",
+                      "memo": "tip05-ref-2.x",
+                      "memoRequired": false
+                    },
+                    "pairedItem": {
+                      "item": 0
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "Sleep 12s": [
+          {
+            "startTime": 1797115322805,
+            "executionIndex": 2,
+            "source": [
+              {
+                "previousNode": "Stellar Build",
+                "previousNodeOutput": 0,
+                "previousNodeRun": 0
+              }
+            ],
+            "hints": [],
+            "executionTime": 12037,
+            "executionStatus": "success",
+            "data": {
+              "main": [
+                [
+                  {
+                    "json": {
+                      "transactionXdr": "AAAAAgAAAADk6kCt8qmBtOBQ2JJcYuozXz++SbmTFain1IAD4XuhxwAAAGQAXlXQAAAACwAAAAEAAAAAax3NfgAAAABrHc7mAAAAAQAAAA10aXAwNS1yZWYtMi54AAAAAAAAAQAAAAAAAAABAAAAAPGnKnaDYps4Sx6s8aTqyJ+SseeKjOlopMmPcaWmEB4yAAAAAAAAAAAAAAPoAAAAAAAAAAA=",
+                      "hash": "636037e682a45b7810e43664ed536d3bd5ff81465376aa66fa27d33c9e0c04a2",
+                      "source": "GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS",
+                      "destination": "GDY2OKTWQNRJWOCLD2WPDJHKZCPZFMPHRKGOS2FEZGHXDJNGCAPDFTRH",
+                      "amount": "0.0001",
+                      "asset": "XLM",
+                      "fee": "100",
+                      "sequence": "26552999652360203",
+                      "memo": "tip05-ref-2.x",
+                      "memoRequired": false
+                    },
+                    "pairedItem": {
+                      "item": 0
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "Stellar Signer Refuse": [
+          {
+            "startTime": 1797115334842,
+            "executionIndex": 3,
+            "source": [
+              {
+                "previousNode": "Sleep 12s",
+                "previousNodeOutput": 0,
+                "previousNodeRun": 0
+              }
+            ],
+            "hints": [],
+            "executionTime": 19,
+            "executionStatus": "error",
+            "error": {
+              "name": "NodeOperationError",
+              "level": "warning",
+              "shouldReport": true,
+              "tags": {},
+              "timestamp": 1797115334846,
+              "context": {
+                "itemIndex": 0
+              },
+              "functionality": "regular",
+              "node": {
+                "parameters": {
+                  "operation": "sign",
+                  "transactionXdr": "={{ $json.transactionXdr }}",
+                  "submit": false
+                },
+                "id": "5f29facc5c148079",
+                "name": "Stellar Signer Refuse",
+                "type": "@elitelephant/n8n-nodes-stellar.stellarSigner",
+                "typeVersion": 1,
+                "position": [
+                  720,
+                  0
+                ],
+                "credentials": {
+                  "stellarWalletApi": {
+                    "id": "REPLACE_STELLAR_WALLET_CREDENTIAL_ID",
+                    "name": "REPLACE_STELLAR_WALLET_CREDENTIAL"
+                  }
+                }
+              },
+              "messages": [],
+              "message": "Signing refused: wallet credential has no policy. Maximum Amounts, Allowed Destinations, and Maximum Fee (non-zero) must all be set.",
+              "stack": "NodeOperationError: Signing refused: wallet credential has no policy. Maximum Amounts, Allowed Destinations, and Maximum Fee (non-zero) must all be set."
+            }
+          }
+        ]
+      },
+      "lastNodeExecuted": "Stellar Signer Refuse"
+    },
+    "executionData": {
+      "contextData": {},
+      "nodeExecutionStack": [
+        {
+          "node": {
+            "parameters": {
+              "operation": "sign",
+              "transactionXdr": "={{ $json.transactionXdr }}",
+              "submit": false
+            },
+            "id": "5f29facc5c148079",
+            "name": "Stellar Signer Refuse",
+            "type": "@elitelephant/n8n-nodes-stellar.stellarSigner",
+            "typeVersion": 1,
+            "position": [
+              720,
+              0
+            ],
+            "credentials": {
+              "stellarWalletApi": {
+                "id": "REPLACE_STELLAR_WALLET_CREDENTIAL_ID",
+                "name": "REPLACE_STELLAR_WALLET_CREDENTIAL"
+              }
+            }
+          },
+          "data": {
+            "main": [
+              [
+                {
+                  "json": {
+                    "transactionXdr": "AAAAAgAAAADk6kCt8qmBtOBQ2JJcYuozXz++SbmTFain1IAD4XuhxwAAAGQAXlXQAAAACwAAAAEAAAAAax3NfgAAAABrHc7mAAAAAQAAAA10aXAwNS1yZWYtMi54AAAAAAAAAQAAAAAAAAABAAAAAPGnKnaDYps4Sx6s8aTqyJ+SseeKjOlopMmPcaWmEB4yAAAAAAAAAAAAAAPoAAAAAAAAAAA=",
+                    "hash": "636037e682a45b7810e43664ed536d3bd5ff81465376aa66fa27d33c9e0c04a2",
+                    "source": "GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS",
+                    "destination": "GDY2OKTWQNRJWOCLD2WPDJHKZCPZFMPHRKGOS2FEZGHXDJNGCAPDFTRH",
+                    "amount": "0.0001",
+                    "asset": "XLM",
+                    "fee": "100",
+                    "sequence": "26552999652360203",
+                    "memo": "tip05-ref-2.x",
+                    "memoRequired": false
+                  },
+                  "pairedItem": {
+                    "item": 0
+                  }
+                }
+              ]
+            ]
+          },
+          "source": {
+            "main": [
+              {
+                "previousNode": "Sleep 12s",
+                "previousNodeOutput": 0,
+                "previousNodeRun": 0
+              }
+            ]
+          }
+        }
+      ],
+      "metadata": {},
+      "waitingExecution": {},
+      "waitingExecutionSource": {},
+      "runtimeData": {
+        "version": 1,
+        "establishedAt": 1797115319781,
+        "source": "cli",
+        "triggerNode": {
+          "name": "Manual Trigger",
+          "type": "n8n-nodes-base.manualTrigger"
+        }
+      }
+    },
+    "resumeToken": "8d45b244a5391f911f6dc441b5d247beaeb34a02f6681560b8c998ff9a35e2a6"
+  },
+  "workflowData": {
+    "id": "REPLACE_WORKFLOW_ID",
+    "name": "Tip05 incomplete-policy (2.x)",
+    "nodes": [
+      {
+        "parameters": {
+          "notice": ""
+        },
+        "id": "389e2289487a2c4a",
+        "name": "Manual Trigger",
+        "type": "n8n-nodes-base.manualTrigger",
+        "typeVersion": 1,
+        "position": [
+          0,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "resource": "payment",
+          "operation": "buildPayment",
+          "sourceAccount": "GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS",
+          "destination": "GDY2OKTWQNRJWOCLD2WPDJHKZCPZFMPHRKGOS2FEZGHXDJNGCAPDFTRH",
+          "amount": "0.0001",
+          "assetCode": "XLM",
+          "assetIssuer": "",
+          "memo": "tip05-ref-2.x",
+          "timeLimit": 300
+        },
+        "id": "6ee3765552f913aa",
+        "name": "Stellar Build",
+        "type": "@elitelephant/n8n-nodes-stellar.stellar",
+        "typeVersion": 2,
+        "position": [
+          240,
+          0
+        ],
+        "credentials": {
+          "stellarApi": {
+            "id": "REPLACE_STELLAR_API_CREDENTIAL_ID",
+            "name": "REPLACE_STELLAR_API_CREDENTIAL"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "language": "javaScript",
+          "jsCode": "await new Promise(r => setTimeout(r, 12000));\nreturn items;",
+          "notice": ""
+        },
+        "id": "db9b8252482f4616",
+        "name": "Sleep 12s",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          480,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "operation": "sign",
+          "transactionXdr": "={{ $json.transactionXdr }}",
+          "submit": false
+        },
+        "id": "5f29facc5c148079",
+        "name": "Stellar Signer Refuse",
+        "type": "@elitelephant/n8n-nodes-stellar.stellarSigner",
+        "typeVersion": 1,
+        "position": [
+          720,
+          0
+        ],
+        "credentials": {
+          "stellarWalletApi": {
+            "id": "REPLACE_STELLAR_WALLET_CREDENTIAL_ID",
+            "name": "REPLACE_STELLAR_WALLET_CREDENTIAL"
+          }
+        }
+      }
+    ],
+    "connections": {
+      "Manual Trigger": {
+        "main": [
+          [
+            {
+              "node": "Stellar Build",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Stellar Build": {
+        "main": [
+          [
+            {
+              "node": "Sleep 12s",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Sleep 12s": {
+        "main": [
+          [
+            {
+              "node": "Stellar Signer Refuse",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1"
+    },
+    "nodeGroups": [],
+    "meta": {
+      "instaward": {
+        "label": "tip-candidate",
+        "op": "incomplete-policy",
+        "channel": "2.x",
+        "tipPackSha": "a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c",
+        "tarballSha256": "95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8",
+        "packageVersion": "0.0.5",
+        "installMethod": "spike-local-tarball-N8N_CUSTOM_EXTENSIONS",
+        "n8n": "2.50.9",
+        "containsSecrets": false,
+        "note": "Sanitized tip-candidate refuse. Full Testnet unsigned XDR kept. Community node types for reimport."
+      }
+    }
+  }
+}

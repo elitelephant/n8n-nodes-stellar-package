@@ -1,0 +1,277 @@
+{
+  "id": "REPLACE_EXECUTION_ID",
+  "workflowId": "REPLACE_WORKFLOW_ID",
+  "finished": false,
+  "mode": "cli",
+  "startedAt": "2026-12-12 23:17:50.898",
+  "stoppedAt": "2026-12-12 23:17:52.442",
+  "status": "error",
+  "data": {
+    "version": 1,
+    "startData": {
+      "triggerNodeType": "n8n-nodes-base.manualTrigger"
+    },
+    "resultData": {
+      "error": {
+        "name": "NodeApiError",
+        "level": "warning",
+        "shouldReport": true,
+        "description": "memo_required",
+        "tags": {},
+        "errorResponse": {
+          "message": "SEP-29: destination GAI2TCYOKXFVHLSQZLCMPENLNJSU4OZC6RBMNDPIO5KPVFGF53JQSKCT requires a memo (config.memo_required); signing/submit blocked",
+          "description": "memo_required"
+        },
+        "timestamp": 1797117472420,
+        "context": {
+          "itemIndex": 0
+        },
+        "functionality": "regular",
+        "node": {
+          "parameters": {
+            "operation": "sign",
+            "transactionXdr": "AAAAAgAAAADk6kCt8qmBtOBQ2JJcYuozXz++SbmTFain1IAD4XuhxwAAAGQAXlXQAAAAEQAAAAEAAAAAax3VigAAAABrHdgeAAAAAAAAAAEAAAAAAAAAAQAAAAARqYsOVctTrlDKxMeRq2plTjsi9ELGjeh3VPqUxe7TCQAAAAAAAAAAAAAD6AAAAAAAAAAA",
+            "submit": false
+          },
+          "id": "5f29facc5c148079",
+          "name": "Stellar Signer Refuse",
+          "type": "@elitelephant/n8n-nodes-stellar.stellarSigner",
+          "typeVersion": 1,
+          "position": [
+            280,
+            0
+          ],
+          "credentials": {
+            "stellarWalletApi": {
+              "id": "REPLACE_STELLAR_WALLET_CREDENTIAL_ID",
+              "name": "REPLACE_STELLAR_WALLET_CREDENTIAL"
+            }
+          }
+        },
+        "messages": [
+          "SEP-29: destination GAI2TCYOKXFVHLSQZLCMPENLNJSU4OZC6RBMNDPIO5KPVFGF53JQSKCT requires a memo (config.memo_required); signing/submit blocked"
+        ],
+        "httpCode": null,
+        "message": "SEP-29: destination GAI2TCYOKXFVHLSQZLCMPENLNJSU4OZC6RBMNDPIO5KPVFGF53JQSKCT requires a memo (config.memo_required); signing/submit blocked",
+        "stack": "NodeApiError: SEP-29: destination GAI2TCYOKXFVHLSQZLCMPENLNJSU4OZC6RBMNDPIO5KPVFGF53JQSKCT requires a memo (config.memo_required); signing/submit blocked"
+      },
+      "runData": {
+        "Manual Trigger": [
+          {
+            "startTime": 1797117470920,
+            "executionIndex": 0,
+            "source": [],
+            "hints": [],
+            "executionTime": 2,
+            "executionStatus": "success",
+            "data": {
+              "main": [
+                [
+                  {
+                    "json": {},
+                    "pairedItem": {
+                      "item": 0
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "Stellar Signer Refuse": [
+          {
+            "startTime": 1797117470923,
+            "executionIndex": 1,
+            "source": [
+              {
+                "previousNode": "Manual Trigger",
+                "previousNodeOutput": 0,
+                "previousNodeRun": 0
+              }
+            ],
+            "hints": [],
+            "executionTime": 1518,
+            "executionStatus": "error",
+            "error": {
+              "name": "NodeApiError",
+              "level": "warning",
+              "shouldReport": true,
+              "description": "memo_required",
+              "tags": {},
+              "errorResponse": {
+                "message": "SEP-29: destination GAI2TCYOKXFVHLSQZLCMPENLNJSU4OZC6RBMNDPIO5KPVFGF53JQSKCT requires a memo (config.memo_required); signing/submit blocked",
+                "description": "memo_required"
+              },
+              "timestamp": 1797117472420,
+              "context": {
+                "itemIndex": 0
+              },
+              "functionality": "regular",
+              "node": {
+                "parameters": {
+                  "operation": "sign",
+                  "transactionXdr": "AAAAAgAAAADk6kCt8qmBtOBQ2JJcYuozXz++SbmTFain1IAD4XuhxwAAAGQAXlXQAAAAEQAAAAEAAAAAax3VigAAAABrHdgeAAAAAAAAAAEAAAAAAAAAAQAAAAARqYsOVctTrlDKxMeRq2plTjsi9ELGjeh3VPqUxe7TCQAAAAAAAAAAAAAD6AAAAAAAAAAA",
+                  "submit": false
+                },
+                "id": "5f29facc5c148079",
+                "name": "Stellar Signer Refuse",
+                "type": "@elitelephant/n8n-nodes-stellar.stellarSigner",
+                "typeVersion": 1,
+                "position": [
+                  280,
+                  0
+                ],
+                "credentials": {
+                  "stellarWalletApi": {
+                    "id": "REPLACE_STELLAR_WALLET_CREDENTIAL_ID",
+                    "name": "REPLACE_STELLAR_WALLET_CREDENTIAL"
+                  }
+                }
+              },
+              "messages": [
+                "SEP-29: destination GAI2TCYOKXFVHLSQZLCMPENLNJSU4OZC6RBMNDPIO5KPVFGF53JQSKCT requires a memo (config.memo_required); signing/submit blocked"
+              ],
+              "httpCode": null,
+              "message": "SEP-29: destination GAI2TCYOKXFVHLSQZLCMPENLNJSU4OZC6RBMNDPIO5KPVFGF53JQSKCT requires a memo (config.memo_required); signing/submit blocked",
+              "stack": "NodeApiError: SEP-29: destination GAI2TCYOKXFVHLSQZLCMPENLNJSU4OZC6RBMNDPIO5KPVFGF53JQSKCT requires a memo (config.memo_required); signing/submit blocked"
+            }
+          }
+        ]
+      },
+      "lastNodeExecuted": "Stellar Signer Refuse"
+    },
+    "executionData": {
+      "contextData": {},
+      "nodeExecutionStack": [
+        {
+          "node": {
+            "parameters": {
+              "operation": "sign",
+              "transactionXdr": "AAAAAgAAAADk6kCt8qmBtOBQ2JJcYuozXz++SbmTFain1IAD4XuhxwAAAGQAXlXQAAAAEQAAAAEAAAAAax3VigAAAABrHdgeAAAAAAAAAAEAAAAAAAAAAQAAAAARqYsOVctTrlDKxMeRq2plTjsi9ELGjeh3VPqUxe7TCQAAAAAAAAAAAAAD6AAAAAAAAAAA",
+              "submit": false
+            },
+            "id": "5f29facc5c148079",
+            "name": "Stellar Signer Refuse",
+            "type": "@elitelephant/n8n-nodes-stellar.stellarSigner",
+            "typeVersion": 1,
+            "position": [
+              280,
+              0
+            ],
+            "credentials": {
+              "stellarWalletApi": {
+                "id": "REPLACE_STELLAR_WALLET_CREDENTIAL_ID",
+                "name": "REPLACE_STELLAR_WALLET_CREDENTIAL"
+              }
+            }
+          },
+          "data": {
+            "main": [
+              [
+                {
+                  "json": {},
+                  "pairedItem": {
+                    "item": 0
+                  }
+                }
+              ]
+            ]
+          },
+          "source": {
+            "main": [
+              {
+                "previousNode": "Manual Trigger",
+                "previousNodeOutput": 0,
+                "previousNodeRun": 0
+              }
+            ]
+          }
+        }
+      ],
+      "metadata": {},
+      "waitingExecution": {},
+      "waitingExecutionSource": {},
+      "runtimeData": {
+        "version": 1,
+        "establishedAt": 1797117470917,
+        "source": "cli",
+        "triggerNode": {
+          "name": "Manual Trigger",
+          "type": "n8n-nodes-base.manualTrigger"
+        }
+      }
+    },
+    "resumeToken": "d86b30bd438b27a7ae90aec94dc06f4f2f445cb3f10c9d26a9a9340bda8902eb"
+  },
+  "workflowData": {
+    "id": "REPLACE_WORKFLOW_ID",
+    "name": "Tip05 sep29 (3.x)",
+    "nodes": [
+      {
+        "parameters": {
+          "notice": ""
+        },
+        "id": "389e2289487a2c4a",
+        "name": "Manual Trigger",
+        "type": "n8n-nodes-base.manualTrigger",
+        "typeVersion": 1,
+        "position": [
+          0,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "operation": "sign",
+          "transactionXdr": "AAAAAgAAAADk6kCt8qmBtOBQ2JJcYuozXz++SbmTFain1IAD4XuhxwAAAGQAXlXQAAAAEQAAAAEAAAAAax3VigAAAABrHdgeAAAAAAAAAAEAAAAAAAAAAQAAAAARqYsOVctTrlDKxMeRq2plTjsi9ELGjeh3VPqUxe7TCQAAAAAAAAAAAAAD6AAAAAAAAAAA",
+          "submit": false
+        },
+        "id": "5f29facc5c148079",
+        "name": "Stellar Signer Refuse",
+        "type": "@elitelephant/n8n-nodes-stellar.stellarSigner",
+        "typeVersion": 1,
+        "position": [
+          280,
+          0
+        ],
+        "credentials": {
+          "stellarWalletApi": {
+            "id": "REPLACE_STELLAR_WALLET_CREDENTIAL_ID",
+            "name": "REPLACE_STELLAR_WALLET_CREDENTIAL"
+          }
+        }
+      }
+    ],
+    "connections": {
+      "Manual Trigger": {
+        "main": [
+          [
+            {
+              "node": "Stellar Signer Refuse",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1"
+    },
+    "nodeGroups": [],
+    "meta": {
+      "instaward": {
+        "label": "tip-candidate",
+        "op": "sep29",
+        "channel": "3.x",
+        "tipPackSha": "f2af9b59075769fac667b5c3f74c808d7903f51c",
+        "tarballSha256": "95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8",
+        "packageVersion": "0.0.5",
+        "installMethod": "spike-local-tarball-N8N_CUSTOM_EXTENSIONS",
+        "n8n": "3.5.5",
+        "containsSecrets": false,
+        "note": "Sanitized tip-candidate refuse. Full Testnet unsigned XDR kept. Community node types for reimport."
+      }
+    }
+  }
+}

@@ -29,6 +29,8 @@ Portable public proof: tip pack SHA + tarball sha256 + explorer hashes below (an
 | sign-submit-within-policy | 3.x | PASS | `090d4a26b6f760277b0c7f1363a443e34f13918e7e5425b651d8545095726008` | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
 | submit-only | 2.x | PASS | `57e3403d4e6eaeaa468b736d356f25d82f394405b62c699875391f2075590a01` | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
 | submit-only | 3.x | PASS | `649acb774c47669db8cfdacad13518fefdc7e31c09dfdba7e4a820bf9958cf41` | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
+| sign-no-submit | 2.x | PASS | `49aea60aa95cfe943d872b5a5240f1d7478e823ef9cb92f330303ce742f68995` | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
+| sign-no-submit | 3.x | PASS | `6a0a1de5bd5ec074b57080559a8584f7aca0710f33faf9cc23545247beab650e` | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
 | signer-refuse-incomplete-policy | 2.x | PASS | refuse-why (incomplete policy) | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
 | signer-refuse-incomplete-policy | 3.x | PASS | refuse-why (incomplete policy) | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
 | signer-refuse-sep29 | 2.x | PASS | refuse-why (SEP-29 memo_required) | `f2af9b59075769fac667b5c3f74c808d7903f51c` |
@@ -37,6 +39,8 @@ Portable public proof: tip pack SHA + tarball sha256 + explorer hashes below (an
 | signer-refuse-path | 3.x | PASS | refuse-why (StrictSend cross-asset) | `f2af9b59075769fac667b5c3f74c808d7903f51c` |
 | signer-refuse-source | 2.x | PASS | refuse-why (source mismatch) | `f2af9b59075769fac667b5c3f74c808d7903f51c` |
 | signer-refuse-source | 3.x | PASS | refuse-why (source mismatch) | `f2af9b59075769fac667b5c3f74c808d7903f51c` |
+| signer-refuse-budget | 2.x | PASS | refuse-why (over Maximum Amounts) | `f2af9b59075769fac667b5c3f74c808d7903f51c` |
+| signer-refuse-budget | 3.x | PASS | refuse-why (over Maximum Amounts) | `f2af9b59075769fac667b5c3f74c808d7903f51c` |
 | trigger-poll | 2.x | PASS | `f00525b6e83f65746c205a1148235e51da28605f51fa7dea66fa8499640702af` | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
 | trigger-poll | 3.x | PASS | `7f8b18950856db077455e7e311dbb507bc90afd6a9becad2635acbad0b1b2e36` | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
 | agent-path (OpenRouter real) | 2.x | PASS | `75f5f8ba268c90b5ced3f16d65499b0a7a28a8620b4a89ca5540eb49a9f475d0` | `f2af9b59075769fac667b5c3f74c808d7903f51c` |
@@ -47,7 +51,8 @@ Portable public proof: tip pack SHA + tarball sha256 + explorer hashes below (an
 - Do **not** treat this file as registry CoA for published npm.
 - Agent tip-candidate CoA (WS5): **PASS** both channels with real OpenRouter model `openai/gpt-4o-mini` — public in-repo `evidence/agent/{2.x,3.x}/`. Stub Agent history is demoted in `EVIDENCE.md`.
 - Mainnet still **Not done**.
-- Optional refuses (SEP-29 / path / source) **PASS** on tip-candidate (2.x + 3.x).
+- Optional refuses (SEP-29 / path / source / budget) **PASS** on tip-candidate (2.x + 3.x). Portable executions: `evidence/signer-refuse/`.
+- **sign-no-submit** **PASS** both channels (Sign within policy, submit off; on-chain hash is the signed envelope hash from the tip exercise).
 - Matrix tip pack SHA tracks the refuse-pack / Agent exercise (`f2af9b5…`); earlier every-ops rows still cite `a5b21b2…`. Docs HEAD at Agent CoA record: `ade58c0…`.
 
 ## Optional refuse fixtures (2026-12-12)

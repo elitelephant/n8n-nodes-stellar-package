@@ -1,0 +1,136 @@
+{
+  "id": "REPLACE_WORKFLOW_ID",
+  "name": "Tip05 incomplete-policy (2.x)",
+  "nodes": [
+    {
+      "parameters": {
+        "notice": ""
+      },
+      "id": "389e2289487a2c4a",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "payment",
+        "operation": "buildPayment",
+        "sourceAccount": "GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS",
+        "destination": "GDY2OKTWQNRJWOCLD2WPDJHKZCPZFMPHRKGOS2FEZGHXDJNGCAPDFTRH",
+        "amount": "0.0001",
+        "assetCode": "XLM",
+        "assetIssuer": "",
+        "memo": "tip05-ref-2.x",
+        "timeLimit": 300
+      },
+      "id": "6ee3765552f913aa",
+      "name": "Stellar Build",
+      "type": "@elitelephant/n8n-nodes-stellar.stellar",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "stellarApi": {
+          "id": "REPLACE_STELLAR_API_CREDENTIAL_ID",
+          "name": "REPLACE_STELLAR_API_CREDENTIAL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "await new Promise(r => setTimeout(r, 12000));\nreturn items;",
+        "notice": ""
+      },
+      "id": "db9b8252482f4616",
+      "name": "Sleep 12s",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sign",
+        "transactionXdr": "={{ $json.transactionXdr }}",
+        "submit": false
+      },
+      "id": "5f29facc5c148079",
+      "name": "Stellar Signer Refuse",
+      "type": "@elitelephant/n8n-nodes-stellar.stellarSigner",
+      "typeVersion": 1,
+      "position": [
+        720,
+        0
+      ],
+      "credentials": {
+        "stellarWalletApi": {
+          "id": "REPLACE_STELLAR_WALLET_CREDENTIAL_ID",
+          "name": "REPLACE_STELLAR_WALLET_CREDENTIAL"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Stellar Build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stellar Build": {
+      "main": [
+        [
+          {
+            "node": "Sleep 12s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sleep 12s": {
+      "main": [
+        [
+          {
+            "node": "Stellar Signer Refuse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodeGroups": [],
+  "active": false,
+  "meta": {
+    "instaward": {
+      "label": "tip-candidate",
+      "op": "incomplete-policy",
+      "channel": "2.x",
+      "tipPackSha": "a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c",
+      "tarballSha256": "95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8",
+      "packageVersion": "0.0.5",
+      "installMethod": "spike-local-tarball-N8N_CUSTOM_EXTENSIONS",
+      "n8n": "2.50.9",
+      "containsSecrets": false
+    }
+  }
+}

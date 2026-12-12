@@ -1,0 +1,261 @@
+{
+  "id": "REPLACE_EXECUTION_ID",
+  "workflowId": "REPLACE_WORKFLOW_ID",
+  "finished": false,
+  "mode": "cli",
+  "startedAt": "2026-12-12 23:17:17.256",
+  "stoppedAt": "2026-12-12 23:17:18.137",
+  "status": "error",
+  "data": {
+    "version": 1,
+    "startData": {},
+    "resultData": {
+      "error": {
+        "name": "NodeOperationError",
+        "level": "warning",
+        "shouldReport": true,
+        "description": "Operation 1 sets a source account that is not the wallet G-account. This Signer does not co-sign foreign operation sources. This item was not signed.",
+        "tags": {},
+        "timestamp": 1797117438115,
+        "context": {
+          "itemIndex": 0
+        },
+        "functionality": "regular",
+        "node": {
+          "parameters": {
+            "operation": "sign",
+            "transactionXdr": "AAAAAgAAAADk6kCt8qmBtOBQ2JJcYuozXz++SbmTFain1IAD4XuhxwAAAGQAXlXQAAAAEwAAAAEAAAAAax3VigAAAABrHdgeAAAAAQAAAAl0aXAwNS1zcmMAAAAAAAABAAAAAQAAAABvnUzwaEIegRT0WGeJw0d6X8V42lkZzr5BjTA8WLDJfwAAAAEAAAAA8acqdoNimzhLHqzxpOrIn5Kx54qM6WikyY9xpaYQHjIAAAAAAAAAAAAAA+gAAAAAAAAAAA==",
+            "submit": false
+          },
+          "id": "5f29facc5c148079",
+          "name": "Stellar Signer Refuse",
+          "type": "@elitelephant/n8n-nodes-stellar.stellarSigner",
+          "typeVersion": 1,
+          "position": [
+            280,
+            0
+          ],
+          "credentials": {
+            "stellarWalletApi": {
+              "id": "REPLACE_STELLAR_WALLET_CREDENTIAL_ID",
+              "name": "REPLACE_STELLAR_WALLET_CREDENTIAL"
+            }
+          }
+        },
+        "messages": [],
+        "message": "Operation 1 source is not the wallet account",
+        "stack": "NodeOperationError: Operation 1 source is not the wallet account"
+      },
+      "runData": {
+        "Manual Trigger": [
+          {
+            "startTime": 1797117437274,
+            "executionIndex": 0,
+            "source": [],
+            "hints": [],
+            "executionTime": 1,
+            "executionStatus": "success",
+            "data": {
+              "main": [
+                [
+                  {
+                    "json": {},
+                    "pairedItem": {
+                      "item": 0
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "Stellar Signer Refuse": [
+          {
+            "startTime": 1797117437276,
+            "executionIndex": 1,
+            "source": [
+              {
+                "previousNode": "Manual Trigger",
+                "previousNodeOutput": 0,
+                "previousNodeRun": 0
+              }
+            ],
+            "hints": [],
+            "executionTime": 859,
+            "executionStatus": "error",
+            "error": {
+              "name": "NodeOperationError",
+              "level": "warning",
+              "shouldReport": true,
+              "description": "Operation 1 sets a source account that is not the wallet G-account. This Signer does not co-sign foreign operation sources. This item was not signed.",
+              "tags": {},
+              "timestamp": 1797117438115,
+              "context": {
+                "itemIndex": 0
+              },
+              "functionality": "regular",
+              "node": {
+                "parameters": {
+                  "operation": "sign",
+                  "transactionXdr": "AAAAAgAAAADk6kCt8qmBtOBQ2JJcYuozXz++SbmTFain1IAD4XuhxwAAAGQAXlXQAAAAEwAAAAEAAAAAax3VigAAAABrHdgeAAAAAQAAAAl0aXAwNS1zcmMAAAAAAAABAAAAAQAAAABvnUzwaEIegRT0WGeJw0d6X8V42lkZzr5BjTA8WLDJfwAAAAEAAAAA8acqdoNimzhLHqzxpOrIn5Kx54qM6WikyY9xpaYQHjIAAAAAAAAAAAAAA+gAAAAAAAAAAA==",
+                  "submit": false
+                },
+                "id": "5f29facc5c148079",
+                "name": "Stellar Signer Refuse",
+                "type": "@elitelephant/n8n-nodes-stellar.stellarSigner",
+                "typeVersion": 1,
+                "position": [
+                  280,
+                  0
+                ],
+                "credentials": {
+                  "stellarWalletApi": {
+                    "id": "REPLACE_STELLAR_WALLET_CREDENTIAL_ID",
+                    "name": "REPLACE_STELLAR_WALLET_CREDENTIAL"
+                  }
+                }
+              },
+              "messages": [],
+              "message": "Operation 1 source is not the wallet account",
+              "stack": "NodeOperationError: Operation 1 source is not the wallet account"
+            }
+          }
+        ]
+      },
+      "lastNodeExecuted": "Stellar Signer Refuse"
+    },
+    "executionData": {
+      "contextData": {},
+      "nodeExecutionStack": [
+        {
+          "node": {
+            "parameters": {
+              "operation": "sign",
+              "transactionXdr": "AAAAAgAAAADk6kCt8qmBtOBQ2JJcYuozXz++SbmTFain1IAD4XuhxwAAAGQAXlXQAAAAEwAAAAEAAAAAax3VigAAAABrHdgeAAAAAQAAAAl0aXAwNS1zcmMAAAAAAAABAAAAAQAAAABvnUzwaEIegRT0WGeJw0d6X8V42lkZzr5BjTA8WLDJfwAAAAEAAAAA8acqdoNimzhLHqzxpOrIn5Kx54qM6WikyY9xpaYQHjIAAAAAAAAAAAAAA+gAAAAAAAAAAA==",
+              "submit": false
+            },
+            "id": "5f29facc5c148079",
+            "name": "Stellar Signer Refuse",
+            "type": "@elitelephant/n8n-nodes-stellar.stellarSigner",
+            "typeVersion": 1,
+            "position": [
+              280,
+              0
+            ],
+            "credentials": {
+              "stellarWalletApi": {
+                "id": "REPLACE_STELLAR_WALLET_CREDENTIAL_ID",
+                "name": "REPLACE_STELLAR_WALLET_CREDENTIAL"
+              }
+            }
+          },
+          "data": {
+            "main": [
+              [
+                {
+                  "json": {},
+                  "pairedItem": {
+                    "item": 0
+                  }
+                }
+              ]
+            ]
+          },
+          "source": {
+            "main": [
+              {
+                "previousNode": "Manual Trigger",
+                "previousNodeOutput": 0,
+                "previousNodeRun": 0
+              }
+            ]
+          }
+        }
+      ],
+      "metadata": {},
+      "waitingExecution": {},
+      "waitingExecutionSource": {},
+      "runtimeData": {
+        "version": 1,
+        "establishedAt": 1797117437272,
+        "source": "cli",
+        "triggerNode": {
+          "name": "Manual Trigger",
+          "type": "n8n-nodes-base.manualTrigger"
+        }
+      }
+    },
+    "resumeToken": "46a377f9ae263a0e5eeaa8846361728f7875b300e7a4e782758e216417350059"
+  },
+  "workflowData": {
+    "id": "REPLACE_WORKFLOW_ID",
+    "name": "Tip05 source (2.x)",
+    "nodes": [
+      {
+        "parameters": {
+          "notice": ""
+        },
+        "id": "389e2289487a2c4a",
+        "name": "Manual Trigger",
+        "type": "n8n-nodes-base.manualTrigger",
+        "typeVersion": 1,
+        "position": [
+          0,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "operation": "sign",
+          "transactionXdr": "AAAAAgAAAADk6kCt8qmBtOBQ2JJcYuozXz++SbmTFain1IAD4XuhxwAAAGQAXlXQAAAAEwAAAAEAAAAAax3VigAAAABrHdgeAAAAAQAAAAl0aXAwNS1zcmMAAAAAAAABAAAAAQAAAABvnUzwaEIegRT0WGeJw0d6X8V42lkZzr5BjTA8WLDJfwAAAAEAAAAA8acqdoNimzhLHqzxpOrIn5Kx54qM6WikyY9xpaYQHjIAAAAAAAAAAAAAA+gAAAAAAAAAAA==",
+          "submit": false
+        },
+        "id": "5f29facc5c148079",
+        "name": "Stellar Signer Refuse",
+        "type": "@elitelephant/n8n-nodes-stellar.stellarSigner",
+        "typeVersion": 1,
+        "position": [
+          280,
+          0
+        ],
+        "credentials": {
+          "stellarWalletApi": {
+            "id": "REPLACE_STELLAR_WALLET_CREDENTIAL_ID",
+            "name": "REPLACE_STELLAR_WALLET_CREDENTIAL"
+          }
+        }
+      }
+    ],
+    "connections": {
+      "Manual Trigger": {
+        "main": [
+          [
+            {
+              "node": "Stellar Signer Refuse",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1"
+    },
+    "nodeGroups": [],
+    "meta": {
+      "instaward": {
+        "label": "tip-candidate",
+        "op": "source",
+        "channel": "2.x",
+        "tipPackSha": "f2af9b59075769fac667b5c3f74c808d7903f51c",
+        "tarballSha256": "95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8",
+        "packageVersion": "0.0.5",
+        "installMethod": "spike-local-tarball-N8N_CUSTOM_EXTENSIONS",
+        "n8n": "2.50.9",
+        "containsSecrets": false,
+        "note": "Sanitized tip-candidate refuse. Full Testnet unsigned XDR kept. Community node types for reimport."
+      }
+    }
+  }
+}

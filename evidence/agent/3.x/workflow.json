@@ -58,7 +58,7 @@
       },
       "id": "tool-get-1",
       "name": "Stellar_Get_Account",
-      "type": "CUSTOM.stellarTool",
+      "type": "@elitelephant/n8n-nodes-stellar.stellarTool",
       "typeVersion": 1,
       "position": [
         480,
@@ -86,7 +86,7 @@
       },
       "id": "tool-build-1",
       "name": "Stellar_Build_Payment",
-      "type": "CUSTOM.stellarTool",
+      "type": "@elitelephant/n8n-nodes-stellar.stellarTool",
       "typeVersion": 1,
       "position": [
         680,
@@ -108,7 +108,7 @@
       },
       "id": "tool-sign-1",
       "name": "Stellar_Signer_SignSubmit",
-      "type": "CUSTOM.stellarSignerTool",
+      "type": "@elitelephant/n8n-nodes-stellar.stellarSignerTool",
       "typeVersion": 1,
       "position": [
         880,

@@ -48,13 +48,15 @@ SEP-29 Horizon account lookup: HTTP **404** means the destination is treated as 
 | get-transaction | `ebf70c9fa2d9abe06e3df5b8780a651b748d5959c7bd2f62ec3fe535e12dd078` | `090d4a26b6f760277b0c7f1363a443e34f13918e7e5425b651d8545095726008` |
 | sign-submit-within-policy | `ebf70c9fa2d9abe06e3df5b8780a651b748d5959c7bd2f62ec3fe535e12dd078` | `090d4a26b6f760277b0c7f1363a443e34f13918e7e5425b651d8545095726008` |
 | submit-only | `57e3403d4e6eaeaa468b736d356f25d82f394405b62c699875391f2075590a01` | `649acb774c47669db8cfdacad13518fefdc7e31c09dfdba7e4a820bf9958cf41` |
+| sign-no-submit | `49aea60aa95cfe943d872b5a5240f1d7478e823ef9cb92f330303ce742f68995` | `6a0a1de5bd5ec074b57080559a8584f7aca0710f33faf9cc23545247beab650e` |
 | signer-refuse-incomplete-policy | PASS (refuse-why) | PASS (refuse-why) |
 | signer-refuse-sep29 | PASS (refuse-why; Testnet `memo_required` dest `GAI2TCYOKXFVHLSQZLCMPENLNJSU4OZC6RBMNDPIO5KPVFGF53JQSKCT`) | PASS (same why) |
 | signer-refuse-path | PASS (refuse-why; StrictSend cross-asset) | PASS (same why) |
 | signer-refuse-source | PASS (refuse-why; op.source ≠ wallet G) | PASS (same why) |
+| signer-refuse-budget | PASS (refuse-why; amount over Maximum Amounts) | PASS (same why) |
 | trigger-poll | `f00525b6e83f65746c205a1148235e51da28605f51fa7dea66fa8499640702af` | `7f8b18950856db077455e7e311dbb507bc90afd6a9becad2635acbad0b1b2e36` |
 
-Explorer (Testnet): `https://stellar.expert/explorer/testnet/tx/<hash>` for each hash above. Refuse rows have no payment hash (Sign blocked before signature / submit).
+Explorer (Testnet): `https://stellar.expert/explorer/testnet/tx/<hash>` for each hash above. Refuse rows have no payment hash (Sign blocked before signature / submit). Portable refuse executions: [`evidence/signer-refuse/`](evidence/signer-refuse/).
 
 ### Agent CoA on tip-pack (WS5 — real OpenRouter)
 
@@ -96,8 +98,9 @@ Four Horizon Testnet payments (2026-12-12) on clean n8n with `@elitelephant/n8n-
 | `usableAsTool` Stellar + Signer; Trigger outside | Present in node defs; asserted by `check:controls` and the suite. Live Agent tools on tip-pack: **PASS** (WS5 OpenRouter `openai/gpt-4o-mini`, both channels). Prior npm `0.0.4` Agent hashes remain stub/demoted. |
 | Suite: lint → build → check:xdr → check:controls → test → scan | Passes on tip when `npm run ci` is run (local tip includes remediation tests; local scan still lists skippedChecks: provenance, source). |
 | Provenance publish from GHA | **0.0.3** and **0.0.4** as above |
-| Every-operations matrix on tip-pack (2.x + 3.x) | **tip-candidate PASS** for exercised ops including SEP-29 / StrictSend-path / source refuses — see table above and `evidence/every-ops-matrix.md`. Not registry PASS. |
-| Agent real CoA on tip-pack (in-repo workflow + execution) | **tip-candidate PASS** both channels — `evidence/agent/{2.x,3.x}/`. Not registry PASS. |
+| Every-operations matrix on tip-pack (2.x + 3.x) | **tip-candidate PASS** for exercised ops including sign-no-submit and SEP-29 / StrictSend-path / source / budget refuses — see table above and `evidence/every-ops-matrix.md`. Not registry PASS. |
+| Agent real CoA on tip-pack (in-repo workflow + execution) | **tip-candidate PASS** both channels — `evidence/agent/{2.x,3.x}/` (community node types for reimport). Not registry PASS. |
+| Signer refuse portable executions | **tip-candidate** — `evidence/signer-refuse/{incomplete-policy,sep29,path,source,budget}/{2.x,3.x}/`. |
 | Clean n8n QA (2.x + 3.x) + Agent Testnet **from npm** | Registry install recorded for **`0.0.4`** only (demoted stub Agent rows). Tip `0.0.5` not published. |
 | Mainnet public payment + hash | **Not done** |
 | Tag **0.1.0** / D2 milestone complete | **Not claimed** (Mainnet still open) |
