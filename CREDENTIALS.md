@@ -1,0 +1,53 @@
+# Credentials
+
+This package defines two credentials. Use English field values as shown in the n8n UI. Store secrets only in credential password fields — never in node parameters, workflow JSON, or chat.
+
+## Stellar API (`stellarApi`)
+
+**Used by:** Stellar (reads and Build Payment), Stellar Signer › Submit (already-signed XDR), Stellar Trigger.
+
+| Field | Purpose |
+|---|---|
+| Horizon URL | Horizon base URL for this network (default Testnet). |
+| Network Passphrase | Public network identifier. Must match that Horizon. Not a wallet secret (shown as a password field only because n8n treats `passphrase` names that way). |
+
+No secret seed. Credential test hits Horizon `/` for reachability only.
+
+## Stellar Wallet API (`stellarWalletApi`)
+
+**Used by:** Stellar Signer › Sign (and optional Sign+Submit).
+
+| Field | Purpose |
+|---|---|
+| Secret Key | Stellar secret seed (`S…`). Password field. Store only here. |
+| Horizon URL | Horizon for the credential test and optional Sign+Submit. |
+| Network Passphrase | Public network identifier; must match that Horizon. |
+| Allowed Operations | One operation type per line: `payment`, `pathPaymentStrictSend`, `pathPaymentStrictReceive`, or `createAccount`. Empty → `payment` only. Other Stellar ops are always refused. |
+| Maximum Amounts | Highest amount per asset for the whole Sign run, one per line (`XLM=100` or `CODE:ISSUER=100`). An asset without a line is refused. Required (non-empty). |
+| Allowed Assets | Optional allow-list (`XLM` or `CODE:ISSUER` per line). Empty → any asset (still bounded by Maximum Amounts). |
+| Allowed Destinations | G-accounts this wallet may pay, one per line. Muxed `M…` addresses are not signed. Required (non-empty). |
+| Maximum Fee | Highest transaction fee in stroops. Must be greater than 0. |
+| Allow Message Signing | Reserved. Sign Message is not implemented — leave off. |
+
+Credential test hits Horizon `/` only and must not surface `secretKey`.
+
+## Complete policy (Sign)
+
+Sign requires all three before any use of the secret:
+
+1. Maximum Amounts (non-empty)
+2. Allowed Destinations (non-empty)
+3. Maximum Fee (positive)
+
+Illegible policy text fails closed (not treated as “no limit”). Prefer static credential fields; expressions that resolve policy values are a residual risk — the node enforces whatever the expression resolves to.
+
+## Must not appear in outputs
+
+Never put these in node JSON, Agent tool results, execution exports, logs, tests, or docs:
+
+- `secretKey` / wallet seed (`S…`)
+- Raw credential dumps
+
+Sign success returns `signedXdr`, `hash`, and `publicKey` only. On refuse or pin/SEP-29/submit failure (including `continueOnFail`), the run must not return `signedXdr` and must not echo the seed.
+
+See also `COMPLIANCE.md` (wallet policy and residual expression risk).

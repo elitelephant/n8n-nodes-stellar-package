@@ -5,9 +5,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.0.5] - 2026-12-12
+
+Docs and evidence cut for the tip. Version **0.0.5** in `package.json`. Not published to npm in this commit. No Mainnet claim.
+
+### Added
+- `CREDENTIALS.md` — `stellarApi` / `stellarWalletApi`, policy minimum, and what must not appear in outputs.
+- Package `AGENTS.md` — Stellar / Signer as AI Agent tools; refuse without a complete policy and stable English *why* (refuse on every path).
+- `docs/next-steps.md` — short follow-on write-up (RPC move, n8n approval, rest of core) aligned with the SOW next-step section (working copy §8 ≡ PDF §7); no new commitments.
+
 ### Changed
-- README lists all four exploratory Testnet payment hashes with stellar.expert links (Sign+Submit and Agent on n8n 2.x and 3.x), with clear limits vs the npm install.
-- `package.json` `files` includes `EVIDENCE.md` so the next registry publish (**0.0.5**) ships evidence inside the tarball alongside the README table.
+- README: Horizon vs Stellar RPC note and planned move; pointers to `CREDENTIALS.md`, `AGENTS.md`, and `docs/next-steps.md`.
+- README Testnet table: four Horizon payments from clean n8n with npm `@elitelephant/n8n-nodes-stellar@0.0.4` (n8n 2.50.9 and 3.5.5), with stellar.expert links. Earlier local-tarball exploratory hashes are not listed here.
+- `EVIDENCE.md`: tip vs npm; S5 from registry `0.0.4` with the four Testnet hashes; S3 refuse fixture from a real n8n export; Mainnet not done.
+- Fixture `test/fixtures/signer-refuse-execution.json` updated from registry QA (Signer as tool, incomplete policy, English why).
+- `package.json` `files` includes `EVIDENCE.md`, `CREDENTIALS.md`, `AGENTS.md`, and `docs/next-steps.md` so the next npm pack can ship them. Tip vs npm status stays in `EVIDENCE.md` only.
 
 ## [0.0.4] - 2026-12-12
 

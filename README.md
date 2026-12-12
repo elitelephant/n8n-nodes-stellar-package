@@ -6,16 +6,16 @@ Community nodes for [Stellar](https://stellar.org/) on [n8n](https://n8n.io/): *
 - Changes per version: `CHANGELOG.md` in the repository. Build + within-policy Sign + refuse start at **0.0.3**; earlier versions do not sign.
 - **Evidence (tip vs npm, CI, packaging):** [EVIDENCE.md on GitHub](https://github.com/elitelephant/n8n-nodes-stellar-package/blob/main/EVIDENCE.md) — do not infer registry status from this README alone.
 
-## Testnet transactions (exploratory)
+## Testnet transactions
 
-Four successful Horizon Testnet payments from local-tarball QA (2026-12-10). **Not** installed from npm; **not** the published 0.0.3/0.0.4 registry tarball. Live proof against the registry package remains open (see `EVIDENCE.md`).
+Four successful Horizon Testnet payments (2026-12-12) on clean n8n with `@elitelephant/n8n-nodes-stellar@0.0.4` from the npm registry (community-packages install; not a custom-extensions path). Not Mainnet. Tip vs registry detail: `EVIDENCE.md`.
 
 | Path | n8n | Hash | Explorer |
 |---|---|---|---|
-| Sign+Submit | 2.x | `4624c883cc6d78e879871faccb1ba49d65f62b592fdd779af699851efbbe0d95` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/4624c883cc6d78e879871faccb1ba49d65f62b592fdd779af699851efbbe0d95) |
-| Agent | 2.x | `0d4648b533c00e3ec06a95947fc5d35ff5d5d4c598606d51fc8179e2b5c66386` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/0d4648b533c00e3ec06a95947fc5d35ff5d5d4c598606d51fc8179e2b5c66386) |
-| Sign+Submit | 3.x | `ff5c5653ba16e18d4dbc2e773401429258e2892d6c57724cc43dfeec53cfc3c0` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/ff5c5653ba16e18d4dbc2e773401429258e2892d6c57724cc43dfeec53cfc3c0) |
-| Agent | 3.x | `dea82d7b31211689a2f08b0bc561ec049c544667e19801edc92a374c59d8a1c0` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/dea82d7b31211689a2f08b0bc561ec049c544667e19801edc92a374c59d8a1c0) |
+| Sign+Submit | 2.50.9 | `f7b678c50e06f5bf8c67095f3bc6997ba3fc23c23c2ec49c561a216af2e59efa` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/f7b678c50e06f5bf8c67095f3bc6997ba3fc23c23c2ec49c561a216af2e59efa) |
+| Agent | 2.50.9 | `3a231fdd355c31e1bff0da5111ae664ff070e11271425625031b8bb876b56fce` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/3a231fdd355c31e1bff0da5111ae664ff070e11271425625031b8bb876b56fce) |
+| Sign+Submit | 3.5.5 | `9d716318f7168e2af6639986b917646deece24c4237ae7fd14113dc7d66c1077` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/9d716318f7168e2af6639986b917646deece24c4237ae7fd14113dc7d66c1077) |
+| Agent | 3.5.5 | `7f23f137bc182473640a2d3a2913accf154b4350d7fd202ad267cf2d97c31541` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/7f23f137bc182473640a2d3a2913accf154b4350d7fd202ad267cf2d97c31541) |
 
 ## Install
 
@@ -35,7 +35,11 @@ From 0.0.3, releases are published from GitHub Actions (`.github/workflows/publi
 | **Stellar Signer** | **Sign** within `stellarWalletApi` policy (bundled `/base`; optional Horizon submit). **Submit** already-signed XDR via `stellarApi` (no wallet secret). |
 | **Stellar Trigger** | Polls Horizon for **inbound** payments to an account and emits new ones. |
 
-Credentials: `stellarApi` (Horizon URL + network passphrase; no secret) for read/build/submit-signed; `stellarWalletApi` (secret + policy + Horizon) for Sign. Passphrase must match the Horizon network.
+Credentials: `stellarApi` (Horizon URL + network passphrase; no secret) for read/build/submit-signed; `stellarWalletApi` (secret + policy + Horizon) for Sign. Passphrase must match the Horizon network. Details: `CREDENTIALS.md`. Agent / tool use: `AGENTS.md`.
+
+## Horizon and Stellar RPC
+
+Network calls today go to **Horizon** through one transport on n8n’s `httpRequest` (not the SDK Horizon client). Stellar documents Horizon as nearing end-of-life in favor of **Stellar RPC** and Portfolio APIs, with no retirement date in the sources used for this award. This package stays on Horizon for history depth, public-network hosting, and submit outcome rules already wired to Horizon. The planned follow-on move (SOW next-step alignment) is: account state, fees, submission, and recent transactions → RPC via the same transport; Horizon only for history until a replacement is chosen. See `docs/next-steps.md`.
 
 ## Build Payment
 

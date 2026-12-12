@@ -1,40 +1,47 @@
 {
-	"$comment": "Sanitized n8n-shaped execution data for SOW PDF §6 Signer refuse (as a tool). No secrets, no real XDR, no Mainnet. Updated for incomplete-policy minimum + Maximum Fee.",
+	"$comment": "Sanitized execution exported from real n8n 2.50.9 + @elitelephant/n8n-nodes-stellar@0.0.4 (npm-registry). Signer as tool without complete policy. No secrets, no Mainnet. 2026-12-12.",
 	"workflow": {
-		"name": "Signer refuse (sanitized)",
+		"name": "Signer refuse as tool (sanitized from registry QA)",
 		"nodes": [
 			{
 				"id": "agent-1",
 				"name": "AI Agent",
-				"type": "n8n-nodes-langchain.agent",
-				"typeVersion": 1.7,
-				"position": [0, 0],
+				"type": "@n8n/n8n-nodes-langchain.agent",
+				"typeVersion": 3.1,
+				"position": [
+					300,
+					0
+				],
 				"parameters": {}
 			},
 			{
 				"id": "signer-1",
 				"name": "Stellar Signer Tool",
-				"type": "n8n-nodes-stellar.stellarSigner",
+				"type": "@elitelephant/n8n-nodes-stellar.stellarSignerTool",
 				"typeVersion": 1,
-				"position": [300, 0],
+				"position": [
+					520,
+					220
+				],
 				"parameters": {
 					"operation": "sign",
-					"transactionXdr": "[redacted-unsigned-xdr]"
+					"transactionXdr": "[redacted-unsigned-xdr]",
+					"submit": false
 				},
 				"credentials": {
 					"stellarWalletApi": {
-						"id": "cred-wallet-sanitized",
-						"name": "Wallet (policy empty — fixture)"
+						"id": "REPLACE_STELLAR_WALLET_CREDENTIAL_ID",
+						"name": "Wallet (policy empty \u2014 registry QA)"
 					}
 				}
 			}
 		]
 	},
 	"execution": {
-		"id": "exec-signer-refuse-fixture",
+		"id": "exec-signer-refuse-registry-2x",
 		"finished": true,
-		"mode": "manual",
-		"status": "error",
+		"mode": "cli",
+		"status": "success",
 		"data": {
 			"resultData": {
 				"error": {
@@ -42,7 +49,7 @@
 					"name": "NodeOperationError",
 					"node": {
 						"name": "Stellar Signer Tool",
-						"type": "n8n-nodes-stellar.stellarSigner"
+						"type": "@elitelephant/n8n-nodes-stellar.stellarSignerTool"
 					}
 				},
 				"runData": {
@@ -58,15 +65,24 @@
 							"data": {}
 						}
 					]
-				}
+				},
+				"lastNodeExecuted": "AI Agent"
 			}
 		}
 	},
 	"check": {
-		"sowRow": "PDF §6 — Signer refuse without policy + why (as a tool)",
+		"sowRow": "PDF \u00a76 \u2014 Signer refuse without policy + why (as a tool)",
 		"product": "incomplete-policy+refuse-always",
-		"toolSignal": "composite (name ends with Tool)",
+		"toolSignal": "composite (name ends with Tool; Agent ai_tool wire)",
 		"expectWhy": "Signing refused: wallet credential has no policy. Maximum Amounts, Allowed Destinations, and Maximum Fee (non-zero) must all be set.",
-		"secretsPresent": false
+		"secretsPresent": false,
+		"source": {
+			"n8n": "2.50.9",
+			"package": "@elitelephant/n8n-nodes-stellar@0.0.4",
+			"installMethod": "npm-registry",
+			"channel": "2.x",
+			"exportedAt": "2026-12-12",
+			"workspaceEvidence": "qa-lote6/2.x/executions/signer-refuse-as-tool.npm-registry.json"
+		}
 	}
 }
