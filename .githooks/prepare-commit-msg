@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Strip agent Co-Authored-By trailers before commit-msg validation.
+# Enable with: git config core.hooksPath .githooks
+
+set -euo pipefail
+
+msg_file="${1:?commit message file required}"
+
+tmp="$(mktemp)"
+# Drop Co-Authored-By lines (any casing) and tidy trailing blank lines
+grep -Eiv '^[[:space:]]*Co-Authored-By:' "$msg_file" >"$tmp" || true
+# Ensure the file is not empty after stripping
+if ! grep -Eq '[[:graph:]]' "$tmp"; then
+  printf '%s\n' "prepare-commit-msg: message empty after stripping Co-Authored-By trailers." >&2
+  rm -f "$tmp"
+  exit 1
+fi
+cat "$tmp" >"$msg_file"
+rm -f "$tmp"
+exit 0

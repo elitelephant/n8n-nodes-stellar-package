@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Reject commit messages that carry agent trailers or internal lab shorthand.
+# Enable with: git config core.hooksPath .githooks
+
+set -euo pipefail
+
+msg_file="${1:?commit message file required}"
+msg="$(tr -d '\r' <"$msg_file")"
+
+fail() {
+  printf '%s\n' "commit-msg: $1" >&2
+  printf '%s\n' "Use product language only. Do not name lab jargon in the message when cleaning it. Do not add Co-Authored-By trailers." >&2
+  exit 1
+}
+
+# Case-insensitive forbidden phrases / tokens
+lower="$(printf '%s' "$msg" | tr '[:upper:]' '[:lower:]')"
+
+case "$lower" in
+  *co-authored-by*) fail "reject Co-Authored-By trailers (strip agent co-author lines)." ;;
+esac
+
+case "$lower" in
+  *thermo-nuclear*) fail "reject lab shorthand (thermo-nuclear)." ;;
+esac
+
+case "$lower" in
+  *'emptiness b'*) fail "reject lab shorthand (emptiness B)." ;;
+esac
+
+case "$lower" in
+  *'1d+b'*) fail "reject lab shorthand (1D+B)." ;;
+esac
+
+case "$lower" in
+  *'2b+c'*) fail "reject lab shorthand (2B+C)." ;;
+esac
+
+case "$lower" in
+  *"owner's ok"*|*'owners ok'*) fail "reject lab shorthand (owner's OK)." ;;
+esac
+
+case "$lower" in
+  *hard-off*) fail "reject lab shorthand (hard-off)." ;;
+esac
+
+case "$lower" in
+  *instawards*|*instaward*) fail "reject funding-label names (Instaward/Instawards) in commit messages; use neutral product wording." ;;
+esac
+
+# Whole-word Lote (not part of another token)
+if printf '%s' "$msg" | grep -Eqi '(^|[^[:alnum:]_])Lote([^[:alnum:]_]|$)'; then
+  fail "reject lab shorthand (Lote as a label)."
+fi
+
+# EMPTINESS as a standalone label (not e.g. empty-dependencies)
+if printf '%s' "$msg" | grep -Eqi '(^|[^[:alnum:]_])EMPTINESS([^[:alnum:]_]|$)'; then
+  fail "reject lab shorthand (EMPTINESS as a label)."
+fi
+
+exit 0

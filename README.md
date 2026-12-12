@@ -86,6 +86,14 @@ npm run scan
 
 `npm run ci` runs the same gate in CI order. A local `scan` lists `provenance` and `source` under `skippedChecks`: those checks need a published version.
 
+For local commits, point Git at the package hooks (product language; no agent `Co-Authored-By` trailers):
+
+```bash
+git config core.hooksPath .githooks
+```
+
+See `CONTRIBUTING.md` for commit-message rules.
+
 ## Not included
 
 - Batch / Account Create / SEP-7 / muxed Build extras / Sign Message
