@@ -65,7 +65,7 @@
 	"check": {
 		"sowRow": "PDF §6 — Signer refuse without policy + why (as a tool)",
 		"product": "incomplete-policy+refuse-always",
-		"toolSignal": "2B+C (name ends with Tool)",
+		"toolSignal": "composite (name ends with Tool)",
 		"expectWhy": "Signing refused: wallet credential has no policy. Maximum Amounts, Allowed Destinations, and Maximum Fee (non-zero) must all be set.",
 		"secretsPresent": false
 	}

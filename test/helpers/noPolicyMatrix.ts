@@ -25,9 +25,6 @@ export type PolicyCaseFields = PolicyFields;
 /** Product policy definition key in this matrix: B. */
 export const DECIDED_POLICY_DEFINITION: NoPolicyDefinition = 'B';
 
-/** @deprecated alias — prefer DECIDED_POLICY_DEFINITION */
-export const DECIDED_EMPTINESS = DECIDED_POLICY_DEFINITION;
-
 /** Product refuse scope (decided): always. */
 export const DECIDED_REFUSE_SCOPE: RefuseScope = PRODUCT_REFUSE_SCOPE;
 

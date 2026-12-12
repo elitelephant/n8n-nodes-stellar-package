@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import {
-	DECIDED_EMPTINESS,
+	DECIDED_POLICY_DEFINITION,
 	DECIDED_REFUSE_SCOPE,
 	isNoPolicy,
 	shouldRefuse,
@@ -33,7 +33,7 @@ const contrastOnly: NoPolicyDefinition[] = ['A', 'C'];
 describe('no-policy matrix (product incomplete-policy; A/C contrast)', () => {
 	it('records decided refuse scope always and product definition B', () => {
 		expect(DECIDED_REFUSE_SCOPE).toBe('always');
-		expect(DECIDED_EMPTINESS).toBe('B');
+		expect(DECIDED_POLICY_DEFINITION).toBe('B');
 		expect(fixture.decided?.refuseScope).toBe('always');
 		expect(fixture.decided?.policyDefinition).toBe('B');
 	});
@@ -53,7 +53,7 @@ describe('no-policy matrix (product incomplete-policy; A/C contrast)', () => {
 					);
 				});
 
-				it(`1D always refuse ${definition} → ${String(testCase.expectRefuseAlways[definition])}`, () => {
+				it(`always-refuse ${definition} → ${String(testCase.expectRefuseAlways[definition])}`, () => {
 					expect(
 						shouldRefuse({
 							definition,
@@ -105,7 +105,7 @@ describe('no-policy matrix (product incomplete-policy; A/C contrast)', () => {
 
 	it('keeps A/C as contrast-only letters (not product defaults)', () => {
 		expect(contrastOnly).toEqual(['A', 'C']);
-		expect(DECIDED_EMPTINESS).not.toBe('A');
-		expect(DECIDED_EMPTINESS).not.toBe('C');
+		expect(DECIDED_POLICY_DEFINITION).not.toBe('A');
+		expect(DECIDED_POLICY_DEFINITION).not.toBe('C');
 	});
 });

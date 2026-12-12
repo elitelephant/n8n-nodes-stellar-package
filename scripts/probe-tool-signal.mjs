@@ -3,7 +3,7 @@
  * Probe: tool-signal experiment for the composite AI-tool execution signal.
  *
  * Authorized 2026-12-10: Santiago «Vamos con Experiment» / “Let's go with Experiment”.
- * Product signal (wire in Lote 2): isToolExecution() || name.endsWith('Tool') || rewireOutputLogTo === 'ai_tool'
+ * Product signal: isToolExecution() || name.endsWith('Tool') || rewireOutputLogTo === 'ai_tool'
  * (if rewireOutputLogTo is absent at runtime, the first two clauses suffice).
  *
  * Related product locks: refuse-always; incomplete-policy minimum (policyGuard).
@@ -12,7 +12,7 @@
  *   PROBE_N8N_DIR=/path/to/clean-n8n-2.x node scripts/probe-tool-signal.mjs
  * or follow the probe procedure printed below.
  *
- * No Mainnet. No secrets. Do not enable publish.yml. Spike-not-evidence unless labelled.
+ * No Mainnet. No secrets. Do not enable publish.yml. Local probe only unless labelled as evidence.
  *
  * Exit 0: checklist + static/local probes completed (Agent runtime logs may still be blocked).
  * Exit 2: unexpected probe failure.
@@ -34,26 +34,26 @@ const CHECKLIST = [
 	'Add a disposable workflow: AI Agent 3.1 + mock/OpenAI-compatible stub + Stellar + Signer as tools. No secrets; Testnet-only if any network call.',
 	'Temporarily log inside Signer.execute (local only, do not ship): isToolExecution(), getNode().name (Tool suffix?), and getNode().rewireOutputLogTo / ai_tool.',
 	'Repeat with Agent 2.x on the same n8n 2.x.',
-	'Record the three fields per Agent version in Research test log.md with [V]/[S]/[I].',
+	'Record the three fields per Agent version in your local notes (do not commit secrets).',
 	'Optional: same probe on n8n 3.x Docker with N8N_UNVERIFIED_PACKAGES_ENABLED=true.',
 ];
 
-/** Fields the product composite 2B+C expects to observe. */
+/** Fields the product composite signal expects to observe. */
 const SIGNAL_FIELDS = [
 	{
-		id: '2B-isToolExecution',
+		id: 'isToolExecution',
 		probe: 'this.isToolExecution?.() / typeof isToolExecution',
-		note: 'Research 2.3 candidate: may be false on ExecuteContext under Agent 3.1',
+		note: 'May be false on ExecuteContext under Agent 3.1',
 	},
 	{
-		id: '2B-nodeNameSuffix',
+		id: 'nodeNameSuffix',
 		probe: 'this.getNode()?.name endsWith("Tool")',
 		note: 'Tool-wired nodes often get a Tool suffix in the graph',
 	},
 	{
-		id: '2C-rewireOutputLogTo',
+		id: 'rewireOutputLogTo',
 		probe: 'context.rewireOutputLogTo === "ai_tool" (or reachable equivalent)',
-		note: 'If field absent at runtime, product uses 2B clauses only',
+		note: 'If field absent at runtime, product uses the first two clauses only',
 	},
 ];
 
@@ -197,7 +197,7 @@ function main() {
 		console.log(`${i + 1}. ${line}`);
 	}
 
-	section('signal fields to log (composite 2B+C)');
+	section('signal fields to log (composite AI-tool signal)');
 	for (const field of SIGNAL_FIELDS) {
 		console.log(`- ${field.id}: ${field.probe}`);
 		console.log(`  note: ${field.note}`);
@@ -237,11 +237,11 @@ function main() {
 		console.log(`PROBE_N8N_DIR probe failed: ${clean.reason ?? 'unknown'}`);
 	}
 	console.log(
-		'Blocker for full per-Agent field logs this session unless Docker+stub+workflow completed: see Research test log.md.',
+		'Full per-Agent field logs still need Docker (or a native-built n8n) + stub + disposable workflow.',
 	);
-	console.log('Record blockers + static hits in Research test log.md; product wire still uses decided 2B+C.');
+	console.log('Product wire uses the composite AI-tool signal in nodes/StellarSigner/toolSignal.ts.');
 	console.log('Fixtures: test/fixtures/policy-cases.json (refuse-always + incomplete-policy minimum).');
-	console.log('policyGuard: nodes/StellarSigner/policyGuard.ts (ready for Lote 2).');
+	console.log('policyGuard: nodes/StellarSigner/policyGuard.ts.');
 	process.exit(0);
 }
 

@@ -20,7 +20,7 @@ export type ToolSignalContext = {
 };
 
 /**
- * True when any reachable 2B+C probe says this execute is an AI-tool path.
+ * True when any reachable composite probe says this execute is an AI-tool path.
  */
 export function isToolExecutionSignal(ctx: ToolSignalContext): boolean {
 	if (typeof ctx.isToolExecution === 'function') {

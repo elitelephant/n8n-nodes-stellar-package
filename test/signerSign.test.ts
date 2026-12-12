@@ -1,5 +1,5 @@
 /**
- * Lote 4 CI: within-policy sign, parity vs unbundled SDK, over-limit reject, submit fake Horizon, no-leak.
+ * Sign CI: within-policy sign, parity vs unbundled SDK, over-limit reject, submit fake Horizon, no-leak.
  */
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';

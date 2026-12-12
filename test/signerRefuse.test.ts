@@ -101,7 +101,7 @@ function createExecuteMock(opts: MockOpts) {
 	return { ctx, getCredentials, node };
 }
 
-describe('toolSignal 2B+C', () => {
+describe('toolSignal composite', () => {
 	it('is true for isToolExecution()', () => {
 		expect(isToolExecutionSignal({ isToolExecution: () => true })).toBe(true);
 	});
