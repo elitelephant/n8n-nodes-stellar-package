@@ -2,14 +2,14 @@
 
 - **Label:** tip-candidate (NOT npm-registry PASS)
 - **Package:** `@elitelephant/n8n-nodes-stellar@0.0.5`
-- **Tip SHA:** `f2af9b59075769fac667b5c3f74c808d7903f51c`
-- **Tarball:** `/tmp/elitelephant-n8n-nodes-stellar-0.0.5.tgz`
+- **Tip pack SHA:** `f2af9b59075769fac667b5c3f74c808d7903f51c`
 - **Tarball sha256:** `95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8`
+- **Docs HEAD (Agent CoA record):** `ade58c07a85a7a85b7011c58788295605be43c60` (later docs-only commits may advance HEAD without re-packing)
 - **Install:** `spike-local-tarball-N8N_CUSTOM_EXTENSIONS` (local tip pack; not community-packages registry)
 - **Public key:** `GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS`
 - **Date:** 2026-12-12
 
-Private sanitized detail: `qa-lote6/{2.x,3.x}/*tip-candidate*` (workspace only).
+Portable public proof: tip pack SHA + tarball sha256 + explorer hashes below (and `EVIDENCE.md`).
 
 | op | channel | result | hash-or-readonly | tip sha |
 |---|---|---|---|---|
@@ -47,8 +47,8 @@ Private sanitized detail: `qa-lote6/{2.x,3.x}/*tip-candidate*` (workspace only).
 - Do **not** treat this file as registry CoA for published npm.
 - Agent tip-candidate CoA (WS5): **PASS** both channels with real OpenRouter model `openai/gpt-4o-mini` — public in-repo `evidence/agent/{2.x,3.x}/`. Stub Agent history is demoted in `EVIDENCE.md`.
 - Mainnet still **Not done**.
-- Optional refuses (SEP-29 / path / source) **PASS** on tip-candidate (2.x + 3.x); private SUMMARY under workspace `qa-lote6/` only.
-- Matrix tip SHA header tracks the refuse-pack / Agent exercise (`f2af9b5…`); earlier every-ops rows still cite `a5b21b2…`.
+- Optional refuses (SEP-29 / path / source) **PASS** on tip-candidate (2.x + 3.x).
+- Matrix tip pack SHA tracks the refuse-pack / Agent exercise (`f2af9b5…`); earlier every-ops rows still cite `a5b21b2…`. Docs HEAD at Agent CoA record: `ade58c0…`.
 
 ## Optional refuse fixtures (2026-12-12)
 

@@ -82,7 +82,7 @@
 			"installMethod": "npm-registry",
 			"channel": "2.x",
 			"exportedAt": "2026-12-12",
-			"note": "Private lab export is not portable proof. Tip every-ops: evidence/every-ops-matrix.md. Tip Agent CoA: not yet (WS5)."
+			"note": "Sanitized registry 0.0.4 shape only — not portable tip proof. Tip every-ops: evidence/every-ops-matrix.md. Tip Agent CoA: evidence/agent/{2.x,3.x}/."
 		}
 	}
 }

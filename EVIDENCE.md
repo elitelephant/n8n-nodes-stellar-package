@@ -30,7 +30,11 @@ Not `0.1.0`.
 
 Local tip pack (`spike-local-tarball-N8N_CUSTOM_EXTENSIONS`), package `@elitelephant/n8n-nodes-stellar@0.0.5`, exercised on clean n8n **2.x** and **3.x**. Matrix source of truth: [`evidence/every-ops-matrix.md`](evidence/every-ops-matrix.md). Label: **tip-candidate** — do **not** treat as registry CoA or as published npm PASS.
 
-Tip SHAs: core every-ops rows were packed from `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c`; optional refuse rows were re-packed from `f2af9b59075769fac667b5c3f74c808d7903f51c` (tarball sha256 `95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8`). Private workspace paths under `qa-lote6/` are detail only — **not** portable public proof; cite this section, the matrix file, and the explorer hashes below.
+Tip SHAs: core every-ops rows were packed from `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c`; optional refuse rows and Agent CoA were re-packed from `f2af9b59075769fac667b5c3f74c808d7903f51c` (tarball sha256 `95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8`). Portable public proof is tip SHA + tarball sha256 + explorer hashes in this section and `evidence/every-ops-matrix.md` only.
+
+**Integrador:** tip-candidate exercise pack SHA `f2af9b59075769fac667b5c3f74c808d7903f51c` (tarball sha256 `95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8`); documentation tip HEAD at Agent CoA record `ade58c07a85a7a85b7011c58788295605be43c60` — later docs-only commits may advance HEAD without re-packing.
+
+SEP-29 Horizon account lookup: HTTP **404** means the destination is treated as **not** `memo_required` on that Horizon. Residual **TOCTOU**: the account may be created later with `config.memo_required` set; Build still refuses missing destinations before building.
 
 ### PASS summary (hashes / read-only)
 

@@ -37,7 +37,7 @@ Runtime value is unchanged. The rule only flags static string literals, so the p
 
 ## Transport
 
-`transport/horizonTransport.ts` replaces Horizon HTTP with `httpRequest`. Delays use `sleep` from `n8n-workflow`, not the timer global `setTimeout`. SEP-29 memo checks run before submit on already-signed Submit (`config.memo_required` / `MQ==`). Signer **Sign** pins Horizon `network_passphrase` first, then dry-checks policy (no spend commit), then runs SEP-29 **before** loading Keypair or committing spend (empty memo payloads do not count; muxed M destinations are refused by policy). Build uses the same Horizon passphrase pin and sets `minTime` about 60 seconds before now.
+`transport/horizonTransport.ts` replaces Horizon HTTP with `httpRequest`. Delays use `sleep` from `n8n-workflow`, not the timer global `setTimeout`. SEP-29 memo checks run before submit on already-signed Submit (`config.memo_required` / `MQ==`). On SEP-29 Horizon account lookup, HTTP **404** means the destination is treated as **not** `memo_required` on that Horizon; residual **TOCTOU** remains if the account is created later with `config.memo_required` (Build still refuses missing destinations before building). Signer **Sign** pins Horizon `network_passphrase` first, then dry-checks policy (no spend commit), then runs SEP-29 **before** loading Keypair or committing spend (empty memo payloads do not count; muxed M destinations are refused by policy). Build uses the same Horizon passphrase pin and sets `minTime` about 60 seconds before now.
 
 ## Wallet credential and residual expression risk
 
