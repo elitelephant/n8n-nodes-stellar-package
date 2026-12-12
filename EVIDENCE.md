@@ -37,6 +37,10 @@ What **runs** in this checkout (CI / fake Horizon), not claimed as SOW §6 close
 
 Published **0.0.2** does not sign; its npm description says signing is deferred.
 
+### Attestation commit after history rewrite
+
+The npm **0.0.3** provenance attestation records `gitCommit` `dfa553ec4cadaaa82f58f2763e94d0018f9967f5`. That commit remains reachable on branch `archive/pre-h2-rewrite-eab52fd`. After the message-only rewrite of `main`, the equivalent commit on current `main` is `56c0d5e05cfa7f56923f0b2e287ff85bc7e928d0` (same tree; rewritten commit message only).
+
 ## Version line
 
 | Version | Meaning |
