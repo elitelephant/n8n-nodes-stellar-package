@@ -1,7 +1,7 @@
 {
-	"$comment": "Sanitized execution exported from real n8n 2.50.9 + @elitelephant/n8n-nodes-stellar@0.0.4 (npm-registry). Signer as tool without complete policy. No secrets, no Mainnet. 2026-12-12.",
+	"$comment": "CI shape only: sanitized incomplete-policy refuse from n8n 2.50.9 + npm @elitelephant/n8n-nodes-stellar@0.0.4 (Agent tool path). Outer execution.status may read success while the Signer tool run is error/refuse — that is refuse evidence, not Sign success theater. Not tip-candidate every-ops; not Agent CoA for tip 0.0.5. Portable tip proof: evidence/every-ops-matrix.md + explorer hashes in EVIDENCE.md. No secrets, no Mainnet. 2026-12-12.",
 	"workflow": {
-		"name": "Signer refuse as tool (sanitized from registry QA)",
+		"name": "Signer refuse as tool (sanitized; registry 0.0.4 incomplete-policy)",
 		"nodes": [
 			{
 				"id": "agent-1",
@@ -31,7 +31,7 @@
 				"credentials": {
 					"stellarWalletApi": {
 						"id": "REPLACE_STELLAR_WALLET_CREDENTIAL_ID",
-						"name": "Wallet (policy empty \u2014 registry QA)"
+						"name": "Wallet (policy empty \u2014 registry 0.0.4 refuse shape)"
 					}
 				}
 			}
@@ -82,7 +82,7 @@
 			"installMethod": "npm-registry",
 			"channel": "2.x",
 			"exportedAt": "2026-12-12",
-			"workspaceEvidence": "qa-lote6/2.x/executions/signer-refuse-as-tool.npm-registry.json"
+			"note": "Private lab export is not portable proof. Tip every-ops: evidence/every-ops-matrix.md. Tip Agent CoA: not yet (WS5)."
 		}
 	}
 }

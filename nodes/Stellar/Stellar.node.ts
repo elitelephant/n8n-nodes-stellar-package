@@ -229,7 +229,7 @@ export class Stellar implements INodeType {
 				name: 'assetCode',
 				type: 'string',
 				default: 'XLM',
-				description: 'Use XLM or native for lumens; otherwise the credit asset code.',
+				description: 'Use XLM or native for lumens; otherwise the credit asset code',
 				displayOptions: {
 					show: {
 						resource: ['payment'],
@@ -242,7 +242,7 @@ export class Stellar implements INodeType {
 				name: 'assetIssuer',
 				type: 'string',
 				default: '',
-				description: 'Required when Asset Code is not XLM/native.',
+				description: 'Required when Asset Code is not XLM/native',
 				displayOptions: {
 					show: {
 						resource: ['payment'],
@@ -302,7 +302,7 @@ export class Stellar implements INodeType {
 				name: 'searchLimit',
 				type: 'number',
 				default: 50,
-				description: 'Horizon page size for Check Paid (max useful about 200).',
+				description: 'Horizon page size for Check Paid (max useful about 200)',
 				displayOptions: {
 					show: {
 						resource: ['payment'],

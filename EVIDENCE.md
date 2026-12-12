@@ -8,9 +8,9 @@ npm: https://www.npmjs.com/package/@elitelephant/n8n-nodes-stellar
 
 | Surface | Version / note |
 |---|---|
-| GitHub tip | **0.0.5** in `package.json` (this cut). Includes Signer/Build remediation (dry policy → SEP-29 → sign; StrictSend same-asset; wallet source guards; Build Horizon pin + `minTime` slack) plus docs scrub. README lists four Testnet explorer links from prior registry QA. `package.json` `files` includes `EVIDENCE.md`, `CREDENTIALS.md`, `AGENTS.md`, and `docs/next-steps.md`. |
-| npm `latest` | **0.0.4** (2026-12-12). Provenance: run [48996678638](https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/48996678638). Tarball sha256 `006875cb6b567b01505cf491a69cb0478a404377b376883d85cffea82422d84f`. Attestation source commit tagged `attestation-0.0.4-source`. That tarball’s README has a relative `EVIDENCE.md` pointer only (no explorer links; `EVIDENCE.md` was not in `files` yet). |
-| Next publish | **0.0.5** — this tip. Not published yet. |
+| GitHub tip | **0.0.5** remediation candidate in `package.json` (this cut). Signer/Build remediation (dry policy → SEP-29 → sign; StrictSend same-asset; wallet source guards; Build Horizon pin + `minTime` slack) plus docs scrub. Tip every-ops matrix recorded in `evidence/every-ops-matrix.md` (label **tip-candidate**, not npm-registry PASS). `package.json` `files` includes `EVIDENCE.md`, `CREDENTIALS.md`, `AGENTS.md`, `docs/next-steps.md`, and `evidence/**`. |
+| npm `latest` | **0.0.4** (2026-12-12). Still the published registry version until a future **0.0.5** publish. Provenance: run [48996678638](https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/48996678638). Tarball sha256 `006875cb6b567b01505cf491a69cb0478a404377b376883d85cffea82422d84f`. Attestation source commit tagged `attestation-0.0.4-source`. |
+| Next publish | **0.0.5** — this tip. **Not published yet.** |
 
 Do not infer registry status from the README alone; use this file and `npm view @elitelephant/n8n-nodes-stellar version`.
 
@@ -26,16 +26,52 @@ Do not infer registry status from the README alone; use this file and `npm view 
 
 Not `0.1.0`.
 
-## Testnet transactions (from npm registry `0.0.4`)
+## Tip-candidate every-ops (NOT npm registry)
 
-Four successful Horizon Testnet payments (2026-12-12) on clean n8n with `@elitelephant/n8n-nodes-stellar@0.0.4` installed via the community-packages API (**not** `N8N_CUSTOM_EXTENSIONS`). Credential tests OK. Horizon `successful: true` re-checked the same day. These hashes are **prior registry `0.0.4` only** — they are not a tip-pack every-operations matrix and not a tip-pack Agent certificate of authenticity.
+Local tip pack (`spike-local-tarball-N8N_CUSTOM_EXTENSIONS`), package `@elitelephant/n8n-nodes-stellar@0.0.5`, exercised on clean n8n **2.x** and **3.x**. Matrix source of truth: [`evidence/every-ops-matrix.md`](evidence/every-ops-matrix.md). Matrix tip SHA at exercise: `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c`. Label: **tip-candidate** — do **not** treat as registry CoA or as published npm PASS.
+
+Private lab paths under Instaward `qa-lote6/` are workspace-only detail. They are **not** portable public proof; cite this section, the matrix file, and the explorer hashes below.
+
+### PASS summary (hashes / read-only)
+
+| Op | 2.x | 3.x |
+|---|---|---|
+| get-account | PASS (read-only) | PASS (read-only) |
+| get-payments | PASS (read-only) | PASS (read-only) |
+| get-fee-stats | PASS (read-only) | PASS (read-only) |
+| build-payment | `f7d143cb745119fa8b4d9a6fb25060581399ea35fd9821f008d37336222f47f8` | `d7a6becec32bc8b4058a4aaeadf78294aead7a6de492b81083878ac59c735a45` |
+| check-paid | `ebf70c9fa2d9abe06e3df5b8780a651b748d5959c7bd2f62ec3fe535e12dd078` | `090d4a26b6f760277b0c7f1363a443e34f13918e7e5425b651d8545095726008` |
+| get-transaction | `ebf70c9fa2d9abe06e3df5b8780a651b748d5959c7bd2f62ec3fe535e12dd078` | `090d4a26b6f760277b0c7f1363a443e34f13918e7e5425b651d8545095726008` |
+| sign-submit-within-policy | `ebf70c9fa2d9abe06e3df5b8780a651b748d5959c7bd2f62ec3fe535e12dd078` | `090d4a26b6f760277b0c7f1363a443e34f13918e7e5425b651d8545095726008` |
+| submit-only | `57e3403d4e6eaeaa468b736d356f25d82f394405b62c699875391f2075590a01` | `649acb774c47669db8cfdacad13518fefdc7e31c09dfdba7e4a820bf9958cf41` |
+| signer-refuse-incomplete-policy | PASS (refuse-why) | PASS (refuse-why) |
+| trigger-poll | `f00525b6e83f65746c205a1148235e51da28605f51fa7dea66fa8499640702af` | `7f8b18950856db077455e7e311dbb507bc90afd6a9becad2635acbad0b1b2e36` |
+
+Explorer (Testnet): `https://stellar.expert/explorer/testnet/tx/<hash>` for each hash above.
+
+### OPEN (optional refuses — not exercised)
+
+| Op | 2.x | 3.x |
+|---|---|---|
+| signer-refuse-sep29 | OPEN | OPEN |
+| signer-refuse-path | OPEN | OPEN |
+| signer-refuse-source | OPEN | OPEN |
+
+### Out of this matrix
+
+- **Agent real CoA on tip-pack:** **Not yet** (WS5 blocked — needs LLM key from Santiago).
+- **Mainnet:** **Not done**.
+
+## Prior registry Testnet (npm `0.0.4` only — demoted)
+
+Four Horizon Testnet payments (2026-12-12) on clean n8n with `@elitelephant/n8n-nodes-stellar@0.0.4` via community-packages (**not** tip-pack). Kept for history. The two **Agent** rows are **stub / prior-registry only** — they are **not** Certificate of Authenticity for tip `0.0.5` and do not close WS5.
 
 | Path | n8n | Hash | Explorer |
 |---|---|---|---|
 | Sign+Submit | 2.50.9 | `f7b678c50e06f5bf8c67095f3bc6997ba3fc23c23c2ec49c561a216af2e59efa` | https://stellar.expert/explorer/testnet/tx/f7b678c50e06f5bf8c67095f3bc6997ba3fc23c23c2ec49c561a216af2e59efa |
-| Agent | 2.50.9 | `3a231fdd355c31e1bff0da5111ae664ff070e11271425625031b8bb876b56fce` | https://stellar.expert/explorer/testnet/tx/3a231fdd355c31e1bff0da5111ae664ff070e11271425625031b8bb876b56fce |
+| Agent (stub; not tip CoA) | 2.50.9 | `3a231fdd355c31e1bff0da5111ae664ff070e11271425625031b8bb876b56fce` | https://stellar.expert/explorer/testnet/tx/3a231fdd355c31e1bff0da5111ae664ff070e11271425625031b8bb876b56fce |
 | Sign+Submit | 3.5.5 | `9d716318f7168e2af6639986b917646deece24c4237ae7fd14113dc7d66c1077` | https://stellar.expert/explorer/testnet/tx/9d716318f7168e2af6639986b917646deece24c4237ae7fd14113dc7d66c1077 |
-| Agent | 3.5.5 | `7f23f137bc182473640a2d3a2913accf154b4350d7fd202ad267cf2d97c31541` | https://stellar.expert/explorer/testnet/tx/7f23f137bc182473640a2d3a2913accf154b4350d7fd202ad267cf2d97c31541 |
+| Agent (stub; not tip CoA) | 3.5.5 | `7f23f137bc182473640a2d3a2913accf154b4350d7fd202ad267cf2d97c31541` | https://stellar.expert/explorer/testnet/tx/7f23f137bc182473640a2d3a2913accf154b4350d7fd202ad267cf2d97c31541 |
 
 **Earlier exploratory set (2026-12-10, local tarball spike — not registry):** older local spike hashes without the `npm-registry` suffix. Do not treat those as “from npm”.
 
@@ -45,17 +81,17 @@ Four successful Horizon Testnet payments (2026-12-12) on clean n8n with `@elitel
 
 | Capability | Status |
 |---|---|
-| Payment › Build (unsigned XDR; XLM + issued) | Present; asserted in the suite. Tip also pins Horizon passphrase and sets Build `minTime` slack (not yet re-run on clean n8n tip-pack). |
-| Signer refuse without a complete policy + English *why* | Present; suite + real n8n export on **npm `0.0.4`** (2.50.9 Agent tool path). Fixture `test/fixtures/signer-refuse-execution.json` updated 2026-12-12 from that registry QA. |
-| Signer Sign within policy (+ optional submit) | Present; suite (fake Horizon) + live Testnet from **npm `0.0.4`** (see table). Tip order is dry policy → SEP-29 → commit+sign; tip-pack live re-run **not yet**. |
-| `usableAsTool` Stellar + Signer; Trigger outside | Present in node defs; asserted by `check:controls` and the suite. Live Agent tools on 2.x+3.x recorded for **npm `0.0.4` only**. |
+| Payment › Build (unsigned XDR; XLM + issued) | Present; suite + tip-candidate every-ops (2.x + 3.x). |
+| Signer refuse without a complete policy + English *why* | Present; suite + tip-candidate every-ops (2.x + 3.x). Fixture `test/fixtures/signer-refuse-execution.json` is a sanitized CI shape from prior registry `0.0.4` Agent-tool refuse — not tip CoA. |
+| Signer Sign within policy (+ optional submit) | Present; suite + tip-candidate every-ops (2.x + 3.x). |
+| `usableAsTool` Stellar + Signer; Trigger outside | Present in node defs; asserted by `check:controls` and the suite. Live Agent tools on tip-pack: **Not yet** (WS5). Prior Agent hashes above are npm `0.0.4` stub only. |
 | Suite: lint → build → check:xdr → check:controls → test → scan | Passes on tip when `npm run ci` is run (local tip includes remediation tests; local scan still lists skippedChecks: provenance, source). |
 | Provenance publish from GHA | **0.0.3** and **0.0.4** as above |
-| Every-operations matrix on tip-pack (2.x + 3.x) | **Not yet** (Integrador / later pass). Do not treat the four `0.0.4` hashes as a full matrix. |
-| Agent real CoA on tip-pack (in-repo workflow + execution) | **Not yet** (prior Agent hashes above are npm `0.0.4` only). |
-| Clean n8n QA (2.x + 3.x) + Agent Testnet **from npm** | Recorded for **`0.0.4`** registry install — see Testnet section. Tip `0.0.5` remediations not re-run on clean n8n here. |
+| Every-operations matrix on tip-pack (2.x + 3.x) | **tip-candidate PASS** for exercised ops — see table above and `evidence/every-ops-matrix.md`. SEP-29 / path / source refuses remain **OPEN**. Not registry PASS. |
+| Agent real CoA on tip-pack (in-repo workflow + execution) | **Not yet** (WS5 blocked). |
+| Clean n8n QA (2.x + 3.x) + Agent Testnet **from npm** | Registry install recorded for **`0.0.4`** only (demoted stub Agent rows). Tip `0.0.5` not published. |
 | Mainnet public payment + hash | **Not done** |
-| Tag **0.1.0** / D2 milestone complete | **Not claimed** (Mainnet still open; tip every-ops / Agent CoA open) |
+| Tag **0.1.0** / D2 milestone complete | **Not claimed** (Mainnet open; tip Agent CoA open; optional refuses OPEN) |
 
 ## Packaging checks
 
@@ -67,7 +103,7 @@ Four successful Horizon Testnet payments (2026-12-12) on clean n8n with `@elitel
 | No `Horizon.Server(` / `setTimeout(` / `setInterval(` call sites in package source | Search `nodes/`, `credentials/`, `transport/`, `bundled/` (exclude `stellar-base.js`); also asserted in CI |
 | SDK license + bundle explanation | `THIRD_PARTY_NOTICES.md`, `COMPLIANCE.md` |
 | Commit-message policy | Local: `git config core.hooksPath .githooks` (**required**). CI: `scripts/check-commit-msg.mjs` on `GITHUB_SHA` |
-| npm pack includes `EVIDENCE.md` (+ credential/agent/next-steps docs) | Listed in tip `package.json` `files`; first lands on registry with **0.0.5** |
+| npm pack includes `EVIDENCE.md` (+ credential/agent/next-steps docs + `evidence/**`) | Listed in tip `package.json` `files`; first lands on registry with **0.0.5** |
 
 ## Version line
 
@@ -77,6 +113,6 @@ Four successful Horizon Testnet payments (2026-12-12) on clean n8n with `@elitel
 | **0.0.2** | Published without provenance (no runtime `dependencies` field; does not sign) |
 | **0.0.3** | Build + Sign + refuse; first GHA provenance publish |
 | **0.0.4** | Registry honesty cut (status no longer denied on npm README) |
-| **0.0.5** | Tip: Signer/Build remediation + docs scrub; Testnet table still from npm `0.0.4` QA; `EVIDENCE.md` in the pack (**not published yet**) |
+| **0.0.5** | Tip remediation candidate: Signer/Build remediation + docs scrub + tip-candidate every-ops matrix; Agent CoA and Mainnet still open; **not published yet** |
 | **0.1.0** | D2 milestone (only when agreed criteria are met) |
 | **0.2.0** | Later milestone |

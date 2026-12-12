@@ -91,7 +91,7 @@ export class StellarSigner implements INodeType {
 						value: 'sign',
 						action: 'Sign a transaction within wallet policy',
 						description:
-							'Requires Maximum Amounts, Allowed Destinations, and a positive Maximum Fee. Checks policy and SEP-29 memo rules, then signs within those limits',
+							'Requires Maximum Amounts, Allowed Destinations, and a positive Maximum Fee. Checks policy and SEP-29 memo rules, then signs within those limits.',
 					},
 					{
 						name: 'Submit',

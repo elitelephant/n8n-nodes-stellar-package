@@ -41,6 +41,7 @@
     "CREDENTIALS.md",
     "AGENTS.md",
     "docs/next-steps.md",
+    "evidence/**",
     "LICENSE.md",
     "index.js",
     "!dist/**/*.map",
