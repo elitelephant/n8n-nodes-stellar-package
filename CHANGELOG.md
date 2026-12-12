@@ -5,6 +5,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Changed
+- README (and COMPLIANCE pointer) now include a public GitHub URL to `EVIDENCE.md` and one sample Stellar Testnet explorer link, so npm page readers are not left with a relative `EVIDENCE.md` path that is absent from the published tarball `files` list. Lands on the registry only with the next publish.
+
 ## [0.0.4] - 2026-12-12
 
 ### Changed

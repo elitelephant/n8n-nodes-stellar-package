@@ -4,7 +4,8 @@ Community nodes for [Stellar](https://stellar.org/) on [n8n](https://n8n.io/): *
 
 - Repository: https://github.com/elitelephant/n8n-nodes-stellar-package
 - Changes per version: `CHANGELOG.md` in the repository. Build + within-policy Sign + refuse start at **0.0.3**; earlier versions do not sign.
-- **Tip vs published npm (and all delivery proof):** only in `EVIDENCE.md` — do not infer registry status from this README alone.
+- **Evidence (tip vs npm, CI, Testnet hashes):** [EVIDENCE.md on GitHub](https://github.com/elitelephant/n8n-nodes-stellar-package/blob/main/EVIDENCE.md) — do not infer registry status from this README alone.
+- **Sample Testnet payment (exploratory, local tarball — not the npm install):** https://stellar.expert/explorer/testnet/tx/4624c883cc6d78e879871faccb1ba49d65f62b592fdd779af699851efbbe0d95 (more hashes in that Evidence file).
 
 ## Install
 
@@ -98,4 +99,4 @@ See `CONTRIBUTING.md` for commit-message rules.
 
 - Batch / Account Create / SEP-7 / muxed Build extras / Sign Message
 
-Provenance of what is proven (CI, Testnet hashes, local QA vs registry tarball, tip vs npm) lives only in `EVIDENCE.md`.
+Provenance of what is proven (CI, Testnet hashes, local QA vs registry tarball, tip vs npm) lives in [EVIDENCE.md](https://github.com/elitelephant/n8n-nodes-stellar-package/blob/main/EVIDENCE.md).

@@ -60,7 +60,7 @@ Runtime value is unchanged. The rule only flags static string literals, so the p
 - The build job runs the full gate above and packs the tarball. The publish job checks the tarball's sha256 and publishes that file with `--provenance`.
 - A local `scan` lists `provenance` and `source` under `skippedChecks`: those checks need a published version.
 
-Tip vs published npm, and delivery proof (links and hashes), live only in `EVIDENCE.md`.
+Tip vs published npm, and delivery proof (links and hashes), live in [EVIDENCE.md](https://github.com/elitelephant/n8n-nodes-stellar-package/blob/main/EVIDENCE.md).
 
 ## Notices
 
