@@ -28,9 +28,9 @@ Not `0.1.0`.
 
 ## Tip-candidate every-ops (NOT npm registry)
 
-Local tip pack (`spike-local-tarball-N8N_CUSTOM_EXTENSIONS`), package `@elitelephant/n8n-nodes-stellar@0.0.5`, exercised on clean n8n **2.x** and **3.x**. Matrix source of truth: [`evidence/every-ops-matrix.md`](evidence/every-ops-matrix.md). Matrix tip SHA at exercise: `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c`. Label: **tip-candidate** — do **not** treat as registry CoA or as published npm PASS.
+Local tip pack (`spike-local-tarball-N8N_CUSTOM_EXTENSIONS`), package `@elitelephant/n8n-nodes-stellar@0.0.5`, exercised on clean n8n **2.x** and **3.x**. Matrix source of truth: [`evidence/every-ops-matrix.md`](evidence/every-ops-matrix.md). Label: **tip-candidate** — do **not** treat as registry CoA or as published npm PASS.
 
-Private lab paths under Instaward `qa-lote6/` are workspace-only detail. They are **not** portable public proof; cite this section, the matrix file, and the explorer hashes below.
+Tip SHAs: core every-ops rows were packed from `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c`; optional refuse rows were re-packed from `f2af9b59075769fac667b5c3f74c808d7903f51c` (tarball sha256 `95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8`). Private workspace paths under `qa-lote6/` are detail only — **not** portable public proof; cite this section, the matrix file, and the explorer hashes below.
 
 ### PASS summary (hashes / read-only)
 
@@ -45,21 +45,16 @@ Private lab paths under Instaward `qa-lote6/` are workspace-only detail. They ar
 | sign-submit-within-policy | `ebf70c9fa2d9abe06e3df5b8780a651b748d5959c7bd2f62ec3fe535e12dd078` | `090d4a26b6f760277b0c7f1363a443e34f13918e7e5425b651d8545095726008` |
 | submit-only | `57e3403d4e6eaeaa468b736d356f25d82f394405b62c699875391f2075590a01` | `649acb774c47669db8cfdacad13518fefdc7e31c09dfdba7e4a820bf9958cf41` |
 | signer-refuse-incomplete-policy | PASS (refuse-why) | PASS (refuse-why) |
+| signer-refuse-sep29 | PASS (refuse-why; Testnet `memo_required` dest `GAI2TCYOKXFVHLSQZLCMPENLNJSU4OZC6RBMNDPIO5KPVFGF53JQSKCT`) | PASS (same why) |
+| signer-refuse-path | PASS (refuse-why; StrictSend cross-asset) | PASS (same why) |
+| signer-refuse-source | PASS (refuse-why; op.source ≠ wallet G) | PASS (same why) |
 | trigger-poll | `f00525b6e83f65746c205a1148235e51da28605f51fa7dea66fa8499640702af` | `7f8b18950856db077455e7e311dbb507bc90afd6a9becad2635acbad0b1b2e36` |
 
-Explorer (Testnet): `https://stellar.expert/explorer/testnet/tx/<hash>` for each hash above.
-
-### OPEN (optional refuses — not exercised)
-
-| Op | 2.x | 3.x |
-|---|---|---|
-| signer-refuse-sep29 | OPEN | OPEN |
-| signer-refuse-path | OPEN | OPEN |
-| signer-refuse-source | OPEN | OPEN |
+Explorer (Testnet): `https://stellar.expert/explorer/testnet/tx/<hash>` for each hash above. Refuse rows have no payment hash (Sign blocked before signature / submit).
 
 ### Out of this matrix
 
-- **Agent real CoA on tip-pack:** **Not yet** (WS5 blocked — needs LLM key from Santiago).
+- **Agent real CoA on tip-pack:** **Not yet** (WS5 blocked — needs LLM key from Santiago). Prior Agent hashes below are npm `0.0.4` stub only — **not** tip CoA.
 - **Mainnet:** **Not done**.
 
 ## Prior registry Testnet (npm `0.0.4` only — demoted)
@@ -87,11 +82,11 @@ Four Horizon Testnet payments (2026-12-12) on clean n8n with `@elitelephant/n8n-
 | `usableAsTool` Stellar + Signer; Trigger outside | Present in node defs; asserted by `check:controls` and the suite. Live Agent tools on tip-pack: **Not yet** (WS5). Prior Agent hashes above are npm `0.0.4` stub only. |
 | Suite: lint → build → check:xdr → check:controls → test → scan | Passes on tip when `npm run ci` is run (local tip includes remediation tests; local scan still lists skippedChecks: provenance, source). |
 | Provenance publish from GHA | **0.0.3** and **0.0.4** as above |
-| Every-operations matrix on tip-pack (2.x + 3.x) | **tip-candidate PASS** for exercised ops — see table above and `evidence/every-ops-matrix.md`. SEP-29 / path / source refuses remain **OPEN**. Not registry PASS. |
+| Every-operations matrix on tip-pack (2.x + 3.x) | **tip-candidate PASS** for exercised ops including SEP-29 / StrictSend-path / source refuses — see table above and `evidence/every-ops-matrix.md`. Not registry PASS. |
 | Agent real CoA on tip-pack (in-repo workflow + execution) | **Not yet** (WS5 blocked). |
 | Clean n8n QA (2.x + 3.x) + Agent Testnet **from npm** | Registry install recorded for **`0.0.4`** only (demoted stub Agent rows). Tip `0.0.5` not published. |
 | Mainnet public payment + hash | **Not done** |
-| Tag **0.1.0** / D2 milestone complete | **Not claimed** (Mainnet open; tip Agent CoA open; optional refuses OPEN) |
+| Tag **0.1.0** / D2 milestone complete | **Not claimed** (Mainnet open; tip Agent CoA open) |
 
 ## Packaging checks
 
@@ -113,6 +108,6 @@ Four Horizon Testnet payments (2026-12-12) on clean n8n with `@elitelephant/n8n-
 | **0.0.2** | Published without provenance (no runtime `dependencies` field; does not sign) |
 | **0.0.3** | Build + Sign + refuse; first GHA provenance publish |
 | **0.0.4** | Registry honesty cut (status no longer denied on npm README) |
-| **0.0.5** | Tip remediation candidate: Signer/Build remediation + docs scrub + tip-candidate every-ops matrix; Agent CoA and Mainnet still open; **not published yet** |
+| **0.0.5** | Tip remediation candidate: Signer/Build remediation + docs scrub + tip-candidate every-ops matrix (including SEP-29 / StrictSend / source refuses on 2.x + 3.x); Agent CoA and Mainnet still open; **not published yet** |
 | **0.1.0** | D2 milestone (only when agreed criteria are met) |
 | **0.2.0** | Later milestone |
