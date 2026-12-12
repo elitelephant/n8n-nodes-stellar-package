@@ -36,12 +36,14 @@ if (stellar.usableAsTool !== true) failures.push('Stellar.usableAsTool must be t
 if (signer.usableAsTool !== true) failures.push('StellarSigner.usableAsTool must be true');
 if (trigger.usableAsTool === true) failures.push('StellarTrigger must not set usableAsTool true');
 
-const { PRODUCT_EMPTINESS, PRODUCT_REFUSE_SCOPE } = require(
+const { PRODUCT_REFUSE_SCOPE, isIncompletePolicy } = require(
 	join(root, 'dist/nodes/StellarSigner/policyGuard.js'),
 );
-if (PRODUCT_EMPTINESS !== 'B') failures.push(`PRODUCT_EMPTINESS expected B, got ${PRODUCT_EMPTINESS}`);
 if (PRODUCT_REFUSE_SCOPE !== 'always') {
 	failures.push(`PRODUCT_REFUSE_SCOPE expected always, got ${PRODUCT_REFUSE_SCOPE}`);
+}
+if (typeof isIncompletePolicy !== 'function') {
+	failures.push('isIncompletePolicy must be exported from policyGuard');
 }
 
 const { MAX_SIGN_TIME_WINDOW_SECONDS } = require(
@@ -83,7 +85,7 @@ console.log(
 			name: pkg.name,
 			version: pkg.version,
 			usableAsTool: { stellar: true, signer: true, trigger: false },
-			policy: { emptiness: PRODUCT_EMPTINESS, refuse: PRODUCT_REFUSE_SCOPE },
+			policy: { refuse: PRODUCT_REFUSE_SCOPE },
 			submitKinds: ALL_SUBMIT_OUTCOME_KINDS.length,
 			maxSignWindowSeconds: MAX_SIGN_TIME_WINDOW_SECONDS,
 		},

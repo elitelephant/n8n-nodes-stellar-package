@@ -4,18 +4,17 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import {
-	PRODUCT_EMPTINESS,
 	PRODUCT_REFUSE_SCOPE,
 	WHY,
 	evaluatePolicyGuard,
-	isNoPolicyB,
+	isIncompletePolicy,
 	shouldRefuse,
-	whyNoPolicyB,
+	whyIncompletePolicy,
 	type PolicyFields,
 } from '../nodes/StellarSigner/policyGuard';
 
 type FixtureFile = {
-	decided?: { q1?: string; refuseScope?: string; emptiness?: string };
+	decided?: { refuseScope?: string; policyDefinition?: string };
 	cases: Array<{
 		id: string;
 		fields: PolicyFields;
@@ -30,17 +29,15 @@ type FixtureFile = {
 const fixturePath = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/policy-cases.json');
 const fixture = JSON.parse(readFileSync(fixturePath, 'utf8')) as FixtureFile;
 
-describe('policyGuard (product 1D+B)', () => {
-	it('locks product emptiness B and refuse scope always', () => {
-		expect(PRODUCT_EMPTINESS).toBe('B');
+describe('policyGuard (incomplete policy + refuse-always)', () => {
+	it('locks product incomplete-policy rule and refuse scope always', () => {
 		expect(PRODUCT_REFUSE_SCOPE).toBe('always');
-		expect(fixture.decided?.emptiness).toBe('B');
+		expect(fixture.decided?.policyDefinition).toBe('B');
 		expect(fixture.decided?.refuseScope).toBe('always');
-		expect(fixture.decided?.q1).toBe('1D');
 	});
 
 	it('exposes stable English why messages', () => {
-		expect(WHY.noPolicyB).toMatch(/Maximum Amounts, Allowed Destinations, and Maximum Fee/);
+		expect(WHY.incompletePolicy).toMatch(/Maximum Amounts, Allowed Destinations, and Maximum Fee/);
 		expect(WHY.missingMaxAmounts).toMatch(/Maximum Amounts is empty/);
 		expect(WHY.missingAllowedDestinations).toMatch(/Allowed Destinations is empty/);
 		expect(WHY.missingMaxFee).toMatch(/Maximum Fee must be a positive/);
@@ -48,8 +45,8 @@ describe('policyGuard (product 1D+B)', () => {
 
 	for (const testCase of fixture.cases) {
 		describe(testCase.id, () => {
-			it(`isNoPolicyB → ${String(testCase.expectNoPolicy.B)}`, () => {
-				expect(isNoPolicyB(testCase.fields)).toBe(testCase.expectNoPolicy.B);
+			it(`isIncompletePolicy → ${String(testCase.expectNoPolicy.B)}`, () => {
+				expect(isIncompletePolicy(testCase.fields)).toBe(testCase.expectNoPolicy.B);
 			});
 
 			it('shouldRefuse always ignores asTool when B says no policy', () => {
@@ -91,7 +88,7 @@ describe('policyGuard (product 1D+B)', () => {
 			});
 
 			it('why + evaluatePolicyGuard match product fixtures', () => {
-				expect(whyNoPolicyB(testCase.fields)).toBe(testCase.expectProductWhy);
+				expect(whyIncompletePolicy(testCase.fields)).toBe(testCase.expectProductWhy);
 				const evaluated = evaluatePolicyGuard({ fields: testCase.fields });
 				expect(evaluated.refuse).toBe(testCase.expectRefuseAlways.B);
 				expect(evaluated.why).toBe(testCase.expectProductWhy);

@@ -127,7 +127,7 @@ export class StellarSigner implements INodeType {
 					},
 				},
 				description:
-					'Unsigned transaction envelope (base64 XDR). Emptiness B and within-policy checks run before any signing.',
+					'Unsigned transaction envelope (base64 XDR). Incomplete-policy refuse and within-policy checks run before any signing.',
 			},
 			{
 				displayName: 'Submit to Horizon',
@@ -171,7 +171,7 @@ export class StellarSigner implements INodeType {
 }
 
 /**
- * Sign path: tool signal → emptiness B / 1D refuse → parse policy → pin Horizon network →
+ * Sign path: tool signal → incomplete-policy refuse → parse policy → pin Horizon network →
  * checkPolicy → Keypair.sign → SEP-29 → optional submit. Never emit secretKey.
  * Amount caps accumulate across items in one execute.
  */
@@ -190,7 +190,7 @@ async function executeSign(
 
 	for (let i = 0; i < items.length; i++) {
 		if (guarded.refuse) {
-			const why = guarded.why ?? WHY.noPolicyB;
+			const why = guarded.why ?? WHY.incompletePolicy;
 			if (this.continueOnFail()) {
 				const failed = { error: why, refused: true, asTool };
 				assertNoSecretLeak(failed, secretKey, this.getNode(), i);

@@ -1,7 +1,7 @@
 /**
- * Within-policy checks on a decoded Stellar transaction (Instaward D2).
+ * Within-policy checks on a decoded Stellar transaction.
  *
- * Rules (thermo-nuclear fixes 2026-12-11):
+ * Rules:
  * - Maximum Amounts + Allowed Destinations + positive Maximum Fee always required.
  * - Only payment-shaped operations; empty Allowed Operations defaults to payment only (parse).
  * - Amount caps cumulative per asset across the envelope and across Sign items (caller map).

@@ -213,7 +213,7 @@ describe('signWithinPolicy parity (bundled vs unbundled)', () => {
 });
 
 describe('Signer Sign execute (within policy + refuse + no-leak)', () => {
-	it('refuses emptiness B before reading usable XDR (still no secret leak)', async () => {
+	it('refuses incomplete policy before reading usable XDR (still no secret leak)', async () => {
 		const secretKey = sdk.Keypair.random().secret();
 		const { ctx } = createSignMock({
 			wallet: {
@@ -229,7 +229,7 @@ describe('Signer Sign execute (within policy + refuse + no-leak)', () => {
 
 		const node = new StellarSigner();
 		await expect(node.execute.call(ctx as never)).rejects.toMatchObject({
-			message: WHY.noPolicyB,
+			message: WHY.incompletePolicy,
 		});
 	});
 

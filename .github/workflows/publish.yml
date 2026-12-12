@@ -1,9 +1,9 @@
 # Trusted Publisher / provenance publish for @elitelephant/n8n-nodes-stellar.
 #
-# Enabled (build job `if: true`) on the owner's OK; first used to publish 0.0.3
-# on 2026-12-11. The owner gate below still refuses anything but the owner,
-# `main` and an owner-signed commit. To switch publishing off again, set the
-# build job `if` back to false.
+# Enabled (build job `if: true`) after an explicit publish approval; first used
+# to publish 0.0.3 on 2026-12-11. The owner gate below still refuses anything
+# but the owner, `main` and an owner-signed commit. To switch publishing off
+# again, set the build job `if` back to false.
 # Local folder name does not authorize npm ownership; Trusted Publisher must
 # bind this repo.
 #
@@ -44,7 +44,7 @@ permissions:
 
 jobs:
   build:
-    # Enabled on the owner's explicit OK to publish 0.0.3 (2026-12-11).
+    # Enabled after an explicit publish approval for 0.0.3 (2026-12-11).
     # The owner gate below still refuses anything but the owner, main and an
     # owner-signed commit.
     if: ${{ true }}

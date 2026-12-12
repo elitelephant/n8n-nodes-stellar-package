@@ -13,7 +13,7 @@ import {
 } from './helpers/noPolicyMatrix';
 
 type FixtureFile = {
-	decided?: { q1?: string; refuseScope?: string; emptiness?: string };
+	decided?: { refuseScope?: string; policyDefinition?: string };
 	cases: Array<{
 		id: string;
 		fields: PolicyCaseFields;
@@ -30,13 +30,12 @@ const fixture = JSON.parse(readFileSync(fixturePath, 'utf8')) as FixtureFile;
 const definitions: NoPolicyDefinition[] = ['A', 'B', 'C'];
 const contrastOnly: NoPolicyDefinition[] = ['A', 'C'];
 
-describe('no-policy matrix (spike; product 1D+B; A/C contrast)', () => {
-	it('records decided refuse scope always (1D) and emptiness B', () => {
+describe('no-policy matrix (product incomplete-policy; A/C contrast)', () => {
+	it('records decided refuse scope always and product definition B', () => {
 		expect(DECIDED_REFUSE_SCOPE).toBe('always');
 		expect(DECIDED_EMPTINESS).toBe('B');
-		expect(fixture.decided?.q1).toBe('1D');
 		expect(fixture.decided?.refuseScope).toBe('always');
-		expect(fixture.decided?.emptiness).toBe('B');
+		expect(fixture.decided?.policyDefinition).toBe('B');
 	});
 
 	it('loads parameterized fixtures', () => {
@@ -48,7 +47,7 @@ describe('no-policy matrix (spike; product 1D+B; A/C contrast)', () => {
 			for (const definition of definitions) {
 				const role = definition === 'B' ? 'product' : 'contrast';
 
-				it(`${role} emptiness ${definition} → ${String(testCase.expectNoPolicy[definition])}`, () => {
+				it(`${role} definition ${definition} → ${String(testCase.expectNoPolicy[definition])}`, () => {
 					expect(isNoPolicy(definition, testCase.fields)).toBe(
 						testCase.expectNoPolicy[definition],
 					);

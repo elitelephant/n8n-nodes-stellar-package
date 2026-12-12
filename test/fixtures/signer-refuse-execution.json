@@ -1,7 +1,7 @@
 {
-	"$comment": "Sanitized n8n-shaped execution data for SOW PDF §6 Signer refuse (as a tool). No secrets, no real XDR, no Mainnet. Updated 2026-12-11 for emptiness B + Maximum Fee.",
+	"$comment": "Sanitized n8n-shaped execution data for SOW PDF §6 Signer refuse (as a tool). No secrets, no real XDR, no Mainnet. Updated for incomplete-policy minimum + Maximum Fee.",
 	"workflow": {
-		"name": "Instaward D2 — Signer refuse (sanitized)",
+		"name": "Signer refuse (sanitized)",
 		"nodes": [
 			{
 				"id": "agent-1",
@@ -62,9 +62,9 @@
 			}
 		}
 	},
-	"assay": {
+	"check": {
 		"sowRow": "PDF §6 — Signer refuse without policy + why (as a tool)",
-		"product": "1D+B",
+		"product": "incomplete-policy+refuse-always",
 		"toolSignal": "2B+C (name ends with Tool)",
 		"expectWhy": "Signing refused: wallet credential has no policy. Maximum Amounts, Allowed Destinations, and Maximum Fee (non-zero) must all be set.",
 		"secretsPresent": false

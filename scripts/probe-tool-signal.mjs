@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 /**
- * Spike assay: tool-signal experiment for Q2 (decided composite 2B+C).
+ * Probe: tool-signal experiment for the composite AI-tool execution signal.
  *
  * Authorized 2026-12-10: Santiago «Vamos con Experiment» / “Let's go with Experiment”.
  * Product signal (wire in Lote 2): isToolExecution() || name.endsWith('Tool') || rewireOutputLogTo === 'ai_tool'
  * (if rewireOutputLogTo is absent at runtime, the first two clauses suffice).
  *
- * Related product locks: Q1 WHEN=1D; emptiness B (policyGuard).
+ * Related product locks: refuse-always; incomplete-policy minimum (policyGuard).
  *
  * Does not start a long-lived n8n server by default. Prefer:
- *   SPIKE_N8N_DIR=/path/to/clean-n8n-2.x node scripts/spike-tool-signal.mjs
- * or follow the assay procedure printed below.
+ *   PROBE_N8N_DIR=/path/to/clean-n8n-2.x node scripts/probe-tool-signal.mjs
+ * or follow the probe procedure printed below.
  *
  * No Mainnet. No secrets. Do not enable publish.yml. Spike-not-evidence unless labelled.
  *
@@ -29,8 +29,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const CHECKLIST = [
 	'Install clean n8n 2.x. Preferred on this machine: Docker `n8nio/n8n:2.50.9` (npm install of n8n@2.50.9 on Node 26 fails native `@confluentinc/kafka-javascript` / libcurl unless `--ignore-scripts`, which is not a runnable server).',
-	'For static/code probes only: `mkdir -p /tmp/instaward-n8n-2x && cd $_ && npm init -y && npm install n8n@2.50.9 --ignore-scripts` then `SPIKE_N8N_DIR=/tmp/instaward-n8n-2x node scripts/spike-tool-signal.mjs`.',
-	'Build this package (`npm run build`) and install into the clean n8n community/custom nodes path (label spike-not-evidence if not from npm). Docker may need `N8N_CUSTOM_EXTENSIONS` or community package install.',
+	'For static/code probes only: `mkdir -p /tmp/n8n-nodes-stellar-2x && cd $_ && npm init -y && npm install n8n@2.50.9 --ignore-scripts` then `PROBE_N8N_DIR=/tmp/n8n-nodes-stellar-2x node scripts/probe-tool-signal.mjs`.',
+	'Build this package (`npm run build`) and install into the clean n8n community/custom nodes path (label as local-only if not from npm). Docker may need `N8N_CUSTOM_EXTENSIONS` or community package install.',
 	'Add a disposable workflow: AI Agent 3.1 + mock/OpenAI-compatible stub + Stellar + Signer as tools. No secrets; Testnet-only if any network call.',
 	'Temporarily log inside Signer.execute (local only, do not ship): isToolExecution(), getNode().name (Tool suffix?), and getNode().rewireOutputLogTo / ai_tool.',
 	'Repeat with Agent 2.x on the same n8n 2.x.',
@@ -146,8 +146,8 @@ function probeN8nWorkflowTypes() {
 }
 
 function probeCleanN8nDir(dir) {
-	if (!dir) return { skipped: true, reason: 'SPIKE_N8N_DIR unset' };
-	if (!existsSync(dir)) return { ok: false, reason: `SPIKE_N8N_DIR missing: ${dir}` };
+	if (!dir) return { skipped: true, reason: 'PROBE_N8N_DIR unset' };
+	if (!existsSync(dir)) return { ok: false, reason: `PROBE_N8N_DIR missing: ${dir}` };
 	const pkgPath = join(dir, 'package.json');
 	const n8nPkg = join(dir, 'node_modules', 'n8n', 'package.json');
 	const wfPkg = join(dir, 'node_modules', 'n8n-workflow', 'package.json');
@@ -174,7 +174,7 @@ function probeCleanN8nDir(dir) {
 	};
 	if (!result.n8nVersion) {
 		result.ok = false;
-		result.reason = 'n8n not installed under SPIKE_N8N_DIR/node_modules/n8n';
+		result.reason = 'n8n not installed under PROBE_N8N_DIR/node_modules/n8n';
 	}
 	return result;
 }
@@ -188,11 +188,11 @@ function probeDocker() {
 }
 
 function main() {
-	console.log('=== spike-tool-signal (Q2 experiment — AUTHORIZED; product signal 2B+C) ===');
-	console.log('Related decisions: Q1 WHEN=1D; emptiness B (policyGuard); Q3=3B; Q4=Shine-Build;');
+	console.log('=== probe-tool-signal (composite AI-tool execution signal) ===');
+	console.log('Related product locks: refuse-always; incomplete-policy minimum (policyGuard).');
 	console.log('Q5=both clean n8n; Q7=0.0.x gradual; Q6=publish.yml gated.');
 
-	section('assay procedure (Agent 3.1 + 2.x on n8n 2.x)');
+	section('probe procedure (Agent 3.1 + 2.x on n8n 2.x)');
 	for (const [i, line] of CHECKLIST.entries()) {
 		console.log(`${i + 1}. ${line}`);
 	}
@@ -216,8 +216,8 @@ function main() {
 		}
 	}
 
-	section('local probe: SPIKE_N8N_DIR');
-	const clean = probeCleanN8nDir(process.env.SPIKE_N8N_DIR);
+	section('local probe: PROBE_N8N_DIR');
+	const clean = probeCleanN8nDir(process.env.PROBE_N8N_DIR);
 	console.log(JSON.stringify(clean, null, 2));
 
 	section('local probe: docker');
@@ -227,20 +227,20 @@ function main() {
 	section('status');
 	if (clean.ok === true) {
 		console.log(
-			'SPIKE_N8N_DIR present for static/code probes. Runnable Agent logs still need Docker (or a native-built n8n) + package install + LLM stub + disposable workflow (checklist 3–6).',
+			'PROBE_N8N_DIR present for static/code probes. Runnable Agent logs still need Docker (or a native-built n8n) + package install + LLM stub + disposable workflow (checklist 3–6).',
 		);
 	} else if (clean.skipped) {
 		console.log(
-			'Clean n8n Agent runtime NOT stood up by this script. Static probes above still count as partial assay.',
+			'Clean n8n Agent runtime NOT stood up by this script. Static probes above are partial coverage only.',
 		);
 	} else {
-		console.log(`SPIKE_N8N_DIR probe failed: ${clean.reason ?? 'unknown'}`);
+		console.log(`PROBE_N8N_DIR probe failed: ${clean.reason ?? 'unknown'}`);
 	}
 	console.log(
 		'Blocker for full per-Agent field logs this session unless Docker+stub+workflow completed: see Research test log.md.',
 	);
 	console.log('Record blockers + static hits in Research test log.md; product wire still uses decided 2B+C.');
-	console.log('Fixtures: test/fixtures/policy-cases.json (1D + emptiness B).');
+	console.log('Fixtures: test/fixtures/policy-cases.json (refuse-always + incomplete-policy minimum).');
 	console.log('policyGuard: nodes/StellarSigner/policyGuard.ts (ready for Lote 2).');
 	process.exit(0);
 }
@@ -248,6 +248,6 @@ function main() {
 try {
 	main();
 } catch (err) {
-	console.error('spike-tool-signal failed:', err);
+	console.error('probe-tool-signal failed:', err);
 	process.exit(2);
 }
