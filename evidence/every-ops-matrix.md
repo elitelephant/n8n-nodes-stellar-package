@@ -2,9 +2,9 @@
 
 - **Label:** tip-candidate (NOT npm-registry PASS)
 - **Package:** `@elitelephant/n8n-nodes-stellar@0.0.5`
-- **Tip SHA:** `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c`
+- **Tip SHA:** `f2af9b59075769fac667b5c3f74c808d7903f51c`
 - **Tarball:** `/tmp/elitelephant-n8n-nodes-stellar-0.0.5.tgz`
-- **Tarball sha256:** `0927ef965c76a6a8f9b4db768745dd55a2cdc81c654e4e3e0b9037a9f0a1a9a7`
+- **Tarball sha256:** `95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8`
 - **Install:** `spike-local-tarball-N8N_CUSTOM_EXTENSIONS` (local tip pack; not community-packages registry)
 - **Public key:** `GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS`
 - **Date:** 2026-12-12
@@ -31,12 +31,12 @@ Private sanitized detail: `qa-lote6/{2.x,3.x}/*tip-candidate*` (workspace only).
 | submit-only | 3.x | PASS | `649acb774c47669db8cfdacad13518fefdc7e31c09dfdba7e4a820bf9958cf41` | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
 | signer-refuse-incomplete-policy | 2.x | PASS | refuse-why (incomplete policy) | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
 | signer-refuse-incomplete-policy | 3.x | PASS | refuse-why (incomplete policy) | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
-| signer-refuse-sep29 | 2.x | OPEN | — | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
-| signer-refuse-sep29 | 3.x | OPEN | — | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
-| signer-refuse-path | 2.x | OPEN | — | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
-| signer-refuse-path | 3.x | OPEN | — | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
-| signer-refuse-source | 2.x | OPEN | — | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
-| signer-refuse-source | 3.x | OPEN | — | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
+| signer-refuse-sep29 | 2.x | PASS | refuse-why (SEP-29 memo_required) | `f2af9b59075769fac667b5c3f74c808d7903f51c` |
+| signer-refuse-sep29 | 3.x | PASS | refuse-why (SEP-29 memo_required) | `f2af9b59075769fac667b5c3f74c808d7903f51c` |
+| signer-refuse-path | 2.x | PASS | refuse-why (StrictSend cross-asset) | `f2af9b59075769fac667b5c3f74c808d7903f51c` |
+| signer-refuse-path | 3.x | PASS | refuse-why (StrictSend cross-asset) | `f2af9b59075769fac667b5c3f74c808d7903f51c` |
+| signer-refuse-source | 2.x | PASS | refuse-why (source mismatch) | `f2af9b59075769fac667b5c3f74c808d7903f51c` |
+| signer-refuse-source | 3.x | PASS | refuse-why (source mismatch) | `f2af9b59075769fac667b5c3f74c808d7903f51c` |
 | trigger-poll | 2.x | PASS | `f00525b6e83f65746c205a1148235e51da28605f51fa7dea66fa8499640702af` | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
 | trigger-poll | 3.x | PASS | `7f8b18950856db077455e7e311dbb507bc90afd6a9becad2635acbad0b1b2e36` | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
 
@@ -45,4 +45,13 @@ Private sanitized detail: `qa-lote6/{2.x,3.x}/*tip-candidate*` (workspace only).
 - Do **not** treat this file as registry CoA for published npm.
 - Agent path is **out of scope** for WS4 (WS5).
 - Mainnet still **Not done**.
-- Optional refuses (SEP-29 / path / source) stay OPEN unless a SUMMARY shows exercised refuse.
+- Optional refuses (SEP-29 / path / source) **PASS** on tip-candidate (2.x + 3.x); private SUMMARY under workspace `qa-lote6/` only.
+- Matrix tip SHA header tracks the refuse-pack exercise (`f2af9b5…`); prior rows still cite `a5b21b2…`.
+
+## Optional refuse fixtures (2026-12-12)
+
+- memo_required destination G: `GAI2TCYOKXFVHLSQZLCMPENLNJSU4OZC6RBMNDPIO5KPVFGF53JQSKCT` (Friendbot + ManageData on Testnet; manageData hash `ef4ac4dc93690c2ea909560e888a03c52fc5f8d818244ba09c39dbf6aaad5c9c`; Horizon `data_attr['config.memo_required']` = `MQ==`)
+- path issuer G (fixture only): `GBXX7OKXW3WXZ7LM3KNKSVWLHW5D2NQFR66345IWUAFHAXYDEDECWRPB`
+- foreign op.source G (fixture only): `GBXZ2THQNBBB5AIU6RMGPCODI55F7RLY3JMRTTV6IGGTAPCYWDEX6F53`
+- Tip pack SHA for refuse rows: `f2af9b59075769fac667b5c3f74c808d7903f51c` / tarball sha256 `95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8`
+- Earlier every-ops rows keep tip SHA `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` from the prior tip-candidate pack exercise.
