@@ -9,8 +9,15 @@
  * - Muxed M destinations refused (align with Build; closes G→M SEP-29 skip).
  * - At least one operation required.
  * - maxTime must be finite, not expired, and within MAX_SIGN_TIME_WINDOW_SECONDS from now.
+ * - minTime must not be more than MIN_TIME_FUTURE_SLACK_SECONDS ahead of now.
+ * - Envelope source must be a G-account; each op.source must be absent or equal that source
+ *   (and equal walletPublicKey when the caller supplies one).
+ * - pathPaymentStrictReceive: cap sendMax and destAmount (no double-count when same asset).
+ * - pathPaymentStrictSend: destMin is a floor only; refuse when destAsset differs from send
+ *   (delivery cannot be capped by policy).
  * - hasMemo requires a non-empty payload (empty text / id 0 do not count).
  *
+ * Source guard: envelope source must be the wallet G; each op.source must be absent or equal.
  * Pure relative to n8n. Error *message* stays short; details go in *description*.
  */
 
@@ -28,6 +35,12 @@ const NOT_SIGNED = 'This item was not signed.';
 /** Max seconds from “now” that maxTime may extend (Build default window is 300s). */
 export const MAX_SIGN_TIME_WINDOW_SECONDS = 3600;
 
+/** Refuse Sign when minTime is further ahead than this slack (clock / griefing). */
+export const MIN_TIME_FUTURE_SLACK_SECONDS = 60;
+
+/** Build sets minTime to now minus this slack (mitigates tx_too_early). */
+export const BUILD_MIN_TIME_SLACK_SECONDS = 60;
+
 /** Payment-shaped ops whose amount / asset / destination this module checks. */
 export const PAYMENT_TYPES = SIGNABLE_OPERATION_TYPES;
 
@@ -39,6 +52,8 @@ export type PolicyViolation = {
 /** Minimal operation shape from SDK `/base` Transaction.operations. */
 export type PolicyOperation = {
 	type: string;
+	/** Per-op source; absent/null means the envelope source. */
+	source?: string | null;
 	amount?: string;
 	sendAmount?: string;
 	sendMax?: string;
@@ -55,6 +70,8 @@ export type PolicyOperation = {
 export type PolicyTransaction = {
 	fee: string;
 	operations: PolicyOperation[];
+	/** Envelope source account (G). */
+	source?: string;
 	/** Unix seconds; must be finite, not expired, and within the sign window. */
 	timeBounds?: { minTime?: string | number; maxTime?: string | number };
 	hasMemo?: boolean;
@@ -71,16 +88,25 @@ type Outflow = {
 };
 
 export type CheckPolicyOptions = {
-	/** Running spend across prior Sign items (and prior ops). Mutated on PASS. */
+	/** Running spend across prior Sign items (and prior ops). Written only when commitSpend. */
 	spentByAsset?: Map<string, bigint>;
+	/**
+	 * When false, evaluate caps against a copy of spentByAsset but do not mutate the caller map.
+	 * Default true (commit on PASS).
+	 */
+	commitSpend?: boolean;
 	/** Unix seconds; defaults to Date.now()/1000. Injected in tests. */
 	nowSeconds?: number;
+	/**
+	 * Wallet G-account. When set, envelope source and every op.source must match it.
+	 * Dry checks may omit this and still require op.source absent or === envelope source.
+	 */
+	walletPublicKey?: string;
 };
 
 /**
  * First policy violation in the transaction, or undefined when within policy.
- * Checks every operation (any source account): the key may co-sign.
- * On PASS, outflows are added to `opts.spentByAsset` (created if omitted).
+ * On PASS with commitSpend !== false, outflows are added to `opts.spentByAsset` (created if omitted).
  */
 export function checkPolicy(
 	policy: ParsedPolicy,
@@ -135,6 +161,11 @@ export function checkPolicy(
 		};
 	}
 
+	const sourceViolation = checkSourceGuard(transaction, opts.walletPublicKey);
+	if (sourceViolation !== undefined) {
+		return sourceViolation;
+	}
+
 	// Copy prior spend so a failing envelope does not mutate the caller's totals.
 	const spentByAsset = new Map<string, bigint>(opts.spentByAsset ?? []);
 
@@ -150,10 +181,44 @@ export function checkPolicy(
 		}
 	}
 
-	if (opts.spentByAsset !== undefined) {
+	const commitSpend = opts.commitSpend !== false;
+	if (commitSpend && opts.spentByAsset !== undefined) {
 		opts.spentByAsset.clear();
 		for (const [key, value] of spentByAsset) {
 			opts.spentByAsset.set(key, value);
+		}
+	}
+	return undefined;
+}
+
+function checkSourceGuard(
+	transaction: PolicyTransaction,
+	walletPublicKey?: string,
+): PolicyViolation | undefined {
+	const envelopeSource =
+		typeof transaction.source === 'string' ? transaction.source.trim() : '';
+	if (!envelopeSource || !StrKey.isValidEd25519PublicKey(envelopeSource)) {
+		return {
+			message: 'The transaction source is not a valid G-account',
+			description: `This Signer only signs envelopes whose source is the wallet G-account. ${NOT_SIGNED}`,
+		};
+	}
+	if (walletPublicKey !== undefined && envelopeSource !== walletPublicKey) {
+		return {
+			message: 'The transaction source is not the wallet account',
+			description: `The envelope source must be the wallet G-account. ${NOT_SIGNED} Rebuild with the wallet as source, or use the matching wallet credential.`,
+		};
+	}
+	const expected = walletPublicKey ?? envelopeSource;
+	for (let index = 0; index < transaction.operations.length; index++) {
+		const opSourceRaw = transaction.operations[index]?.source;
+		if (opSourceRaw == null || opSourceRaw === '') continue;
+		const opSource = String(opSourceRaw).trim();
+		if (opSource !== expected) {
+			return {
+				message: `Operation ${index + 1} source is not the wallet account`,
+				description: `Operation ${index + 1} sets a source account that is not the wallet G-account. This Signer does not co-sign foreign operation sources. ${NOT_SIGNED}`,
+			};
 		}
 	}
 	return undefined;
@@ -196,6 +261,24 @@ function checkTimeBounds(
 			message: 'The transaction time bound is too far in the future',
 			description: `maxTime must be within ${MAX_SIGN_TIME_WINDOW_SECONDS} seconds from now (this Signer's maximum window). ${NOT_SIGNED} Rebuild with a shorter time limit (Build defaults to 300 seconds).`,
 		};
+	}
+
+	const minRaw = transaction.timeBounds?.minTime;
+	if (minRaw !== undefined && minRaw !== null && minRaw !== '') {
+		const minTime = readUnixSeconds(minRaw);
+		if (minTime === undefined) {
+			return {
+				message: 'The transaction time bound is not readable',
+				description: `minTime must be a whole number of unix seconds. ${NOT_SIGNED}`,
+			};
+		}
+		const minAllowed = now + BigInt(MIN_TIME_FUTURE_SLACK_SECONDS);
+		if (minTime > minAllowed) {
+			return {
+				message: 'The transaction minTime is too far in the future',
+				description: `minTime must not be more than ${MIN_TIME_FUTURE_SLACK_SECONDS} seconds ahead of now (otherwise the envelope cannot be submitted yet). ${NOT_SIGNED} Rebuild with a nearer minTime (Build uses now minus ${BUILD_MIN_TIME_SLACK_SECONDS} seconds).`,
+			};
+		}
 	}
 	return undefined;
 }
@@ -254,11 +337,13 @@ export function memoHasPayload(memo: unknown): boolean {
 
 export function policyTransactionFromDecoded(parsed: {
 	fee?: string | number | bigint;
+	source?: string;
 	operations?: PolicyOperation[];
 	timeBounds?: { minTime?: string | number; maxTime?: string | number };
 	memo?: { type?: string; value?: unknown } | string | null;
 	innerTransaction?: {
 		fee?: string | number | bigint;
+		source?: string;
 		operations?: PolicyOperation[];
 		timeBounds?: { minTime?: string | number; maxTime?: string | number };
 		memo?: { type?: string; value?: unknown } | string | null;
@@ -270,9 +355,16 @@ export function policyTransactionFromDecoded(parsed: {
 	const fee = feeToString(parsed.fee !== undefined ? parsed.fee : opsSource.fee);
 	const timeBounds = opsSource.timeBounds ?? parsed.timeBounds;
 	const memo = opsSource.memo ?? parsed.memo;
+	const source =
+		typeof opsSource.source === 'string'
+			? opsSource.source
+			: typeof parsed.source === 'string'
+				? parsed.source
+				: undefined;
 	return {
 		fee,
 		operations,
+		source,
 		timeBounds,
 		hasMemo: memoHasPayload(memo),
 		isFeeBump,
@@ -360,44 +452,121 @@ function checkOperation(
 		}
 	}
 
-	const { maxAmounts } = policy;
-	if (maxAmounts !== undefined) {
-		const key = assetKey(outflow.asset);
-		const limit = maxAmounts.get(key);
-		const field = POLICY_LABELS.maxAmounts;
-		if (limit === undefined) {
+	if (type === 'pathPaymentStrictSend') {
+		const sendAsset = operation.sendAsset;
+		const destAsset = operation.destAsset;
+		if (sendAsset == null || destAsset == null) {
 			return {
-				message: `'${field}' has no limit for the asset of operation ${operationNumber}`,
-				description: `${start} (${type}) sends ${key}, which has no line in '${field}' ${IN_CREDENTIAL}. ${NOT_SIGNED} Use an asset that has a limit, or add a line for that asset to '${field}'.`,
+				message: `Operation ${operationNumber} path payment is missing send or dest asset`,
+				description: `${start} (pathPaymentStrictSend) must set sendAsset and destAsset. ${NOT_SIGNED}`,
 			};
 		}
-		const sent = readAmountStroops(outflow.amount);
-		if (sent === undefined) {
+		if (assetKey(sendAsset) !== assetKey(destAsset)) {
 			return {
-				message: `Operation ${operationNumber} amount is not readable`,
-				description: `${start} (${type}) has an amount this node could not parse. ${NOT_SIGNED}`,
-			};
-		}
-		const previous = spentByAsset.get(key) ?? BigInt(0);
-		const total = previous + sent;
-		spentByAsset.set(key, total);
-		if (sent > limit) {
-			const [sends, sendsInFull] = outflow.isCeiling
-				? ['may send', 'may send up to']
-				: ['sends', 'sends'];
-			return {
-				message: `Operation ${operationNumber} ${sends} more than '${field}' allows`,
-				description: `${start} (${type}) ${sendsInFull} ${writeAmount(sent)} ${key}. '${field}' ${IN_CREDENTIAL} allows up to ${writeAmount(limit)} ${key} for the whole Sign run. ${NOT_SIGNED} Lower the amount, or raise the limit in the credential.`,
-			};
-		}
-		if (total > limit) {
-			return {
-				message: `The transaction exceeds '${field}' for ${key}`,
-				description: `This Sign run would send ${writeAmount(total)} ${key} in total (including earlier items). '${field}' ${IN_CREDENTIAL} allows up to ${writeAmount(limit)} ${key}. ${NOT_SIGNED} Lower the amounts, split across runs, or raise the limit.`,
+				message: `Operation ${operationNumber} pathPaymentStrictSend delivery cannot be capped`,
+				description: `${start} delivers a different asset than it sends. destMin is a minimum floor, not a maximum — this Signer cannot bound delivery with Maximum Amounts. ${NOT_SIGNED} Use pathPaymentStrictReceive, a same-asset path, or a plain payment.`,
 			};
 		}
 	}
 
+	const { maxAmounts } = policy;
+	if (maxAmounts !== undefined) {
+		const sendCap = applyAmountAgainstCap({
+			policy,
+			spentByAsset,
+			operationNumber,
+			start,
+			type,
+			amountText: outflow.amount,
+			asset: outflow.asset,
+			isCeiling: outflow.isCeiling,
+		});
+		if (sendCap !== undefined) {
+			return sendCap;
+		}
+
+		// StrictReceive: also cap destAmount when dest asset differs (no double-count same asset).
+		if (
+			type === 'pathPaymentStrictReceive' &&
+			operation.destAsset != null &&
+			assetKey(operation.destAsset) !== assetKey(outflow.asset)
+		) {
+			const destAmount = operation.destAmount;
+			if (typeof destAmount !== 'string') {
+				return {
+					message: `Operation ${operationNumber} path payment has no destAmount`,
+					description: `${start} (pathPaymentStrictReceive) must set a positive destAmount. ${NOT_SIGNED}`,
+				};
+			}
+			const destCap = applyAmountAgainstCap({
+				policy,
+				spentByAsset,
+				operationNumber,
+				start,
+				type,
+				amountText: destAmount,
+				asset: operation.destAsset,
+				isCeiling: false,
+				role: 'delivers',
+			});
+			if (destCap !== undefined) {
+				return destCap;
+			}
+		}
+	}
+
+	return undefined;
+}
+
+function applyAmountAgainstCap(args: {
+	policy: ParsedPolicy;
+	spentByAsset: Map<string, bigint>;
+	operationNumber: number;
+	start: string;
+	type: string;
+	amountText: string;
+	asset: StellarAsset;
+	isCeiling: boolean;
+	role?: string;
+}): PolicyViolation | undefined {
+	const { maxAmounts } = args.policy;
+	if (maxAmounts === undefined) return undefined;
+	const key = assetKey(args.asset);
+	const limit = maxAmounts.get(key);
+	const field = POLICY_LABELS.maxAmounts;
+	if (limit === undefined) {
+		return {
+			message: `'${field}' has no limit for the asset of operation ${args.operationNumber}`,
+			description: `${args.start} (${args.type}) ${args.role ?? 'sends'} ${key}, which has no line in '${field}' ${IN_CREDENTIAL}. ${NOT_SIGNED} Use an asset that has a limit, or add a line for that asset to '${field}'.`,
+		};
+	}
+	const sent = readAmountStroops(args.amountText);
+	if (sent === undefined) {
+		return {
+			message: `Operation ${args.operationNumber} amount is not readable`,
+			description: `${args.start} (${args.type}) has an amount this node could not parse. ${NOT_SIGNED}`,
+		};
+	}
+	const previous = args.spentByAsset.get(key) ?? BigInt(0);
+	const total = previous + sent;
+	args.spentByAsset.set(key, total);
+	if (sent > limit) {
+		const [sends, sendsInFull] = args.isCeiling
+			? ['may send', 'may send up to']
+			: args.role === 'delivers'
+				? ['delivers', 'delivers']
+				: ['sends', 'sends'];
+		return {
+			message: `Operation ${args.operationNumber} ${sends} more than '${field}' allows`,
+			description: `${args.start} (${args.type}) ${sendsInFull} ${writeAmount(sent)} ${key}. '${field}' ${IN_CREDENTIAL} allows up to ${writeAmount(limit)} ${key} for the whole Sign run. ${NOT_SIGNED} Lower the amount, or raise the limit in the credential.`,
+		};
+	}
+	if (total > limit) {
+		return {
+			message: `The transaction exceeds '${field}' for ${key}`,
+			description: `This Sign run would send ${writeAmount(total)} ${key} in total (including earlier items). '${field}' ${IN_CREDENTIAL} allows up to ${writeAmount(limit)} ${key}. ${NOT_SIGNED} Lower the amounts, split across runs, or raise the limit.`,
+		};
+	}
 	return undefined;
 }
 
@@ -423,6 +592,7 @@ function checkPathPaymentFloor(
 		}
 		const send = readAmountStroops(operation.sendAmount ?? '');
 		// Refuse extreme dust: destMin must be at least 1 stroop and not below 0.01% of send when send known.
+		// This is anti-dust only — destMin is not a delivery maximum.
 		if (send !== undefined && send > BigInt(0)) {
 			const minFloor = send / BigInt(10_000); // 0.01% of send
 			const required = minFloor > BigInt(0) ? minFloor : BigInt(1);

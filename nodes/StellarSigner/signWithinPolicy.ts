@@ -1,6 +1,8 @@
 /**
- * Decode unsigned XDR → checkPolicy → Keypair.sign via bundled `/base`.
- * Never returns secretKey / seed. Key material is loaded only after policy PASS.
+ * Sign seams: decode → dry policy (no spend commit) → (SEP-29 in the node) →
+ * commit spend + load Keypair + sign. Never returns secretKey / seed.
+ *
+ * Key material is loaded only in commitAndSign (after SEP-29 in the node path).
  */
 
 import { Keypair, TransactionBuilder } from '../../bundled/stellarBase';
@@ -34,6 +36,21 @@ export type SignWithinPolicyFail =
 
 export type SignWithinPolicyResult = SignWithinPolicyOk | SignWithinPolicyFail;
 
+/** Decoded envelope ready for SEP-29 then commitAndSign. */
+export type DryCheckOk = {
+	ok: true;
+	/** Opaque decoded Transaction from fromXDR (kept for commitAndSign). */
+	decoded: ReturnType<typeof TransactionBuilder.fromXDR>;
+	policyTx: PolicyTransaction;
+	paymentDestinations: string[];
+	hasMemo: boolean;
+	source: string;
+	fee: string;
+	operationCount: number;
+};
+
+export type DryCheckResult = DryCheckOk | SignWithinPolicyFail;
+
 const INVALID_XDR =
 	'Transaction XDR could not be decoded for this network passphrase. Enter a base64 transaction envelope built for the wallet network.';
 const INVALID_SECRET =
@@ -61,10 +78,167 @@ function readTimeBounds(parsed: unknown): PolicyTransaction['timeBounds'] {
 	return record.innerTransaction?.timeBounds ?? record.timeBounds;
 }
 
+function readEnvelopeSource(parsed: unknown): string | undefined {
+	const record = parsed as {
+		source?: string;
+		innerTransaction?: { source?: string };
+	};
+	if (typeof record.source === 'string') return record.source;
+	if (typeof record.innerTransaction?.source === 'string') {
+		return record.innerTransaction.source;
+	}
+	return undefined;
+}
+
+function toPolicyTx(parsed: ReturnType<typeof TransactionBuilder.fromXDR>): PolicyTransaction {
+	const envelope = parsed as {
+		fee?: string | number | bigint;
+		source?: string;
+		operations?: PolicyOperation[];
+		memo?: { type?: string; value?: unknown } | string | null;
+		innerTransaction?: {
+			fee?: string | number | bigint;
+			source?: string;
+			operations?: PolicyOperation[];
+			memo?: { type?: string; value?: unknown } | string | null;
+			timeBounds?: { minTime?: string | number; maxTime?: string | number };
+		};
+	};
+	return policyTransactionFromDecoded({
+		fee: envelope.fee,
+		source: readEnvelopeSource(parsed),
+		operations: envelope.operations,
+		memo: envelope.memo,
+		innerTransaction: envelope.innerTransaction,
+		timeBounds: readTimeBounds(parsed),
+	});
+}
+
 /**
- * Sign an unsigned (or partially signed) envelope after within-policy checks.
- * Does not submit. Does not echo the secret in errors or the result.
- * Loads Keypair only after checkPolicy passes.
+ * Decode XDR and run policy with commitSpend:false (no spentByAsset mutation).
+ * Does not load Keypair and does not sign.
+ */
+export function dryCheckWithinPolicy(args: {
+	unsignedXdr: string;
+	networkPassphrase: string;
+	policy: ParsedPolicy;
+	/** Shared spend across Sign items; read for caps, never written here. */
+	spentByAsset?: Map<string, bigint>;
+	nowSeconds?: number;
+	/** When set, envelope source and op sources must match this wallet G. */
+	walletPublicKey?: string;
+}): DryCheckResult {
+	const xdrText = typeof args.unsignedXdr === 'string' ? args.unsignedXdr.trim() : '';
+	if (xdrText === '') {
+		return { ok: false, kind: 'invalid_xdr', message: INVALID_XDR };
+	}
+
+	let decoded: ReturnType<typeof TransactionBuilder.fromXDR>;
+	try {
+		decoded = TransactionBuilder.fromXDR(xdrText, args.networkPassphrase);
+	} catch {
+		return { ok: false, kind: 'invalid_xdr', message: INVALID_XDR };
+	}
+
+	const policyTx = toPolicyTx(decoded);
+	const violation = checkPolicy(args.policy, policyTx, {
+		spentByAsset: args.spentByAsset,
+		nowSeconds: args.nowSeconds,
+		commitSpend: false,
+		walletPublicKey: args.walletPublicKey,
+	});
+	if (violation !== undefined) {
+		return { ok: false, kind: 'policy', violation };
+	}
+
+	const source =
+		typeof policyTx.source === 'string' && policyTx.source
+			? policyTx.source
+			: readEnvelopeSource(decoded) ?? '';
+
+	return {
+		ok: true,
+		decoded,
+		policyTx,
+		paymentDestinations: paymentDestinationsOf(policyTx),
+		hasMemo: policyTx.hasMemo === true,
+		source,
+		fee: policyTx.fee,
+		operationCount: policyTx.operations.length,
+	};
+}
+
+/**
+ * After SEP-29 PASS: load Keypair, re-check with wallet source guard, sign,
+ * then commit spend. Mutates spentByAsset only after a successful sign.
+ */
+export function commitAndSign(args: {
+	decoded: ReturnType<typeof TransactionBuilder.fromXDR>;
+	policyTx: PolicyTransaction;
+	secretKey: string;
+	policy: ParsedPolicy;
+	spentByAsset?: Map<string, bigint>;
+	nowSeconds?: number;
+}): SignWithinPolicyResult {
+	let keypair: { publicKey: () => string; sign?: unknown };
+	try {
+		keypair = Keypair.fromSecret(args.secretKey.trim());
+	} catch {
+		return { ok: false, kind: 'invalid_secret', message: INVALID_SECRET };
+	}
+
+	const walletPublicKey = keypair.publicKey();
+	const preSign = checkPolicy(args.policy, args.policyTx, {
+		spentByAsset: args.spentByAsset,
+		nowSeconds: args.nowSeconds,
+		commitSpend: false,
+		walletPublicKey,
+	});
+	if (preSign !== undefined) {
+		return { ok: false, kind: 'policy', violation: preSign };
+	}
+
+	try {
+		args.decoded.sign(keypair as never);
+	} catch {
+		return {
+			ok: false,
+			kind: 'invalid_xdr',
+			message: SIGN_FAILED,
+		};
+	}
+
+	// Cupo commits only after a valid signature exists.
+	const committed = checkPolicy(args.policy, args.policyTx, {
+		spentByAsset: args.spentByAsset,
+		nowSeconds: args.nowSeconds,
+		commitSpend: true,
+		walletPublicKey,
+	});
+	if (committed !== undefined) {
+		// Unreachable when preSign passed with the same map; keep fail-closed.
+		return { ok: false, kind: 'policy', violation: committed };
+	}
+
+	const signedXdr = envelopeToXdr(args.decoded);
+	const hash = Buffer.from(args.decoded.hash()).toString('hex');
+
+	return {
+		ok: true,
+		signedXdr,
+		hash,
+		publicKey: walletPublicKey,
+		source: args.policyTx.source ?? walletPublicKey,
+		fee: args.policyTx.fee,
+		operationCount: args.policyTx.operations.length,
+		paymentDestinations: paymentDestinationsOf(args.policyTx),
+		hasMemo: args.policyTx.hasMemo === true,
+	};
+}
+
+/**
+ * Convenience for unit tests: dryCheck then commitAndSign (no SEP-29).
+ * Production Sign path in the node inserts assertMemoRequirements between seams.
  */
 export function signWithinPolicy(args: {
 	unsignedXdr: string;
@@ -75,80 +249,22 @@ export function signWithinPolicy(args: {
 	spentByAsset?: Map<string, bigint>;
 	nowSeconds?: number;
 }): SignWithinPolicyResult {
-	const xdrText = typeof args.unsignedXdr === 'string' ? args.unsignedXdr.trim() : '';
-	if (xdrText === '') {
-		return { ok: false, kind: 'invalid_xdr', message: INVALID_XDR };
-	}
-
-	let parsed: ReturnType<typeof TransactionBuilder.fromXDR>;
-	try {
-		parsed = TransactionBuilder.fromXDR(xdrText, args.networkPassphrase);
-	} catch {
-		return { ok: false, kind: 'invalid_xdr', message: INVALID_XDR };
-	}
-
-	// Do not object-spread the SDK Transaction: fee/operations are often getters
-	// and would be dropped. Read fields explicitly.
-	const envelope = parsed as {
-		fee?: string | number | bigint;
-		operations?: PolicyOperation[];
-		memo?: { type?: string; value?: unknown } | string | null;
-		innerTransaction?: {
-			fee?: string | number | bigint;
-			operations?: PolicyOperation[];
-			memo?: { type?: string; value?: unknown } | string | null;
-			timeBounds?: { minTime?: string | number; maxTime?: string | number };
-		};
-	};
-	const policyTx = policyTransactionFromDecoded({
-		fee: envelope.fee,
-		operations: envelope.operations,
-		memo: envelope.memo,
-		innerTransaction: envelope.innerTransaction,
-		timeBounds: readTimeBounds(parsed),
-	});
-
-	const violation = checkPolicy(args.policy, policyTx, {
+	const dry = dryCheckWithinPolicy({
+		unsignedXdr: args.unsignedXdr,
+		networkPassphrase: args.networkPassphrase,
+		policy: args.policy,
 		spentByAsset: args.spentByAsset,
 		nowSeconds: args.nowSeconds,
 	});
-	if (violation !== undefined) {
-		return { ok: false, kind: 'policy', violation };
+	if (!dry.ok) {
+		return dry;
 	}
-
-	let keypair: { publicKey: () => string };
-	try {
-		keypair = Keypair.fromSecret(args.secretKey.trim());
-	} catch {
-		return { ok: false, kind: 'invalid_secret', message: INVALID_SECRET };
-	}
-
-	try {
-		parsed.sign(keypair as never);
-	} catch {
-		return {
-			ok: false,
-			kind: 'invalid_xdr',
-			message: SIGN_FAILED,
-		};
-	}
-
-	const signedXdr = envelopeToXdr(parsed);
-	const hash = Buffer.from(parsed.hash()).toString('hex');
-	const source =
-		typeof (parsed as { source?: string }).source === 'string'
-			? String((parsed as { source: string }).source)
-			: keypair.publicKey();
-
-	return {
-		ok: true,
-		signedXdr,
-		hash,
-		publicKey: keypair.publicKey(),
-		source,
-		fee: policyTx.fee,
-		operationCount: policyTx.operations.length,
-		paymentDestinations: paymentDestinationsOf(policyTx),
-		hasMemo: policyTx.hasMemo === true,
-	};
+	return commitAndSign({
+		decoded: dry.decoded,
+		policyTx: dry.policyTx,
+		secretKey: args.secretKey,
+		policy: args.policy,
+		spentByAsset: args.spentByAsset,
+		nowSeconds: args.nowSeconds,
+	});
 }

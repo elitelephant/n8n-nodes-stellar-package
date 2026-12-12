@@ -20,7 +20,7 @@ import {
 	parsePolicyFields,
 	parseSecretKeyFormat,
 } from './policyParse';
-import { signWithinPolicy } from './signWithinPolicy';
+import { commitAndSign, dryCheckWithinPolicy } from './signWithinPolicy';
 import { isToolExecutionSignal } from './toolSignal';
 
 /**
@@ -91,7 +91,7 @@ export class StellarSigner implements INodeType {
 						value: 'sign',
 						action: 'Sign a transaction within wallet policy',
 						description:
-							'Refuses without Maximum Amounts, Allowed Destinations, and a positive Maximum Fee; pins Horizon to the wallet network; checks the XDR against policy; SEP-29; then signs',
+							'Refuses without Maximum Amounts, Allowed Destinations, and a positive Maximum Fee; pins Horizon to the wallet network; dry policy check; SEP-29; then commits spend and signs',
 					},
 					{
 						name: 'Submit',
@@ -172,8 +172,9 @@ export class StellarSigner implements INodeType {
 
 /**
  * Sign path: tool signal → incomplete-policy refuse → parse policy → pin Horizon network →
- * checkPolicy → Keypair.sign → SEP-29 → optional submit. Never emit secretKey.
- * Amount caps accumulate across items in one execute.
+ * dry policy → SEP-29 → commit spend + Keypair.sign → optional submit.
+ * Never emit secretKey. Amount caps accumulate across items only after a valid sign.
+ * Submit failure after a valid sign still returns signedXdr (submit is not a spend gate).
  */
 async function executeSign(
 	this: IExecuteFunctions,
@@ -269,22 +270,21 @@ async function executeSign(
 			);
 		}
 
-		const signed = signWithinPolicy({
+		// 1–2: decode + policy dry (no spend mutation, Keypair not loaded).
+		const dry = dryCheckWithinPolicy({
 			unsignedXdr: transactionXdr,
 			networkPassphrase,
-			secretKey,
 			policy: parsedPolicy.policy,
 			spentByAsset,
 		});
 
-		if (!signed.ok) {
-			const message =
-				signed.kind === 'policy' ? signed.violation.message : signed.message;
-			const description = signed.kind === 'policy' ? signed.violation.description : undefined;
+		if (!dry.ok) {
+			const message = dry.kind === 'policy' ? dry.violation.message : dry.message;
+			const description = dry.kind === 'policy' ? dry.violation.description : undefined;
 			if (this.continueOnFail()) {
 				const failed = {
 					error: message,
-					refused: signed.kind === 'policy',
+					refused: dry.kind === 'policy',
 					asTool,
 					...(description ? { description } : {}),
 				};
@@ -298,11 +298,13 @@ async function executeSign(
 			});
 		}
 
-		// SEP-29 after network pin (404 ⇒ account absent on this network ⇒ not memo_required).
+		// 3: SEP-29 before Keypair load / sign / spend commit.
+		// 404 ⇒ account absent on this Horizon ⇒ not memo_required (TOCTOU residual if it
+		// appears later with memo_required; Build refuses missing destinations).
 		try {
 			await transport.assertMemoRequirements({
-				destinations: signed.paymentDestinations,
-				hasMemo: signed.hasMemo,
+				destinations: dry.paymentDestinations,
+				hasMemo: dry.hasMemo,
 			});
 		} catch (error) {
 			if (error instanceof MemoRequiredError || error instanceof HorizonTransportError) {
@@ -337,6 +339,36 @@ async function executeSign(
 			);
 		}
 
+		// 4–5: commit spend + load Keypair + sign → return signedXdr.
+		const signed = commitAndSign({
+			decoded: dry.decoded,
+			policyTx: dry.policyTx,
+			secretKey,
+			policy: parsedPolicy.policy,
+			spentByAsset,
+		});
+
+		if (!signed.ok) {
+			const message =
+				signed.kind === 'policy' ? signed.violation.message : signed.message;
+			const description = signed.kind === 'policy' ? signed.violation.description : undefined;
+			if (this.continueOnFail()) {
+				const failed = {
+					error: message,
+					refused: signed.kind === 'policy',
+					asTool,
+					...(description ? { description } : {}),
+				};
+				assertNoSecretLeak(failed, secretKey, this.getNode(), i);
+				returnData.push({ json: failed, pairedItem: { item: i } });
+				continue;
+			}
+			throw new NodeOperationError(this.getNode(), message, {
+				itemIndex: i,
+				...(description ? { description } : {}),
+			});
+		}
+
 		const json: Record<string, unknown> = {
 			signedXdr: signed.signedXdr,
 			hash: signed.hash,
@@ -365,10 +397,15 @@ async function executeSign(
 			}
 
 			if (caught !== undefined) {
-				// Do not return signedXdr on continueOnFail after a failed submit.
+				// Valid sign already committed spend — always surface signedXdr with the submit error.
 				const safeMeta = {
+					signedXdr: signed.signedXdr,
 					hash: signed.hash,
 					publicKey: signed.publicKey,
+					source: signed.source,
+					fee: signed.fee,
+					operationCount: signed.operationCount,
+					networkPassphrase,
 					refused: false,
 					asTool,
 					submitted: false,
@@ -397,7 +434,7 @@ async function executeSign(
 				throw new NodeOperationError(
 					this.getNode(),
 					caught instanceof Error ? caught.message : String(caught),
-					{ itemIndex: i },
+					{ itemIndex: i, description: `signedXdr available on continueOnFail; hash ${signed.hash}` },
 				);
 			}
 
@@ -409,13 +446,19 @@ async function executeSign(
 					const message = `Signed successfully but submit did not settle (${kind})`;
 					if (this.continueOnFail()) {
 						const failed = {
+							signedXdr: signed.signedXdr,
 							hash: signed.hash,
 							publicKey: signed.publicKey,
+							source: signed.source,
+							fee: signed.fee,
+							operationCount: signed.operationCount,
+							networkPassphrase,
 							refused: false,
 							asTool,
 							submitted: false,
 							error: message,
 							kind,
+							submit: result,
 						};
 						assertNoSecretLeak(failed, secretKey, this.getNode(), i);
 						returnData.push({ json: failed, pairedItem: { item: i } });
@@ -423,7 +466,11 @@ async function executeSign(
 					}
 					throw new NodeApiError(
 						this.getNode(),
-						{ message, description: kind, body: result } as never,
+						{
+							message,
+							description: kind,
+							body: { ...result, signedXdr: signed.signedXdr, hash: signed.hash },
+						} as never,
 						{ message, description: kind, itemIndex: i },
 					);
 				}

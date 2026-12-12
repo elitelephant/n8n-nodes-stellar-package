@@ -15,6 +15,8 @@ import { HorizonTransportError, type HorizonJson } from './types';
 const MEMO_REQUIRED_DATA_VALUE = 'MQ==';
 const MEMO_REQUIRED_DATA_KEY = 'config.memo_required';
 const MEMO_TEXT_MAX_BYTES = 28;
+/** Must match checkPolicy.BUILD_MIN_TIME_SLACK_SECONDS (Sign refuse window). */
+const BUILD_MIN_TIME_SLACK_SECONDS = 60;
 
 export interface BuildPaymentParams {
 	sourceAccount: string;
@@ -225,6 +227,9 @@ export async function buildPayment(
 		});
 	}
 
+	// Same pin as Sign/Submit: refuse when Horizon root ≠ credential passphrase.
+	await transport.assertNetworkPassphrase(passphrase);
+
 	let sourceSdkAccount = sourceCache?.get(sourceAccount);
 	if (!sourceSdkAccount) {
 		const sourceRecord = await loadAccountOrThrow(
@@ -266,7 +271,11 @@ export async function buildPayment(
 
 	const fee = params.fee?.trim() || (await transport.suggestFee(1));
 	const now = Math.floor(Date.now() / 1000);
-	const timebounds = transport.makeTimeBounds(now, now + timeLimit);
+	// minTime = now - slack so minor clock skew does not yield tx_too_early.
+	const timebounds = transport.makeTimeBounds(
+		now - BUILD_MIN_TIME_SLACK_SECONDS,
+		now + timeLimit,
+	);
 
 	const builder = new TransactionBuilder(sourceSdkAccount, {
 		fee,

@@ -780,6 +780,8 @@ export class HorizonTransport {
 				caught = error;
 			}
 			if (caught !== undefined) {
+				// 404: account absent on this Horizon ⇒ treat as not memo_required.
+				// TOCTOU residual: the account may be created later with memo_required.
 				if (caught instanceof HorizonTransportError && caught.statusCode === 404) {
 					continue;
 				}

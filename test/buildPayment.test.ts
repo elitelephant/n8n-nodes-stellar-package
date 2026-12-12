@@ -35,10 +35,14 @@ function accountBody(opts: {
 	};
 }
 
-function fakeHorizon(handler: (path: string) => unknown) {
+function fakeHorizon(handler: (path: string) => unknown, passphrase = PASSPHRASE) {
 	return vi.fn(async (opts: Record<string, unknown>) => {
 		const url = String(opts.url ?? '');
 		const path = url.replace(/^https?:\/\/[^/]+\/?/, '');
+		// Build pins Horizon root network_passphrase (same helper as Sign/Submit).
+		if (path === '' || path === '/') {
+			return { network_passphrase: passphrase };
+		}
 		return handler(path);
 	});
 }
@@ -187,12 +191,15 @@ describe('buildPayment matrix (fake Horizon)', () => {
 	});
 
 	it('rejects missing source account (404)', async () => {
-		const httpRequest = vi.fn(async () => {
-			const err = Object.assign(new Error('Not Found'), {
-				statusCode: 404,
-				response: { status: 404, data: { title: 'Resource Missing' } },
-			});
-			throw err;
+		const httpRequest = fakeHorizon((path) => {
+			if (path.startsWith('accounts/')) {
+				const err = Object.assign(new Error('Not Found'), {
+					statusCode: 404,
+					response: { status: 404, data: { title: 'Resource Missing' } },
+				});
+				throw err;
+			}
+			throw new Error(`unexpected path ${path}`);
 		});
 		const transport = new HorizonTransport({
 			httpRequest: httpRequest as never,
@@ -213,16 +220,18 @@ describe('buildPayment matrix (fake Horizon)', () => {
 	});
 
 	it('rejects missing destination account (404)', async () => {
-		const httpRequest = vi.fn(async (opts: Record<string, unknown>) => {
-			const url = String(opts.url ?? '');
-			if (url.includes(`/accounts/${SOURCE}`)) {
+		const httpRequest = fakeHorizon((path) => {
+			if (path === `accounts/${SOURCE}`) {
 				return accountBody({ id: SOURCE });
 			}
-			const err = Object.assign(new Error('Not Found'), {
-				statusCode: 404,
-				response: { status: 404, data: { title: 'Resource Missing' } },
-			});
-			throw err;
+			if (path.startsWith('accounts/')) {
+				const err = Object.assign(new Error('Not Found'), {
+					statusCode: 404,
+					response: { status: 404, data: { title: 'Resource Missing' } },
+				});
+				throw err;
+			}
+			throw new Error(`unexpected path ${path}`);
 		});
 		const transport = new HorizonTransport({
 			httpRequest: httpRequest as never,
@@ -313,6 +322,9 @@ describe('buildPayment matrix (fake Horizon)', () => {
 			if (path === `accounts/${DEST}`) {
 				return accountBody({ id: DEST });
 			}
+			if (path === 'fee_stats') {
+				return { last_ledger_base_fee: 100 };
+			}
 			throw new Error(`unexpected path ${path}`);
 		});
 		const transport = new HorizonTransport({
@@ -338,6 +350,9 @@ describe('buildPayment matrix (fake Horizon)', () => {
 			}
 			if (path === `accounts/${DEST}`) {
 				return accountBody({ id: DEST, memoRequired: true });
+			}
+			if (path === 'fee_stats') {
+				return { last_ledger_base_fee: 100 };
 			}
 			throw new Error(`unexpected path ${path}`);
 		});
@@ -379,5 +394,59 @@ describe('buildPayment matrix (fake Horizon)', () => {
 				networkPassphrase: PASSPHRASE,
 			}),
 		).rejects.toMatchObject({ kind: 'network_error' });
+	});
+
+	it('refuses when Horizon network_passphrase does not match Build credential', async () => {
+		const httpRequest = fakeHorizon(() => {
+			throw new Error('should not reach accounts after pin fail');
+		}, sdk.Networks.PUBLIC);
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		await expect(
+			buildPayment(transport, {
+				sourceAccount: SOURCE,
+				destination: DEST,
+				amount: '1',
+				networkPassphrase: PASSPHRASE,
+			}),
+		).rejects.toMatchObject({ kind: 'network_mismatch' });
+	});
+
+	it('emits minTime strictly before now (Build slack)', async () => {
+		const before = Math.floor(Date.now() / 1000);
+		const httpRequest = fakeHorizon((path) => {
+			if (path === `accounts/${SOURCE}`) {
+				return accountBody({ id: SOURCE, sequence: '1' });
+			}
+			if (path === `accounts/${DEST}`) {
+				return accountBody({ id: DEST });
+			}
+			if (path === 'fee_stats') {
+				return { last_ledger_base_fee: 100 };
+			}
+			throw new Error(`unexpected path ${path}`);
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const result = await buildPayment(transport, {
+			sourceAccount: SOURCE,
+			destination: DEST,
+			amount: '1',
+			networkPassphrase: PASSPHRASE,
+			timeLimitSeconds: 300,
+		});
+		const after = Math.floor(Date.now() / 1000);
+		const decoded = sdk.TransactionBuilder.fromXDR(
+			result.transactionXdr,
+			PASSPHRASE,
+		) as { timeBounds?: { minTime?: string; maxTime?: string } };
+		const minTime = Number(decoded.timeBounds?.minTime ?? 0);
+		expect(minTime).toBeLessThan(before);
+		expect(minTime).toBeGreaterThanOrEqual(before - 60 - 1);
+		expect(minTime).toBeLessThanOrEqual(after - 60 + 1);
 	});
 });
