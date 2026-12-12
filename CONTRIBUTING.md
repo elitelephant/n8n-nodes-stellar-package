@@ -14,4 +14,4 @@ Enable the local guard:
 git config core.hooksPath .githooks
 ```
 
-The `commit-msg` hook rejects known trailer and shorthand patterns. It is a safety net, not a substitute for reading the message.
+`prepare-commit-msg` strips injected `Co-Authored-By` lines; `commit-msg` then rejects known trailer and shorthand patterns. The hooks are a safety net, not a substitute for reading the message.
