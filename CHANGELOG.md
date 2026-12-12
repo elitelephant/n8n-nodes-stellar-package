@@ -5,9 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.0.4] - 2026-12-12
+
 ### Changed
-- README and COMPLIANCE no longer carry release status (published version, workflow on/off); that lives in `EVIDENCE.md`. The copies inside the published 0.0.3 tarball still say "not published" and "`publish.yml` stays `if: false`", which stopped being true when 0.0.3 was published.
+- README and COMPLIANCE no longer carry release status (published version, workflow on/off); that lives in `EVIDENCE.md` only. This cut replaces the 0.0.3 tarball copies that still said "not published" / "`publish.yml` stays `if: false`".
 - README and COMPLIANCE list `check:controls` in the gate order.
+- Commit-message policy: required `core.hooksPath .githooks`, shared checker `scripts/check-commit-msg.mjs`, and the same check in CI on `GITHUB_SHA`.
+- Next deliverable line after this cut is **0.0.5** (not implemented here).
 
 ## [0.0.3] - 2026-12-11
 
