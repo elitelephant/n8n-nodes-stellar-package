@@ -21,6 +21,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Hostile-audit + thermo-nuclear fixes: emptiness B includes positive Maximum Fee; Allowed Operations limited to payment-shaped types (empty → `payment` only); amount caps cumulative per asset across the Sign run; refuse open-ended / over-window `maxTime` (3600s); refuse fee-bump and muxed M destinations; Horizon network pin before Sign return; SEP-29 before returning a signature (non-empty memo payload); Keypair loaded only after policy PASS; `continueOnFail` asserts no secret leak and omits `signedXdr` on pin/SEP-29/submit failure; Stellar node `version: [1, 2]` with `defaultVersion: 2`.
 - CI / suite controls: `npm run check:controls` (usableAsTool surface, policy locks, submit-kind partition); thermo-nuclear regression tests + Signer Submit fake-Horizon path; shared `test/helpers/fakeHorizon.ts`; Publish workflow: owner gate (owner actor, `main`, owner-signed commit), separate build and publish jobs (id-token only in publish), actions pinned by SHA, the same gates as CI before packing.
 
+## Instawards week 2
+
+**Summary.** 0.0.3 is on npm, published from GitHub Actions with a provenance attestation and no npm token. The Stellar node builds an unsigned payment, and the Signer signs it only within the wallet credential's policy. With no policy, it refuses and says why.
+
+**Progress vs. plan.** Milestone for the week: 0 scanner errors on both passes, with the full test suite passing. Result: the scanner passed with 0 findings, and 263 tests passed in 11 files, in public CI on the latest commit. Signing within a policy, the no-policy refusal, `usableAsTool` on the Stellar node and the Signer, and the publish with provenance were planned for week 3 and are done.
+
+**Blockers and lessons.**
+- The first publish from GitHub Actions failed: npm read `out/<tarball>` as a GitHub shorthand and tried `git ls-remote`. Fixed by publishing `./out/<tarball>`.
+- The README and COMPLIANCE inside the published 0.0.3 still say "not published". The repository copies are fixed (`[Unreleased]`); the npm page shows the old text until the next version.
+
+**Links.**
+- Video: https://youtu.be/j_ug5qyzG2Q
+- CI, latest run: https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/48902296940
+- Publish run: https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/48899957469
+- npm: https://www.npmjs.com/package/@elitelephant/n8n-nodes-stellar
+
 ## Instawards week 1
 
 **Summary.** The package is public on GitHub and npm with no runtime dependencies. n8n's community scanner passes on the source and on the published files, in public CI on every change.
