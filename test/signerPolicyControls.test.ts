@@ -1,5 +1,5 @@
 /**
- * Regression suite for thermo-nuclear High/Important controls (CI).
+ * Regression suite for Signer policy High/Important controls (CI).
  * Fake Horizon only — no live network, no seeds in fixtures.
  */
 import { createRequire } from 'node:module';
@@ -109,7 +109,7 @@ function createSignCtx(opts: {
 	};
 }
 
-describe('thermo-nuclear control regressions', () => {
+describe('Signer policy control regressions', () => {
 	it('node surface: Stellar+Signer usableAsTool; Trigger is not', () => {
 		expect(new Stellar().description.usableAsTool).toBe(true);
 		expect(new StellarSigner().description.usableAsTool).toBe(true);

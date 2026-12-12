@@ -1,5 +1,5 @@
 /**
- * Lote 2 CI assays: Signer Sign refuse (1D+B) + tool signal 2B+C + sanitized execution fixture.
+ * CI checks: Signer Sign refuse without complete policy + tool signal + sanitized execution fixture.
  * Loads dist after build (same pattern as policyParse / buildPayment).
  */
 import { createRequire } from 'node:module';
@@ -101,7 +101,7 @@ function createExecuteMock(opts: MockOpts) {
 	return { ctx, getCredentials, node };
 }
 
-describe('toolSignal 2B+C', () => {
+describe('toolSignal composite', () => {
 	it('is true for isToolExecution()', () => {
 		expect(isToolExecutionSignal({ isToolExecution: () => true })).toBe(true);
 	});
@@ -145,7 +145,7 @@ describe('toolSignal 2B+C', () => {
 	});
 });
 
-describe('Signer Sign refuse (1D+B)', () => {
+describe('Signer Sign refuse (incomplete policy)', () => {
 	it('refuses on human path when policy empty — stable why, no secret leak', async () => {
 		const secretKey = fixtureSecret();
 		const { ctx, getCredentials } = createExecuteMock({
@@ -166,10 +166,10 @@ describe('Signer Sign refuse (1D+B)', () => {
 		const node = new StellarSigner();
 		await expect(node.execute.call(ctx as never)).rejects.toSatisfy((err: unknown) => {
 			// Dist loads CJS NodeOperationError; vitest ESM import is a different class identity.
-			expect(err).toMatchObject({ name: 'NodeOperationError', message: WHY.noPolicyB });
+			expect(err).toMatchObject({ name: 'NodeOperationError', message: WHY.incompletePolicy });
 			const message = err instanceof Error ? err.message : String(err);
 			expect(message).not.toContain(secretKey);
-			expect(message).toBe(WHY.noPolicyB);
+			expect(message).toBe(WHY.incompletePolicy);
 			return true;
 		});
 
@@ -177,7 +177,7 @@ describe('Signer Sign refuse (1D+B)', () => {
 		expect(getCredentials).not.toHaveBeenCalledWith('stellarApi');
 	});
 
-	it('SOW §6 as-a-tool assay: name ends with Tool → same refuse why', async () => {
+	it('SOW §6 as-a-tool check: name ends with Tool → same refuse why', async () => {
 		const secretKey = fixtureSecret();
 		const { ctx } = createExecuteMock({
 			operation: 'sign',
@@ -196,7 +196,7 @@ describe('Signer Sign refuse (1D+B)', () => {
 
 		const node = new StellarSigner();
 		await expect(node.execute.call(ctx as never)).rejects.toMatchObject({
-			message: WHY.noPolicyB,
+			message: WHY.incompletePolicy,
 		});
 	});
 
@@ -272,7 +272,7 @@ describe('Signer Sign refuse (1D+B)', () => {
 			const message = err instanceof Error ? err.message : String(err);
 			expect(message).toMatch(/could not be decoded|Transaction XDR/i);
 			expect(message).not.toContain(secretKey);
-			expect(message).not.toBe(WHY.noPolicyB);
+			expect(message).not.toBe(WHY.incompletePolicy);
 			return true;
 		});
 		expect(getCredentials).toHaveBeenCalledWith('stellarWalletApi');
@@ -296,7 +296,7 @@ describe('Signer Sign refuse (1D+B)', () => {
 		const out = await node.execute.call(ctx as never);
 		const json = out[0][0].json;
 		expect(json).toMatchObject({
-			error: WHY.noPolicyB,
+			error: WHY.incompletePolicy,
 			refused: true,
 		});
 		expect(JSON.stringify(json)).not.toContain(secretKey);
@@ -312,7 +312,7 @@ describe('Signer Sign refuse (1D+B)', () => {
 		expect(fields).not.toHaveProperty('secretKey');
 		expect(JSON.stringify(fields)).not.toContain(secretKey);
 		expect(evaluatePolicyGuard({ fields }).refuse).toBe(true);
-		expect(evaluatePolicyGuard({ fields }).why).toBe(WHY.noPolicyB);
+		expect(evaluatePolicyGuard({ fields }).why).toBe(WHY.incompletePolicy);
 	});
 });
 
@@ -320,14 +320,14 @@ describe('sanitized execution fixture (SOW §6)', () => {
 	it('matches product why and contains no secret-shaped values', () => {
 		const raw = readFileSync(fixturePath, 'utf8');
 		const fixture = JSON.parse(raw) as {
-			assay: { expectWhy: string; secretsPresent: boolean; toolSignal: string };
+			check: { expectWhy: string; secretsPresent: boolean; toolSignal: string };
 			execution: { data: { resultData: { error: { message: string } } } };
 		};
 
-		expect(fixture.assay.secretsPresent).toBe(false);
-		expect(fixture.assay.expectWhy).toBe(WHY.noPolicyB);
-		expect(fixture.execution.data.resultData.error.message).toBe(WHY.noPolicyB);
-		expect(fixture.assay.toolSignal).toMatch(/Tool/);
+		expect(fixture.check.secretsPresent).toBe(false);
+		expect(fixture.check.expectWhy).toBe(WHY.incompletePolicy);
+		expect(fixture.execution.data.resultData.error.message).toBe(WHY.incompletePolicy);
+		expect(fixture.check.toolSignal).toMatch(/Tool/);
 
 		expect(raw).not.toMatch(/\bS[A-Z0-9]{55}\b/);
 		expect(raw.toLowerCase()).not.toContain('secretkey');

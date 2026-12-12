@@ -1,0 +1,19 @@
+# Contributing
+
+## Commit messages
+
+Write short, product-facing subjects and bodies. This repository’s public history is part of the package surface.
+
+- Do **not** add agent or editor attribution trailers (`Co-Authored-By`, Made-with, Generated-By, and similar). Strip them before the commit lands.
+- Use product language only. Do not put internal lab/grant shorthand, funding-label names, or meta notes about cleanup into subjects or bodies.
+
+**Local hooks are required** (not optional theater):
+
+```bash
+git config core.hooksPath .githooks
+```
+
+- `prepare-commit-msg` strips common injected attribution trailers.
+- `commit-msg` runs `scripts/check-commit-msg.mjs` and rejects forbidden patterns with a generic error.
+
+CI also runs the same checker against the pushed commit message (`GITHUB_SHA`), so a bypass of local hooks still fails the gate. See `CONTRIBUTING.md` only for the rule of thumb above; do not treat rejection messages as a glossary to work around.

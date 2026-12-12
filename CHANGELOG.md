@@ -6,22 +6,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ## [Unreleased]
 
 ### Changed
-- README and COMPLIANCE no longer carry release status (published version, workflow on/off); that lives in `EVIDENCE.md`. The copies inside the published 0.0.3 tarball still say "not published" and "`publish.yml` stays `if: false`", which stopped being true when 0.0.3 was published.
-- README and COMPLIANCE list `check:controls` in the gate order. README no longer points to `qa-lote6/`, which is not in this repository.
+- README and COMPLIANCE no longer carry release status (published version, workflow on/off); that lives in `EVIDENCE.md` only. This cut replaces the 0.0.3 tarball copies that still said "not published" / "`publish.yml` stays `if: false`".
+- README and COMPLIANCE list `check:controls` in the gate order.
+- Commit-message policy: required `core.hooksPath .githooks`, shared checker `scripts/check-commit-msg.mjs`, and the same check in CI on `GITHUB_SHA`.
+- Next deliverable line after the 0.0.4 cut is **0.0.5** (not implemented here).
 
 ## [0.0.3] - 2026-12-11
 
 ### Added
 - **Stellar Signer › Sign**: within-policy checks then `Keypair.sign` via bundled `/base`; optional Submit to Horizon from the wallet credential.
-- CI assays: sign parity vs unbundled SDK, over-amount / bad destination reject, refuse still green, no secret in outputs.
+- CI checks: sign parity vs unbundled SDK, over-amount / bad destination reject, refuse still green, no secret in outputs.
 
 ### Changed
 - Signing is no longer a not-implemented stub. Not `0.1.0`.
 - First version published from GitHub Actions (`publish.yml`, Trusted Publisher OIDC) with a provenance attestation.
-- Hostile-audit + thermo-nuclear fixes: emptiness B includes positive Maximum Fee; Allowed Operations limited to payment-shaped types (empty → `payment` only); amount caps cumulative per asset across the Sign run; refuse open-ended / over-window `maxTime` (3600s); refuse fee-bump and muxed M destinations; Horizon network pin before Sign return; SEP-29 before returning a signature (non-empty memo payload); Keypair loaded only after policy PASS; `continueOnFail` asserts no secret leak and omits `signedXdr` on pin/SEP-29/submit failure; Stellar node `version: [1, 2]` with `defaultVersion: 2`.
-- CI / suite controls: `npm run check:controls` (usableAsTool surface, policy locks, submit-kind partition); thermo-nuclear regression tests + Signer Submit fake-Horizon path; shared `test/helpers/fakeHorizon.ts`; Publish workflow: owner gate (owner actor, `main`, owner-signed commit), separate build and publish jobs (id-token only in publish), actions pinned by SHA, the same gates as CI before packing.
+- Policy hardening: incomplete policy includes a positive Maximum Fee; Allowed Operations limited to payment-shaped types (empty → `payment` only); amount caps cumulative per asset across the Sign run; refuse open-ended / over-window `maxTime` (3600s); refuse fee-bump and muxed M destinations; Horizon network pin before Sign return; SEP-29 before returning a signature (non-empty memo payload); Keypair loaded only after policy PASS; `continueOnFail` asserts no secret leak and omits `signedXdr` on pin/SEP-29/submit failure; Stellar node `version: [1, 2]` with `defaultVersion: 2`.
+- CI / suite controls: `npm run check:controls` (usableAsTool surface, policy locks, submit-kind partition); Signer policy regression tests + Signer Submit fake-Horizon path; shared `test/helpers/fakeHorizon.ts`; Publish workflow: owner gate (owner actor, `main`, owner-signed commit), separate build and publish jobs (id-token only in publish), actions pinned by SHA, the same gates as CI before packing.
 
-## Instawards week 2
+## Week 2
 
 **Summary.** 0.0.3 is on npm, published from GitHub Actions with a provenance attestation and no npm token. The Stellar node builds an unsigned payment, and the Signer signs it only within the wallet credential's policy. With no policy, it refuses and says why.
 
@@ -37,7 +39,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Publish run: https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/48899957469
 - npm: https://www.npmjs.com/package/@elitelephant/n8n-nodes-stellar
 
-## Instawards week 1
+## Week 1
 
 **Summary.** The package is public on GitHub and npm with no runtime dependencies. n8n's community scanner passes on the source and on the published files, in public CI on every change.
 

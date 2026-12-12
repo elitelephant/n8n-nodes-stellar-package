@@ -4,7 +4,7 @@ Community nodes for [Stellar](https://stellar.org/) on [n8n](https://n8n.io/): *
 
 - Repository: https://github.com/elitelephant/n8n-nodes-stellar-package
 - Changes per version: `CHANGELOG.md` in the repository. Build + within-policy Sign + refuse start at **0.0.3**; earlier versions do not sign.
-- Delivery status (what is proven, and where): `EVIDENCE.md` in the repository.
+- **Tip vs published npm (and all delivery proof):** only in `EVIDENCE.md` — do not infer registry status from this README alone.
 
 ## Install
 
@@ -67,9 +67,9 @@ First poll stores the newest paging token, or `0` when the account has no paymen
 ## Sign (policy + Keypair)
 
 - UI path: Operation **Sign** with credential `stellarWalletApi`.
-- Before any signing: emptiness **B** (Maximum Amounts **or** Allowed Destinations empty **or** Maximum Fee blank/zero) → refuse on every path (**1D**, including human and AI-tool). Stable English *why* in the error message.
-- Tool detection (**2B+C**): `isToolExecution() || name.endsWith('Tool') || rewireOutputLogTo === 'ai_tool'` when reachable (does not soften 1D refuse).
-- After emptiness PASS: pin Horizon `network_passphrase` to the wallet credential → decode unsigned XDR → within-policy checks (G destinations only; no fee-bump; payment default if Allowed Operations empty; cumulative per-asset caps across the Sign run; positive Maximum Fee; `maxTime` within 3600s) → `Keypair.sign` via bundled `/base` (Keypair loaded only after policy PASS). SEP-29 `memo_required` (non-empty memo payload) is checked **before returning** a signature. Optional **Submit to Horizon** uses the same pinned Horizon URL.
+- Before any signing: if Maximum Amounts is empty, Allowed Destinations is empty, or Maximum Fee is blank/zero, Sign refuses on every path (human and AI-tool). Stable English *why* in the error message.
+- Tool detection: `isToolExecution() || name.endsWith('Tool') || rewireOutputLogTo === 'ai_tool'` when reachable (does not soften the incomplete-policy refuse).
+- After the policy minimum passes: pin Horizon `network_passphrase` to the wallet credential → decode unsigned XDR → within-policy checks (G destinations only; no fee-bump; payment default if Allowed Operations empty; cumulative per-asset caps across the Sign run; positive Maximum Fee; `maxTime` within 3600s) → `Keypair.sign` via bundled `/base` (Keypair loaded only after policy PASS). SEP-29 `memo_required` (non-empty memo payload) is checked **before returning** a signature. Optional **Submit to Horizon** uses the same pinned Horizon URL.
 - Outputs `signedXdr`, `hash`, `publicKey` — never `secretKey` / seed. Submit of already-signed XDR stays on `stellarApi` without a wallet secret.
 
 ## Develop
@@ -86,8 +86,16 @@ npm run scan
 
 `npm run ci` runs the same gate in CI order. A local `scan` lists `provenance` and `source` under `skippedChecks`: those checks need a published version.
 
+For local commits, point Git at the package hooks (product language; no agent `Co-Authored-By` trailers):
+
+```bash
+git config core.hooksPath .githooks
+```
+
+See `CONTRIBUTING.md` for commit-message rules.
+
 ## Not included
 
 - Batch / Account Create / SEP-7 / muxed Build extras / Sign Message
 
-What has been proven so far (CI runs, Testnet hashes, clean-n8n QA, public-network payment) is tracked in `EVIDENCE.md` in the repository, not here.
+Provenance of what is proven (CI, Testnet hashes, local QA vs registry tarball, tip vs npm) lives only in `EVIDENCE.md`.

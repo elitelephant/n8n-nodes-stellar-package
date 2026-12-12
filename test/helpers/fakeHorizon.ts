@@ -38,7 +38,7 @@ function isHorizonRoot(url: string): boolean {
 }
 
 /**
- * Build a vitest httpRequest mock that speaks enough Horizon for Sign/Submit assays.
+ * Build a vitest httpRequest mock that speaks enough Horizon for Sign/Submit checks.
  */
 export function fakeHorizonHttp(opts: FakeHorizonOpts) {
 	return vi.fn(async (req: Record<string, unknown>) => {

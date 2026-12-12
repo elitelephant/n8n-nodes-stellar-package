@@ -1,18 +1,17 @@
 /**
- * Spike matrix for “no policy” emptiness rules (A/B/C) and refuse scope.
+ * Contrast matrix for “no policy” rule variants (A/B/C) and refuse scope.
  *
- * Product lock (2026-12-10, Santiago «Confirmo» emptiness B + «Vamos por 1D»):
- * - Emptiness **B** = product definition (also in nodes/StellarSigner/policyGuard.ts).
- * - Refuse scope **always** (1D).
+ * Product lock:
+ * - Definition **B** = product incomplete-policy rule (also in nodes/StellarSigner/policyGuard.ts).
+ * - Refuse scope **always**.
  *
  * A and C stay here for contrast only; do not use them as product defaults.
  */
 
 import {
-	PRODUCT_EMPTINESS,
 	PRODUCT_REFUSE_SCOPE,
 	isBlankList,
-	isNoPolicyB,
+	isIncompletePolicy,
 	shouldRefuse as productShouldRefuse,
 	type PolicyFields,
 	type RefuseScope,
@@ -23,13 +22,13 @@ export type NoPolicyDefinition = 'A' | 'B' | 'C';
 export type { PolicyFields, RefuseScope };
 export type PolicyCaseFields = PolicyFields;
 
-/** Product emptiness (decided): B. */
-export const DECIDED_EMPTINESS: NoPolicyDefinition = PRODUCT_EMPTINESS;
+/** Product policy definition key in this matrix: B. */
+export const DECIDED_POLICY_DEFINITION: NoPolicyDefinition = 'B';
 
-/** Product refuse scope (decided): always (1D). */
+/** Product refuse scope (decided): always. */
 export const DECIDED_REFUSE_SCOPE: RefuseScope = PRODUCT_REFUSE_SCOPE;
 
-export { isBlankList, isNoPolicyB, PRODUCT_EMPTINESS, PRODUCT_REFUSE_SCOPE };
+export { isBlankList, isIncompletePolicy, PRODUCT_REFUSE_SCOPE };
 
 function feeIsUnlimited(value: unknown): boolean {
 	if (value === undefined || value === null || value === '') return true;
@@ -59,7 +58,7 @@ export function isNoPolicy(definition: NoPolicyDefinition, fields: PolicyCaseFie
 		case 'A':
 			return isNoPolicyA(fields);
 		case 'B':
-			return isNoPolicyB(fields);
+			return isIncompletePolicy(fields);
 		case 'C':
 			return isNoPolicyC(fields);
 		default: {
@@ -70,7 +69,7 @@ export function isNoPolicy(definition: NoPolicyDefinition, fields: PolicyCaseFie
 }
 
 /**
- * Matrix shouldRefuse: emptiness letter + scope.
+ * Matrix shouldRefuse: definition letter + scope.
  * Product path uses definition B + DECIDED_REFUSE_SCOPE via policyGuard when callers omit both.
  */
 export function shouldRefuse(args: {
@@ -79,7 +78,7 @@ export function shouldRefuse(args: {
 	asTool: boolean;
 	scope?: RefuseScope;
 }): boolean {
-	const definition = args.definition ?? DECIDED_EMPTINESS;
+	const definition = args.definition ?? DECIDED_POLICY_DEFINITION;
 	const scope = args.scope ?? DECIDED_REFUSE_SCOPE;
 	if (definition === 'B') {
 		return productShouldRefuse({ fields: args.fields, asTool: args.asTool, scope });

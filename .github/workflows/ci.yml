@@ -36,6 +36,12 @@ jobs:
           node-version: '24'
           cache: npm
 
+      - name: Commit message policy
+        run: |
+          set -euo pipefail
+          git log -1 --format=%B "$GITHUB_SHA" > /tmp/commit-msg.txt
+          node scripts/check-commit-msg.mjs /tmp/commit-msg.txt
+
       - name: Install dependencies
         run: npm ci
 

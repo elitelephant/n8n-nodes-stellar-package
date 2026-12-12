@@ -74,7 +74,7 @@ export class StellarWalletApi implements ICredentialType {
 			default: '',
 			placeholder: 'e.g. XLM=100',
 			description:
-				'Highest amount per asset for the whole Sign run (all ops in all items), one per line: XLM=100 or CODE:ISSUER=100. XLM may also be written native. An asset without a line is refused. Required (non-empty) for a product policy (emptiness B).',
+				'Highest amount per asset for the whole Sign run (all ops in all items), one per line: XLM=100 or CODE:ISSUER=100. XLM may also be written native. An asset without a line is refused. Required (non-empty) together with Allowed Destinations and a positive Maximum Fee.',
 		},
 		{
 			displayName: 'Allowed Assets',
@@ -98,7 +98,7 @@ export class StellarWalletApi implements ICredentialType {
 			default: '',
 			placeholder: 'e.g. G…',
 			description:
-				'G-accounts this wallet may pay, one per line. Muxed M-addresses are not signed (use G + memo when SEP-29 requires one). Required (non-empty) for a product policy (emptiness B).',
+				'G-accounts this wallet may pay, one per line. Muxed M-addresses are not signed (use G + memo when SEP-29 requires one). Required (non-empty) together with Maximum Amounts and a positive Maximum Fee.',
 		},
 		{
 			displayName: 'Maximum Fee',
@@ -110,7 +110,7 @@ export class StellarWalletApi implements ICredentialType {
 			},
 			default: 1000,
 			description:
-				'Highest transaction fee in stroops (1 XLM = 10,000,000 stroops). Required and must be greater than 0. Required (with Maximum Amounts and Allowed Destinations) for a product policy (emptiness B).',
+				'Highest transaction fee in stroops (1 XLM = 10,000,000 stroops). Required and must be greater than 0. Required together with Maximum Amounts and Allowed Destinations.',
 		},
 		{
 			displayName: 'Allow Message Signing',

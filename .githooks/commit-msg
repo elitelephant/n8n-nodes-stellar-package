@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Reject commit messages with forbidden lab/grant shorthand or agent attribution.
+# Enable with: git config core.hooksPath .githooks
+# Policy lives in scripts/check-commit-msg.mjs (same check as CI).
+
+set -euo pipefail
+
+msg_file="${1:?commit message file required}"
+root="$(cd "$(dirname "$0")/.." && pwd)"
+exec node "$root/scripts/check-commit-msg.mjs" "$msg_file"

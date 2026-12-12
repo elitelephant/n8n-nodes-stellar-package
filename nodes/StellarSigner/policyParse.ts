@@ -5,7 +5,6 @@
  * (a secret key pasted into a policy field by mistake must not leak).
  *
  * Pure relative to n8n. Uses bundled `/base` StrKey / Asset only.
- * Lote 2 wires refuse; Lote 4 wires transaction checks against ParsedPolicy.
  */
 
 import { Asset, StrKey } from '../../bundled/stellarBase';

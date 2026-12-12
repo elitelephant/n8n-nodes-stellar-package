@@ -1,17 +1,16 @@
 {
-	"$comment": "Parameterized policy fixtures for D2. Emptiness B = Amounts OR Destinations empty OR Maximum Fee blank/zero. 1D refuse always. Updated 2026-12-11 hostile-audit fixes.",
+	"$comment": "Parameterized policy fixtures. Product definition B = Amounts OR Destinations empty OR Maximum Fee blank/zero. Refuse always.",
 	"decided": {
 		"refuseScope": "always",
-		"emptiness": "B",
-		"q1": "1D",
+		"policyDefinition": "B",
 		"date": "2026-12-10",
-		"note": "1D exceeds SOW 'As a tool'. Emptiness B requires Maximum Amounts, Allowed Destinations, and positive Maximum Fee."
+		"note": "Refuse-always exceeds SOW 'As a tool'. Product definition B requires Maximum Amounts, Allowed Destinations, and positive Maximum Fee."
 	},
 	"definitions": {
 		"A": "Contrast only. No effective limits: all list fields empty, maxFee 0, allowMessageSigning false → no policy.",
 		"B": "PRODUCT. maxAmounts empty OR allowedDestinations empty OR maxFee blank/zero → no policy.",
 		"C": "Contrast only. Explicit flag: policyEnabled !== true → no policy.",
-		"D": "WHEN to refuse: always (decided 1D). Not a fourth emptiness rule."
+		"D": "WHEN to refuse: always. Not a fourth no-policy definition."
 	},
 	"cases": [
 		{
