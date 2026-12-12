@@ -4,14 +4,16 @@
 
 Write short, product-facing subjects and bodies. This repository’s public history is part of the package surface.
 
-- Do **not** add `Co-Authored-By` / `Co-authored-by` trailers (including ones an agent or editor injects). Strip them before the commit lands.
-- Do **not** use internal lab shorthand or funding-label jargon in subjects or bodies.
-- When cleaning jargon out of the tree, describe the cleanup in plain product language — **do not name the jargon** in the commit message.
+- Do **not** add agent or editor attribution trailers (`Co-Authored-By`, Made-with, Generated-By, and similar). Strip them before the commit lands.
+- Use product language only. Do not put internal lab/grant shorthand, funding-label names, or meta notes about cleanup into subjects or bodies.
 
-Enable the local guard:
+**Local hooks are required** (not optional theater):
 
 ```bash
 git config core.hooksPath .githooks
 ```
 
-`prepare-commit-msg` strips injected `Co-Authored-By` lines; `commit-msg` then rejects known trailer and shorthand patterns. The hooks are a safety net, not a substitute for reading the message.
+- `prepare-commit-msg` strips common injected attribution trailers.
+- `commit-msg` runs `scripts/check-commit-msg.mjs` and rejects forbidden patterns with a generic error.
+
+CI also runs the same checker against the pushed commit message (`GITHUB_SHA`), so a bypass of local hooks still fails the gate. See `CONTRIBUTING.md` only for the rule of thumb above; do not treat rejection messages as a glossary to work around.

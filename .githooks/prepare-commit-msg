@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Strip agent Co-Authored-By trailers before commit-msg validation.
+# Strip injected agent attribution trailers before commit-msg validation.
 # Enable with: git config core.hooksPath .githooks
 
 set -euo pipefail
@@ -7,11 +7,19 @@ set -euo pipefail
 msg_file="${1:?commit message file required}"
 
 tmp="$(mktemp)"
-# Drop Co-Authored-By lines (any casing) and tidy trailing blank lines
-grep -Eiv '^[[:space:]]*Co-Authored-By:' "$msg_file" >"$tmp" || true
-# Ensure the file is not empty after stripping
+# Drop common agent trailers (any casing) and tidy trailing blank lines
+grep -Eiv \
+  -e '^[[:space:]]*Co-Authored-By:' \
+  -e '^[[:space:]]*Coauthored-By:' \
+  -e '^[[:space:]]*Co_Authored_By:' \
+  -e '^[[:space:]]*Made-with:' \
+  -e '^[[:space:]]*Made_with:' \
+  -e '^[[:space:]]*Generated-By:' \
+  -e '^[[:space:]]*Generated_By:' \
+  "$msg_file" >"$tmp" || true
+
 if ! grep -Eq '[[:graph:]]' "$tmp"; then
-  printf '%s\n' "prepare-commit-msg: message empty after stripping Co-Authored-By trailers." >&2
+  printf '%s\n' "prepare-commit-msg: message empty after stripping agent attribution trailers. See CONTRIBUTING.md." >&2
   rm -f "$tmp"
   exit 1
 fi

@@ -46,7 +46,7 @@ Runtime value is unchanged. The rule only flags static string literals, so the p
 - Store the secret only in the credential password field. Never paste it into node parameters, workflow JSON, tests outputs, or docs.
 - Policy parsing is fail-closed: an illegible policy field invalidates the whole policy (it is never treated as “no limit”). Parser error text names the field and how to fix it; it must not echo the entered value.
 - A credential policy is enforced only by node code on the paths that run it — not by Stellar or by n8n itself. n8n expressions that resolve credential field values are a residual risk: whatever the expression resolves to is what the node reads. Prefer static credential fields for policy bounds.
-- Signer **Sign** refuses before any signing use of `secretKey` when Maximum Amounts, Allowed Destinations, or a positive Maximum Fee is missing, on every execute path. Refuse errors use stable English *why* strings and must not echo the seed (`continueOnFail` paths call `assertNoSecretLeak` and do not return `signedXdr` on pin/SEP-29/submit failure). A composite tool-execution signal is recorded for SOW “as a tool” checks; under refuse-always it does not gate refuse. After the policy minimum passes, the node pins Horizon to the wallet network, parses policy fail-closed (`checkPolicy` also requires Amounts+Destinations; empty Allowed Operations → `payment` only; no fee-bump; no muxed M), runs within-policy checks (cumulative amounts across the Sign run / assets / G destinations / fee / maxTime within 3600s), loads `Keypair` only after policy PASS, then signs with bundled `/base`. SEP-29 runs before a signature is returned. Optional Sign+Submit reuses the pinned Horizon URL. Execution JSON must never include `secretKey` or the seed string.
+- Signer **Sign** refuses before any signing use of `secretKey` when Maximum Amounts, Allowed Destinations, or a positive Maximum Fee is missing, on every execute path. Refuse errors use stable English *why* strings and must not echo the seed (`continueOnFail` paths call `assertNoSecretLeak` and do not return `signedXdr` on pin/SEP-29/submit failure). A composite tool-execution signal is recorded for “as a tool” checks; under refuse-always it does not gate refuse. After the policy minimum passes, the node pins Horizon to the wallet network, parses policy fail-closed (`checkPolicy` also requires Amounts+Destinations; empty Allowed Operations → `payment` only; no fee-bump; no muxed M), runs within-policy checks (cumulative amounts across the Sign run / assets / G destinations / fee / maxTime within 3600s), loads `Keypair` only after policy PASS, then signs with bundled `/base`. SEP-29 runs before a signature is returned. Optional Sign+Submit reuses the pinned Horizon URL. Execution JSON must never include `secretKey` or the seed string.
 
 ## What this package runs (from 0.0.3)
 
@@ -60,7 +60,7 @@ Runtime value is unchanged. The rule only flags static string literals, so the p
 - The build job runs the full gate above and packs the tarball. The publish job checks the tarball's sha256 and publishes that file with `--provenance`.
 - A local `scan` lists `provenance` and `source` under `skippedChecks`: those checks need a published version.
 
-Delivery status (what has been proven, with links and hashes) is kept in `EVIDENCE.md` in the repository, not in this package.
+Tip vs published npm, and delivery proof (links and hashes), live only in `EVIDENCE.md`.
 
 ## Notices
 

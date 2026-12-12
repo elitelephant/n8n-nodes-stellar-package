@@ -4,7 +4,7 @@ Community nodes for [Stellar](https://stellar.org/) on [n8n](https://n8n.io/): *
 
 - Repository: https://github.com/elitelephant/n8n-nodes-stellar-package
 - Changes per version: `CHANGELOG.md` in the repository. Build + within-policy Sign + refuse start at **0.0.3**; earlier versions do not sign.
-- Delivery status (what is proven, and where): `EVIDENCE.md` in the repository.
+- **Tip vs published npm (and all delivery proof):** only in `EVIDENCE.md` — do not infer registry status from this README alone.
 
 ## Install
 
@@ -98,4 +98,4 @@ See `CONTRIBUTING.md` for commit-message rules.
 
 - Batch / Account Create / SEP-7 / muxed Build extras / Sign Message
 
-What has been proven so far (CI runs, Testnet hashes, clean-n8n QA, public-network payment) is tracked in `EVIDENCE.md` in the repository, not here.
+Provenance of what is proven (CI, Testnet hashes, local QA vs registry tarball, tip vs npm) lives only in `EVIDENCE.md`.
