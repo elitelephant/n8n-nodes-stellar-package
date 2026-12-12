@@ -39,14 +39,16 @@ Private sanitized detail: `qa-lote6/{2.x,3.x}/*tip-candidate*` (workspace only).
 | signer-refuse-source | 3.x | PASS | refuse-why (source mismatch) | `f2af9b59075769fac667b5c3f74c808d7903f51c` |
 | trigger-poll | 2.x | PASS | `f00525b6e83f65746c205a1148235e51da28605f51fa7dea66fa8499640702af` | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
 | trigger-poll | 3.x | PASS | `7f8b18950856db077455e7e311dbb507bc90afd6a9becad2635acbad0b1b2e36` | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
+| agent-path (OpenRouter real) | 2.x | PASS | `75f5f8ba268c90b5ced3f16d65499b0a7a28a8620b4a89ca5540eb49a9f475d0` | `f2af9b59075769fac667b5c3f74c808d7903f51c` |
+| agent-path (OpenRouter real) | 3.x | PASS | `5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb` | `f2af9b59075769fac667b5c3f74c808d7903f51c` |
 
 ## Honesty
 
 - Do **not** treat this file as registry CoA for published npm.
-- Agent path is **out of scope** for WS4 (WS5).
+- Agent tip-candidate CoA (WS5): **PASS** both channels with real OpenRouter model `openai/gpt-4o-mini` — public in-repo `evidence/agent/{2.x,3.x}/`. Stub Agent history is demoted in `EVIDENCE.md`.
 - Mainnet still **Not done**.
 - Optional refuses (SEP-29 / path / source) **PASS** on tip-candidate (2.x + 3.x); private SUMMARY under workspace `qa-lote6/` only.
-- Matrix tip SHA header tracks the refuse-pack exercise (`f2af9b5…`); prior rows still cite `a5b21b2…`.
+- Matrix tip SHA header tracks the refuse-pack / Agent exercise (`f2af9b5…`); earlier every-ops rows still cite `a5b21b2…`.
 
 ## Optional refuse fixtures (2026-12-12)
 

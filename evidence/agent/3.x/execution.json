@@ -1,0 +1,1048 @@
+{
+  "id": "REPLACE_EXECUTION_ID",
+  "finished": true,
+  "mode": "manual",
+  "status": "success",
+  "createdAt": "2026-12-12T23:21:36.460Z",
+  "startedAt": "2026-12-12T23:21:36.466Z",
+  "stoppedAt": "2026-12-12T23:21:50.068Z",
+  "workflowId": "REPLACE_WORKFLOW_ID",
+  "data": {
+    "version": 1,
+    "startData": {
+      "triggerNodeType": "n8n-nodes-base.manualTrigger"
+    },
+    "resultData": {
+      "runData": {
+        "Manual Trigger": [
+          {
+            "startTime": 1797117696483,
+            "executionIndex": 0,
+            "source": [],
+            "hints": [],
+            "executionTime": 3,
+            "executionStatus": "success",
+            "data": {
+              "main": [
+                [
+                  {
+                    "json": {},
+                    "pairedItem": {
+                      "item": 0
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "OpenRouter Chat Model": [
+          {
+            "startTime": 1797117697155,
+            "executionTime": 1398,
+            "executionIndex": 2,
+            "executionStatus": "success",
+            "source": [
+              {
+                "previousNode": "AI Agent",
+                "previousNodeRun": 0
+              }
+            ],
+            "data": {
+              "ai_languageModel": [
+                [
+                  {
+                    "json": {
+                      "response": {
+                        "generations": [
+                          [
+                            {
+                              "text": "",
+                              "generationInfo": {
+                                "finish_reason": "tool_calls",
+                                "model_name": "openai/gpt-4o-mini"
+                              }
+                            }
+                          ]
+                        ]
+                      },
+                      "tokenUsage": {
+                        "completionTokens": 46,
+                        "promptTokens": 321,
+                        "totalTokens": 367
+                      }
+                    }
+                  }
+                ]
+              ]
+            },
+            "inputOverride": {
+              "ai_languageModel": [
+                [
+                  {
+                    "json": {
+                      "messages": [
+                        "Human: You are a Stellar Testnet agent. 1) Use the Stellar Get Account tool to read account GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS. 2) Use the Stellar Build Payment tool to build an unsigned native payment of 0.0001 XLM from GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS to GDY2OKTWQNRJWOCLD2WPDJHKZCPZFMPHRKGOS2FEZGHXDJNGCAPDFTRH with memo tip05-agent-3x and timeLimit 300. 3) Use the Stellar Signer SignSubmit tool to sign within policy and submit to Testnet Horizon, passing the unsigned transactionXdr from the build result. Then reply with the transaction hash only plus a short confirmation."
+                      ],
+                      "estimatedTokens": 215,
+                      "options": {
+                        "openai_api_key": "***",
+                        "model": "openai/gpt-4o-mini",
+                        "max_retries": 2,
+                        "configuration": {
+                          "baseURL": "https://openrouter.ai/api/v1",
+                          "fetchOptions": {
+                            "dispatcher": {
+                              "_events": {},
+                              "_eventsCount": 0
+                            }
+                          }
+                        },
+                        "model_kwargs": {}
+                      }
+                    }
+                  }
+                ]
+              ]
+            },
+            "metadata": {
+              "tracing": {
+                "gen_ai.operation.name": "chat",
+                "gen_ai.provider.name": "openrouter",
+                "gen_ai.request.model": "openai/gpt-4o-mini",
+                "gen_ai.response.model": "openai/gpt-4o-mini",
+                "gen_ai.usage.input_tokens": 321,
+                "gen_ai.usage.output_tokens": 46
+              },
+              "subRun": [
+                {
+                  "node": "OpenRouter Chat Model",
+                  "runIndex": 0
+                }
+              ]
+            }
+          },
+          {
+            "startTime": 1797117702145,
+            "executionTime": 2524,
+            "executionIndex": 6,
+            "executionStatus": "success",
+            "source": [
+              {
+                "previousNode": "AI Agent",
+                "previousNodeRun": 0
+              }
+            ],
+            "data": {
+              "ai_languageModel": [
+                [
+                  {
+                    "json": {
+                      "response": {
+                        "generations": [
+                          [
+                            {
+                              "text": "",
+                              "generationInfo": {
+                                "finish_reason": "tool_calls",
+                                "model_name": "openai/gpt-4o-mini"
+                              }
+                            }
+                          ]
+                        ]
+                      },
+                      "tokenUsage": {
+                        "completionTokens": 135,
+                        "promptTokens": 1511,
+                        "totalTokens": 1646
+                      }
+                    }
+                  }
+                ]
+              ]
+            },
+            "inputOverride": {
+              "ai_languageModel": [
+                [
+                  {
+                    "json": {
+                      "messages": [
+                        "Human: You are a Stellar Testnet agent. 1) Use the Stellar Get Account tool to read account GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS. 2) Use the Stellar Build Payment tool to build an unsigned native payment of 0.0001 XLM from GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS to GDY2OKTWQNRJWOCLD2WPDJHKZCPZFMPHRKGOS2FEZGHXDJNGCAPDFTRH with memo tip05-agent-3x and timeLimit 300. 3) Use the Stellar Signer SignSubmit tool to sign within policy and submit to Testnet Horizon, passing the unsigned transactionXdr from the build result. Then reply with the transaction hash only plus a short confirmation.\nAI: [{\"id\":\"call_WD5LBsqZQtBEyIIvcWZNQ2gO\",\"name\":\"Stellar_Get_Account\",\"args\":{},\"type\":\"tool_call\"}]\nTool: [{\"_links\":{\"self\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS\"},\"transactions\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/transactions{?cursor,limit,order}\",\"templated\":true},\"operations\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/operations{?cursor,limit,order}\",\"templated\":true},\"payments\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/payments{?cursor,limit,order}\",\"templated\":true},\"effects\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/effects{?cursor,limit,order}\",\"templated\":true},\"offers\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/offers{?cursor,limit,order}\",\"templated\":true},\"trades\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/trades{?cursor,limit,order}\",\"templated\":true},\"data\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/data/{key}\",\"templated\":true}},\"id\":\"GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS\",\"account_id\":\"GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS\",\"sequence\":\"26552999652360209\",\"sequence_ledger\":6218804,\"sequence_time\":\"1797117672\",\"subentry_count\":0,\"last_modified_ledger\":6218804,\"last_modified_time\":\"2026-12-12T23:21:12Z\",\"thresholds\":{\"low_threshold\":0,\"med_threshold\":0,\"high_threshold\":0},\"flags\":{\"auth_required\":false,\"auth_revocable\":false,\"auth_immutable\":false,\"auth_clawback_enabled\":false},\"balances\":[{\"balance\":\"9999.9981300\",\"buying_liabilities\":\"0.0000000\",\"selling_liabilities\":\"0.0000000\",\"asset_type\":\"native\"}],\"signers\":[{\"weight\":1,\"key\":\"GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS\",\"type\":\"ed25519_public_key\"}],\"data\":{},\"num_sponsoring\":0,\"num_sponsored\":0,\"paging_token\":\"GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS\"}]\nAI: [{\"id\":\"call_e1DZQSB1XlKM8E2JzMdvcV4T\",\"name\":\"Stellar_Build_Payment\",\"args\":{},\"type\":\"tool_call\"}]\nTool: [{\"transactionXdr\":\"AAAAAgAAAADk6kCt8qmBtOBQ2JJcYuozXz++SbmTFain1IAD4XuhxwAAAGQAXlXQAAAAEgAAAAEAAAAAax3WygAAAABrHdgyAAAAAQAAAA50aXAwNS1hZ2VudC0zeAAAAAAAAQAAAAAAAAABAAAAAPGnKnaDYps4Sx6s8aTqyJ+SseeKjOlopMmPcaWmEB4yAAAAAAAAAAAAAAPoAAAAAAAAAAA=\",\"hash\":\"5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb\",\"source\":\"GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS\",\"destination\":\"GDY2OKTWQNRJWOCLD2WPDJHKZCPZFMPHRKGOS2FEZGHXDJNGCAPDFTRH\",\"amount\":\"0.0001\",\"asset\":\"XLM\",\"fee\":\"100\",\"sequence\":\"26552999652360210\",\"memo\":\"tip05-agent-3x\",\"memoRequired\":false}]"
+                      ],
+                      "estimatedTokens": 1444,
+                      "options": {
+                        "openai_api_key": "***",
+                        "model": "openai/gpt-4o-mini",
+                        "max_retries": 2,
+                        "configuration": {
+                          "baseURL": "https://openrouter.ai/api/v1",
+                          "fetchOptions": {
+                            "dispatcher": {
+                              "_events": {},
+                              "_eventsCount": 0
+                            }
+                          }
+                        },
+                        "model_kwargs": {}
+                      }
+                    }
+                  }
+                ]
+              ]
+            },
+            "metadata": {
+              "tracing": {
+                "gen_ai.operation.name": "chat",
+                "gen_ai.provider.name": "openrouter",
+                "gen_ai.request.model": "openai/gpt-4o-mini",
+                "gen_ai.response.model": "openai/gpt-4o-mini",
+                "gen_ai.usage.input_tokens": 1511,
+                "gen_ai.usage.output_tokens": 135
+              },
+              "subRun": [
+                {
+                  "node": "OpenRouter Chat Model",
+                  "runIndex": 1
+                }
+              ]
+            }
+          },
+          {
+            "startTime": 1797117708147,
+            "executionTime": 1917,
+            "executionIndex": 9,
+            "executionStatus": "success",
+            "source": [
+              {
+                "previousNode": "AI Agent",
+                "previousNodeRun": 0
+              }
+            ],
+            "data": {
+              "ai_languageModel": [
+                [
+                  {
+                    "json": {
+                      "response": {
+                        "generations": [
+                          [
+                            {
+                              "text": "Transaction successfully submitted. Here is the transaction hash: **5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb**.",
+                              "generationInfo": {
+                                "finish_reason": "stop",
+                                "model_name": "openai/gpt-4o-mini"
+                              }
+                            }
+                          ]
+                        ]
+                      },
+                      "tokenUsage": {
+                        "completionTokens": 51,
+                        "promptTokens": 3289,
+                        "totalTokens": 3340
+                      }
+                    }
+                  }
+                ]
+              ]
+            },
+            "inputOverride": {
+              "ai_languageModel": [
+                [
+                  {
+                    "json": {
+                      "messages": [
+                        "Human: You are a Stellar Testnet agent. 1) Use the Stellar Get Account tool to read account GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS. 2) Use the Stellar Build Payment tool to build an unsigned native payment of 0.0001 XLM from GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS to GDY2OKTWQNRJWOCLD2WPDJHKZCPZFMPHRKGOS2FEZGHXDJNGCAPDFTRH with memo tip05-agent-3x and timeLimit 300. 3) Use the Stellar Signer SignSubmit tool to sign within policy and submit to Testnet Horizon, passing the unsigned transactionXdr from the build result. Then reply with the transaction hash only plus a short confirmation.\nAI: [{\"id\":\"call_WD5LBsqZQtBEyIIvcWZNQ2gO\",\"name\":\"Stellar_Get_Account\",\"args\":{},\"type\":\"tool_call\"}]\nTool: [{\"_links\":{\"self\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS\"},\"transactions\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/transactions{?cursor,limit,order}\",\"templated\":true},\"operations\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/operations{?cursor,limit,order}\",\"templated\":true},\"payments\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/payments{?cursor,limit,order}\",\"templated\":true},\"effects\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/effects{?cursor,limit,order}\",\"templated\":true},\"offers\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/offers{?cursor,limit,order}\",\"templated\":true},\"trades\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/trades{?cursor,limit,order}\",\"templated\":true},\"data\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/data/{key}\",\"templated\":true}},\"id\":\"GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS\",\"account_id\":\"GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS\",\"sequence\":\"26552999652360209\",\"sequence_ledger\":6218804,\"sequence_time\":\"1797117672\",\"subentry_count\":0,\"last_modified_ledger\":6218804,\"last_modified_time\":\"2026-12-12T23:21:12Z\",\"thresholds\":{\"low_threshold\":0,\"med_threshold\":0,\"high_threshold\":0},\"flags\":{\"auth_required\":false,\"auth_revocable\":false,\"auth_immutable\":false,\"auth_clawback_enabled\":false},\"balances\":[{\"balance\":\"9999.9981300\",\"buying_liabilities\":\"0.0000000\",\"selling_liabilities\":\"0.0000000\",\"asset_type\":\"native\"}],\"signers\":[{\"weight\":1,\"key\":\"GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS\",\"type\":\"ed25519_public_key\"}],\"data\":{},\"num_sponsoring\":0,\"num_sponsored\":0,\"paging_token\":\"GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS\"}]\nAI: [{\"id\":\"call_e1DZQSB1XlKM8E2JzMdvcV4T\",\"name\":\"Stellar_Build_Payment\",\"args\":{},\"type\":\"tool_call\"}]\nTool: [{\"transactionXdr\":\"AAAAAgAAAADk6kCt8qmBtOBQ2JJcYuozXz++SbmTFain1IAD4XuhxwAAAGQAXlXQAAAAEgAAAAEAAAAAax3WygAAAABrHdgyAAAAAQAAAA50aXAwNS1hZ2VudC0zeAAAAAAAAQAAAAAAAAABAAAAAPGnKnaDYps4Sx6s8aTqyJ+SseeKjOlopMmPcaWmEB4yAAAAAAAAAAAAAAPoAAAAAAAAAAA=\",\"hash\":\"5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb\",\"source\":\"GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS\",\"destination\":\"GDY2OKTWQNRJWOCLD2WPDJHKZCPZFMPHRKGOS2FEZGHXDJNGCAPDFTRH\",\"amount\":\"0.0001\",\"asset\":\"XLM\",\"fee\":\"100\",\"sequence\":\"26552999652360210\",\"memo\":\"tip05-agent-3x\",\"memoRequired\":false}]\nAI: [{\"id\":\"call_PeZIX5xeIP1uqoopGwpV8NEL\",\"name\":\"Stellar_Signer_SignSubmit\",\"args\":{\"transactionXdr\":\"AAAAAgAAAADk6kCt8qmBtOBQ2JJcYuozXz++SbmTFain1IAD4XuhxwAAAGQAXlXQAAAAEgAAAAEAAAAAax3WygAAAABrHdgyAAAAAQAAAA50aXAwNS1hZ2VudC0zeAAAAAAAAQAAAAAAAAABAAAAAPGnKnaDYps4Sx6s8aTqyJ+SseeKjOlopMmPcaWmEB4yAAAAAAAAAAAAAAPoAAAAAAAAAAA=\"},\"type\":\"tool_call\"}]\nTool: [{\"signedXdr\":\"AAAAAgAAAADk6kCt8qmBtOBQ2JJcYuozXz++SbmTFain1IAD4XuhxwAAAGQAXlXQAAAAEgAAAAEAAAAAax3WygAAAABrHdgyAAAAAQAAAA50aXAwNS1hZ2VudC0zeAAAAAAAAQAAAAAAAAABAAAAAPGnKnaDYps4Sx6s8aTqyJ+SseeKjOlopMmPcaWmEB4yAAAAAAAAAAAAAAPoAAAAAAAAAAHhe6HHAAAAQH7fQQ5oldmEKxJWEpjx0kDVaIkcbZYcloifu+SBrGihYCFmHDEYa97wjEnj8pyOj4wfB5XhJXubgDBaZm+1rQ8=\",\"hash\":\"5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb\",\"publicKey\":\"GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS\",\"source\":\"GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS\",\"fee\":\"100\",\"operationCount\":1,\"networkPassphrase\":\"Test SDF Network ; September 2015\",\"refused\":false,\"asTool\":true,\"submitted\":true,\"submit\":{\"submit\":{\"kind\":\"success\",\"statusCode\":200,\"body\":{\"memo\":\"tip05-agent-3x\",\"memo_bytes\":\"dGlwMDUtYWdlbnQtM3g=\",\"_links\":{\"self\":{\"href\":\"https://horizon-testnet.stellar.org/transactions/5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb\"},\"account\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS\"},\"ledger\":{\"href\":\"https://horizon-testnet.stellar.org/ledgers/6218811\"},\"operations\":{\"href\":\"https://horizon-testnet.stellar.org/transactions/5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb/operations{?cursor,limit,order}\",\"templated\":true},\"effects\":{\"href\":\"https://horizon-testnet.stellar.org/transactions/5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb/effects{?cursor,limit,order}\",\"templated\":true},\"precedes\":{\"href\":\"https://horizon-testnet.stellar.org/transactions?order=asc&cursor=26709589865041920\"},\"succeeds\":{\"href\":\"https://horizon-testnet.stellar.org/transactions?order=desc&cursor=26709589865041920\"},\"transaction\":{\"href\":\"https://horizon-testnet.stellar.org/transactions/5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb\"}},\"id\":\"5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb\",\"paging_token\":\"26709589865041920\",\"successful\":true,\"hash\":\"5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb\",\"ledger\":6218811,\"created_at\":\"2026-12-12T23:21:47Z\",\"source_account\":\"GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS\",\"source_account_sequence\":\"26552999652360210\",\"fee_account\":\"GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS\",\"fee_charged\":\"100\",\"max_fee\":\"100\",\"operation_count\":1,\"envelope_xdr\":\"AAAAAgAAAADk6kCt8qmBtOBQ2JJcYuozXz++SbmTFain1IAD4XuhxwAAAGQAXlXQAAAAEgAAAAEAAAAAax3WygAAAABrHdgyAAAAAQAAAA50aXAwNS1hZ2VudC0zeAAAAAAAAQAAAAAAAAABAAAAAPGnKnaDYps4Sx6s8aTqyJ+SseeKjOlopMmPcaWmEB4yAAAAAAAAAAAAAAPoAAAAAAAAAAHhe6HHAAAAQH7fQQ5oldmEKxJWEpjx0kDVaIkcbZYcloifu+SBrGihYCFmHDEYa97wjEnj8pyOj4wfB5XhJXubgDBaZm+1rQ8=\",\"result_xdr\":\"AAAAAAAAAGQAAAAAAAAAAQAAAAAAAAABAAAAAAAAAAA=\",\"fee_meta_xdr\":\"AAAAAgAAAAMAXuQ0AAAAAAAAAADk6kCt8qmBtOBQ2JJcYuozXz++SbmTFain1IAD4XuhxwAAABdIdp70AF5V0AAAABEAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAADAAAAAABe5DQAAAAAax3W6AAAAAAAAAABAF7kOwAAAAAAAAAA5OpArfKpgbTgUNiSXGLqM18/vkm5kxWop9SAA+F7occAAAAXSHaekABeVdAAAAARAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAwAAAAAAXuQ0AAAAAGsd1ugAAAAA\",\"memo_type\":\"text\",\"signatures\":[\"ft9BDmiV2YQrElYSmPHSQNVoiRxtlhyWiJ+75IGsaKFgIWYcMRhr3vCMSePynI6PjB8HleEle5uAMFpmb7WtDw==\"],\"preconditions\":{\"timebounds\":{\"min_time\":\"1797117642\",\"max_time\":\"1797118002\"}}},\"message\":\"Horizon submit success (HTTP 200)\",\"headers\":{\"date\":\"Sat, 12 Dec 2026 23:21:48 GMT\",\"content-type\":\"application/hal+json; charset=utf-8\",\"content-length\":\"1080\",\"connection\":\"close\",\"cache-control\":\"no-cache, no-store, max-age=0\",\"content-disposition\":\"inline\",\"vary\":\"Accept-Encoding\"}},\"derivedHash\":\"5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb\",\"envelopeHash\":\"5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb\",\"settled\":true}}]"
+                      ],
+                      "estimatedTokens": 3235,
+                      "options": {
+                        "openai_api_key": "***",
+                        "model": "openai/gpt-4o-mini",
+                        "max_retries": 2,
+                        "configuration": {
+                          "baseURL": "https://openrouter.ai/api/v1",
+                          "fetchOptions": {
+                            "dispatcher": {
+                              "_events": {},
+                              "_eventsCount": 0
+                            }
+                          }
+                        },
+                        "model_kwargs": {}
+                      }
+                    }
+                  }
+                ]
+              ]
+            },
+            "metadata": {
+              "tracing": {
+                "gen_ai.operation.name": "chat",
+                "gen_ai.provider.name": "openrouter",
+                "gen_ai.request.model": "openai/gpt-4o-mini",
+                "gen_ai.response.model": "openai/gpt-4o-mini",
+                "gen_ai.usage.input_tokens": 3289,
+                "gen_ai.usage.output_tokens": 51
+              },
+              "subRun": [
+                {
+                  "node": "OpenRouter Chat Model",
+                  "runIndex": 2
+                }
+              ]
+            }
+          }
+        ],
+        "Stellar_Get_Account": [
+          {
+            "inputOverride": {
+              "ai_tool": [
+                [
+                  {
+                    "json": {},
+                    "pairedItem": {
+                      "item": 0,
+                      "input": 0,
+                      "sourceOverwrite": {
+                        "previousNode": "Manual Trigger",
+                        "previousNodeOutput": 0,
+                        "previousNodeRun": 0
+                      }
+                    }
+                  }
+                ]
+              ]
+            },
+            "source": [
+              {
+                "previousNode": "AI Agent",
+                "previousNodeOutput": 0,
+                "previousNodeRun": 0
+              }
+            ],
+            "executionIndex": 3,
+            "executionTime": 850,
+            "startTime": 1797117698557,
+            "hints": [],
+            "metadata": {
+              "preserveSourceOverwrite": true,
+              "preservedSourceOverwrite": {
+                "previousNode": "Manual Trigger",
+                "previousNodeOutput": 0,
+                "previousNodeRun": 0
+              }
+            },
+            "executionStatus": "success",
+            "data": {
+              "ai_tool": [
+                [
+                  {
+                    "json": {
+                      "_links": {
+                        "self": {
+                          "href": "https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS"
+                        },
+                        "transactions": {
+                          "href": "https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/transactions{?cursor,limit,order}",
+                          "templated": true
+                        },
+                        "operations": {
+                          "href": "https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/operations{?cursor,limit,order}",
+                          "templated": true
+                        },
+                        "payments": {
+                          "href": "https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/payments{?cursor,limit,order}",
+                          "templated": true
+                        },
+                        "effects": {
+                          "href": "https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/effects{?cursor,limit,order}",
+                          "templated": true
+                        },
+                        "offers": {
+                          "href": "https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/offers{?cursor,limit,order}",
+                          "templated": true
+                        },
+                        "trades": {
+                          "href": "https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/trades{?cursor,limit,order}",
+                          "templated": true
+                        },
+                        "data": {
+                          "href": "https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/data/{key}",
+                          "templated": true
+                        }
+                      },
+                      "id": "GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS",
+                      "account_id": "GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS",
+                      "sequence": "26552999652360209",
+                      "sequence_ledger": 6218804,
+                      "sequence_time": "1797117672",
+                      "subentry_count": 0,
+                      "last_modified_ledger": 6218804,
+                      "last_modified_time": "2026-12-12T23:21:12Z",
+                      "thresholds": {
+                        "low_threshold": 0,
+                        "med_threshold": 0,
+                        "high_threshold": 0
+                      },
+                      "flags": {
+                        "auth_required": false,
+                        "auth_revocable": false,
+                        "auth_immutable": false,
+                        "auth_clawback_enabled": false
+                      },
+                      "balances": [
+                        {
+                          "balance": "9999.9981300",
+                          "buying_liabilities": "0.0000000",
+                          "selling_liabilities": "0.0000000",
+                          "asset_type": "native"
+                        }
+                      ],
+                      "signers": [
+                        {
+                          "weight": 1,
+                          "key": "GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS",
+                          "type": "ed25519_public_key"
+                        }
+                      ],
+                      "data": {},
+                      "num_sponsoring": 0,
+                      "num_sponsored": 0,
+                      "paging_token": "GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS"
+                    },
+                    "pairedItem": {
+                      "item": 0
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "Stellar_Build_Payment": [
+          {
+            "inputOverride": {
+              "ai_tool": [
+                [
+                  {
+                    "json": {},
+                    "pairedItem": {
+                      "item": 0,
+                      "input": 0,
+                      "sourceOverwrite": {
+                        "previousNode": "Manual Trigger",
+                        "previousNodeOutput": 0,
+                        "previousNodeRun": 0
+                      }
+                    }
+                  }
+                ]
+              ]
+            },
+            "source": [
+              {
+                "previousNode": "AI Agent",
+                "previousNodeOutput": 0,
+                "previousNodeRun": 0
+              }
+            ],
+            "executionIndex": 4,
+            "executionTime": 2722,
+            "startTime": 1797117699407,
+            "hints": [],
+            "metadata": {
+              "preserveSourceOverwrite": true,
+              "preservedSourceOverwrite": {
+                "previousNode": "Manual Trigger",
+                "previousNodeOutput": 0,
+                "previousNodeRun": 0
+              }
+            },
+            "executionStatus": "success",
+            "data": {
+              "ai_tool": [
+                [
+                  {
+                    "json": {
+                      "transactionXdr": "AAAAAgAAAADk6kCt8qmBtOBQ2JJcYuozXz++SbmTFain1IAD4XuhxwAAAGQAXlXQAAAAEgAAAAEAAAAAax3WygAAAABrHdgyAAAAAQAAAA50aXAwNS1hZ2VudC0zeAAAAAAAAQAAAAAAAAABAAAAAPGnKnaDYps4Sx6s8aTqyJ+SseeKjOlopMmPcaWmEB4yAAAAAAAAAAAAAAPoAAAAAAAAAAA=",
+                      "hash": "5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb",
+                      "source": "GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS",
+                      "destination": "GDY2OKTWQNRJWOCLD2WPDJHKZCPZFMPHRKGOS2FEZGHXDJNGCAPDFTRH",
+                      "amount": "0.0001",
+                      "asset": "XLM",
+                      "fee": "100",
+                      "sequence": "26552999652360210",
+                      "memo": "tip05-agent-3x",
+                      "memoRequired": false
+                    },
+                    "pairedItem": {
+                      "item": 0
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "Stellar_Signer_SignSubmit": [
+          {
+            "inputOverride": {
+              "ai_tool": [
+                [
+                  {
+                    "json": {
+                      "transactionXdr": "AAAAAgAAAADk6kCt8qmBtOBQ2JJcYuozXz++SbmTFain1IAD4XuhxwAAAGQAXlXQAAAAEgAAAAEAAAAAax3WygAAAABrHdgyAAAAAQAAAA50aXAwNS1hZ2VudC0zeAAAAAAAAQAAAAAAAAABAAAAAPGnKnaDYps4Sx6s8aTqyJ+SseeKjOlopMmPcaWmEB4yAAAAAAAAAAAAAAPoAAAAAAAAAAA="
+                    },
+                    "pairedItem": {
+                      "item": 0,
+                      "input": 0,
+                      "sourceOverwrite": {
+                        "previousNode": "Manual Trigger",
+                        "previousNodeOutput": 0,
+                        "previousNodeRun": 0
+                      }
+                    }
+                  }
+                ]
+              ]
+            },
+            "source": [
+              {
+                "previousNode": "AI Agent",
+                "previousNodeOutput": 0,
+                "previousNodeRun": 0
+              }
+            ],
+            "executionIndex": 7,
+            "executionTime": 3453,
+            "startTime": 1797117704670,
+            "hints": [],
+            "metadata": {
+              "preserveSourceOverwrite": true,
+              "preservedSourceOverwrite": {
+                "previousNode": "Manual Trigger",
+                "previousNodeOutput": 0,
+                "previousNodeRun": 0
+              }
+            },
+            "executionStatus": "success",
+            "data": {
+              "ai_tool": [
+                [
+                  {
+                    "json": {
+                      "signedXdr": "AAAAAgAAAADk6kCt8qmBtOBQ2JJcYuozXz++SbmTFain1IAD4XuhxwAAAGQAXlXQAAAAEgAAAAEAAAAAax3WygAAAABrHdgyAAAAAQAAAA50aXAwNS1hZ2VudC0zeAAAAAAAAQAAAAAAAAABAAAAAPGnKnaDYps4Sx6s8aTqyJ+SseeKjOlopMmPcaWmEB4yAAAAAAAAAAAAAAPoAAAAAAAAAAHhe6HHAAAAQH7fQQ5oldmEKxJWEpjx0kDVaIkcbZYcloifu+SBrGihYCFmHDEYa97wjEnj8pyOj4wfB5XhJXubgDBaZm+1rQ8=",
+                      "hash": "5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb",
+                      "publicKey": "GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS",
+                      "source": "GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS",
+                      "fee": "100",
+                      "operationCount": 1,
+                      "networkPassphrase": "Test SDF Network ; September 2015",
+                      "refused": false,
+                      "asTool": true,
+                      "submitted": true,
+                      "submit": {
+                        "submit": {
+                          "kind": "success",
+                          "statusCode": 200,
+                          "body": {
+                            "memo": "tip05-agent-3x",
+                            "memo_bytes": "dGlwMDUtYWdlbnQtM3g=",
+                            "_links": {
+                              "self": {
+                                "href": "https://horizon-testnet.stellar.org/transactions/5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb"
+                              },
+                              "account": {
+                                "href": "https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS"
+                              },
+                              "ledger": {
+                                "href": "https://horizon-testnet.stellar.org/ledgers/6218811"
+                              },
+                              "operations": {
+                                "href": "https://horizon-testnet.stellar.org/transactions/5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb/operations{?cursor,limit,order}",
+                                "templated": true
+                              },
+                              "effects": {
+                                "href": "https://horizon-testnet.stellar.org/transactions/5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb/effects{?cursor,limit,order}",
+                                "templated": true
+                              },
+                              "precedes": {
+                                "href": "https://horizon-testnet.stellar.org/transactions?order=asc&cursor=26709589865041920"
+                              },
+                              "succeeds": {
+                                "href": "https://horizon-testnet.stellar.org/transactions?order=desc&cursor=26709589865041920"
+                              },
+                              "transaction": {
+                                "href": "https://horizon-testnet.stellar.org/transactions/5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb"
+                              }
+                            },
+                            "id": "5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb",
+                            "paging_token": "26709589865041920",
+                            "successful": true,
+                            "hash": "5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb",
+                            "ledger": 6218811,
+                            "created_at": "2026-12-12T23:21:47Z",
+                            "source_account": "GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS",
+                            "source_account_sequence": "26552999652360210",
+                            "fee_account": "GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS",
+                            "fee_charged": "100",
+                            "max_fee": "100",
+                            "operation_count": 1,
+                            "envelope_xdr": "AAAAAgAAAADk6kCt8qmBtOBQ2JJcYuozXz++SbmTFain1IAD4XuhxwAAAGQAXlXQAAAAEgAAAAEAAAAAax3WygAAAABrHdgyAAAAAQAAAA50aXAwNS1hZ2VudC0zeAAAAAAAAQAAAAAAAAABAAAAAPGnKnaDYps4Sx6s8aTqyJ+SseeKjOlopMmPcaWmEB4yAAAAAAAAAAAAAAPoAAAAAAAAAAHhe6HHAAAAQH7fQQ5oldmEKxJWEpjx0kDVaIkcbZYcloifu+SBrGihYCFmHDEYa97wjEnj8pyOj4wfB5XhJXubgDBaZm+1rQ8=",
+                            "result_xdr": "AAAAAAAAAGQAAAAAAAAAAQAAAAAAAAABAAAAAAAAAAA=",
+                            "fee_meta_xdr": "AAAAAgAAAAMAXuQ0AAAAAAAAAADk6kCt8qmBtOBQ2JJcYuozXz++SbmTFain1IAD4XuhxwAAABdIdp70AF5V0AAAABEAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAADAAAAAABe5DQAAAAAax3W6AAAAAAAAAABAF7kOwAAAAAAAAAA5OpArfKpgbTgUNiSXGLqM18/vkm5kxWop9SAA+F7occAAAAXSHaekABeVdAAAAARAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAwAAAAAAXuQ0AAAAAGsd1ugAAAAA",
+                            "memo_type": "text",
+                            "signatures": [
+                              "ft9BDmiV2YQrElYSmPHSQNVoiRxtlhyWiJ+75IGsaKFgIWYcMRhr3vCMSePynI6PjB8HleEle5uAMFpmb7WtDw=="
+                            ],
+                            "preconditions": {
+                              "timebounds": {
+                                "min_time": "1797117642",
+                                "max_time": "1797118002"
+                              }
+                            }
+                          },
+                          "message": "Horizon submit success (HTTP 200)",
+                          "headers": {
+                            "date": "Sat, 12 Dec 2026 23:21:48 GMT",
+                            "content-type": "application/hal+json; charset=utf-8",
+                            "content-length": "1080",
+                            "connection": "close",
+                            "cache-control": "no-cache, no-store, max-age=0",
+                            "content-disposition": "inline",
+                            "vary": "Accept-Encoding"
+                          }
+                        },
+                        "derivedHash": "5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb",
+                        "envelopeHash": "5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb",
+                        "settled": true
+                      }
+                    },
+                    "pairedItem": {
+                      "item": 0
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "AI Agent": [
+          {
+            "startTime": 1797117708123,
+            "executionIndex": 8,
+            "source": [
+              {
+                "previousNode": "Manual Trigger",
+                "previousNodeOutput": 0,
+                "previousNodeRun": 0
+              }
+            ],
+            "hints": [],
+            "executionTime": 1944,
+            "metadata": {
+              "nodeWasResumed": true,
+              "subNodeExecutionData": {
+                "actions": [
+                  {
+                    "action": {
+                      "actionType": "ExecutionNodeAction",
+                      "nodeName": "Stellar_Signer_SignSubmit",
+                      "input": {
+                        "transactionXdr": "AAAAAgAAAADk6kCt8qmBtOBQ2JJcYuozXz++SbmTFain1IAD4XuhxwAAAGQAXlXQAAAAEgAAAAEAAAAAax3WygAAAABrHdgyAAAAAQAAAA50aXAwNS1hZ2VudC0zeAAAAAAAAQAAAAAAAAABAAAAAPGnKnaDYps4Sx6s8aTqyJ+SseeKjOlopMmPcaWmEB4yAAAAAAAAAAAAAAPoAAAAAAAAAAA="
+                      },
+                      "type": "ai_tool",
+                      "id": "call_PeZIX5xeIP1uqoopGwpV8NEL",
+                      "metadata": {
+                        "itemIndex": 0,
+                        "toolName": "Stellar_Signer_SignSubmit"
+                      }
+                    },
+                    "nodeName": "Stellar_Signer_SignSubmit",
+                    "runIndex": 0
+                  }
+                ],
+                "metadata": {
+                  "previousRequests": [
+                    {
+                      "action": {
+                        "tool": "Stellar_Get_Account",
+                        "toolInput": {},
+                        "log": "Calling Stellar_Get_Account",
+                        "messageLog": [
+                          {
+                            "lc": 1,
+                            "type": "constructor",
+                            "id": [
+                              "langchain_core",
+                              "messages",
+                              "AIMessage"
+                            ],
+                            "kwargs": {
+                              "content": [],
+                              "tool_calls": [
+                                {
+                                  "id": "call_WD5LBsqZQtBEyIIvcWZNQ2gO",
+                                  "name": "Stellar_Get_Account",
+                                  "args": {},
+                                  "type": "tool_call"
+                                }
+                              ],
+                              "invalid_tool_calls": [],
+                              "additional_kwargs": {},
+                              "response_metadata": {}
+                            }
+                          }
+                        ],
+                        "toolCallId": "call_WD5LBsqZQtBEyIIvcWZNQ2gO",
+                        "type": "tool_call"
+                      },
+                      "observation": "[{\"_links\":{\"self\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS\"},\"transactions\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/transactions{?cursor,limit,order}\",\"templated\":true},\"operations\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/operations{?cursor,limit,order}\",\"templated\":true},\"payments\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/payments{?cursor,limit,order}\",\"templated\":true},\"effects\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/effects{?cursor,limit,order}\",\"templated\":true},\"offers\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/offers{?cursor,limit,order}\",\"templated\":true},\"trades\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/trades{?cursor,limit,order}\",\"templated\":true},\"data\":{\"href\":\"https://horizon-testnet.stellar.org/accounts/GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS/data/{key}\",\"templated\":true}},\"id\":\"GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS\",\"account_id\":\"GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS\",\"sequence\":\"26552999652360209\",\"sequence_ledger\":6218804,\"sequence_time\":\"1797117672\",\"subentry_count\":0,\"last_modified_ledger\":6218804,\"last_modified_time\":\"2026-12-12T23:21:12Z\",\"thresholds\":{\"low_threshold\":0,\"med_threshold\":0,\"high_threshold\":0},\"flags\":{\"auth_required\":false,\"auth_revocable\":false,\"auth_immutable\":false,\"auth_clawback_enabled\":false},\"balances\":[{\"balance\":\"9999.9981300\",\"buying_liabilities\":\"0.0000000\",\"selling_liabilities\":\"0.0000000\",\"asset_type\":\"native\"}],\"signers\":[{\"weight\":1,\"key\":\"GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS\",\"type\":\"ed25519_public_key\"}],\"data\":{},\"num_sponsoring\":0,\"num_sponsored\":0,\"paging_token\":\"GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS\"}]",
+                      "itemIndex": 0
+                    },
+                    {
+                      "action": {
+                        "tool": "Stellar_Build_Payment",
+                        "toolInput": {},
+                        "log": "Calling Stellar_Build_Payment",
+                        "messageLog": [
+                          {
+                            "lc": 1,
+                            "type": "constructor",
+                            "id": [
+                              "langchain_core",
+                              "messages",
+                              "AIMessage"
+                            ],
+                            "kwargs": {
+                              "content": [],
+                              "tool_calls": [
+                                {
+                                  "id": "call_e1DZQSB1XlKM8E2JzMdvcV4T",
+                                  "name": "Stellar_Build_Payment",
+                                  "args": {},
+                                  "type": "tool_call"
+                                }
+                              ],
+                              "invalid_tool_calls": [],
+                              "additional_kwargs": {},
+                              "response_metadata": {}
+                            }
+                          }
+                        ],
+                        "toolCallId": "call_e1DZQSB1XlKM8E2JzMdvcV4T",
+                        "type": "tool_call"
+                      },
+                      "observation": "[{\"transactionXdr\":\"AAAAAgAAAADk6kCt8qmBtOBQ2JJcYuozXz++SbmTFain1IAD4XuhxwAAAGQAXlXQAAAAEgAAAAEAAAAAax3WygAAAABrHdgyAAAAAQAAAA50aXAwNS1hZ2VudC0zeAAAAAAAAQAAAAAAAAABAAAAAPGnKnaDYps4Sx6s8aTqyJ+SseeKjOlopMmPcaWmEB4yAAAAAAAAAAAAAAPoAAAAAAAAAAA=\",\"hash\":\"5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb\",\"source\":\"GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS\",\"destination\":\"GDY2OKTWQNRJWOCLD2WPDJHKZCPZFMPHRKGOS2FEZGHXDJNGCAPDFTRH\",\"amount\":\"0.0001\",\"asset\":\"XLM\",\"fee\":\"100\",\"sequence\":\"26552999652360210\",\"memo\":\"tip05-agent-3x\",\"memoRequired\":false}]",
+                      "itemIndex": 0
+                    }
+                  ],
+                  "itemIndex": 0,
+                  "iterationCount": 2
+                }
+              },
+              "tracing": {
+                "llm.tokens.in": 3289,
+                "llm.tokens.out": 51,
+                "llm.tokens.total": 3340,
+                "llm.tokens.estimated": false,
+                "ai.agent.version": "v3",
+                "ai.agent.streaming.enabled": true,
+                "ai.agent.items.total": 1,
+                "ai.agent.items.failed": 0,
+                "ai.agent.tool_calls.requested": 0,
+                "ai.agent.tool_calls.completed": 1,
+                "ai.agent.iteration.count": 0,
+                "ai.agent.memory.loads": 0,
+                "ai.agent.memory.saves": 0,
+                "ai.agent.execution.succeeded": true
+              }
+            },
+            "executionStatus": "success",
+            "data": {
+              "main": [
+                [
+                  {
+                    "json": {
+                      "output": "Transaction successfully submitted. Here is the transaction hash: **5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb**."
+                    },
+                    "pairedItem": {
+                      "item": 0
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "lastNodeExecuted": "AI Agent",
+      "metadata": {
+        "response_ai_agent": "Transaction successfully submitted. Here is the transaction hash: **5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb**."
+      }
+    },
+    "executionData": {
+      "contextData": {},
+      "nodeExecutionStack": [],
+      "metadata": {
+        "OpenRouter Chat Model": [
+          {
+            "subRun": [
+              {
+                "node": "OpenRouter Chat Model",
+                "runIndex": 0
+              }
+            ]
+          },
+          {
+            "subRun": [
+              {
+                "node": "OpenRouter Chat Model",
+                "runIndex": 1
+              }
+            ]
+          },
+          {
+            "subRun": [
+              {
+                "node": "OpenRouter Chat Model",
+                "runIndex": 2
+              }
+            ]
+          }
+        ]
+      },
+      "waitingExecution": {},
+      "waitingExecutionSource": {},
+      "runtimeData": {
+        "version": 1,
+        "establishedAt": 1797117696476,
+        "source": "manual",
+        "triggerNode": {
+          "name": "Manual Trigger",
+          "type": "n8n-nodes-base.manualTrigger"
+        },
+        "redaction": {
+          "version": 2,
+          "production": false,
+          "manual": false
+        },
+        "credentials": "IZmPetgWvIpwcPvw:AayaYSqjGuOvYCpHRgqkP0bvTxsrKhS8ZerQJAI1sLqLvo71z86iqhC9+wV3RQGbictVD9on/pgoKUiGtsVEqwRSM1jpd9Ro2uUC+t8rW20is4Ncfh79cAemKRcbpNER/by8us2FofAjWyx7rq2Cy3Op9cLS2tCwfBtiQVZKl42iovP2zpCvdTPhQNAv7Jzs9wglknydNinSFVXa4VcQkwNJ68LR9wurBf0s6uymUZ4Bi/R9zgFAkf9QAk9M/ZeV0X1tfdLOHzqyrWpXdyxvtkCx07tYYizwIaDYXYvkZ6HOM6qD9YD2RZe/AYjmiGTtWdbfhFbI6oGHK77Q02ksg4HoVFTMo+b0fj+F7AuxNgdEOzJX4CySG0I2+qVnPBGrhda3vDs7dag9Ml8Zt4vfeKUyX7wUkz9i+XiltCoWz+kNVnT3VsRVBmn3PAUPMQbR25U9lJbfFCu1Rh6RZAkNaqPx5C71OFouEoHSokGaM1EqvufkYapRifCh"
+      }
+    },
+    "resumeToken": "23bdaa237ad43428f2c6aaa418d9a777f1dbe7a51ccac8968d4b352486a70449"
+  },
+  "workflowData": {
+    "id": "h1jwZ0FW2yuOiXWE",
+    "name": "Tip05 Agent CoA OpenRouter (3.x)",
+    "nodes": [
+      {
+        "parameters": {
+          "notice": ""
+        },
+        "id": "manual-1",
+        "name": "Manual Trigger",
+        "type": "n8n-nodes-base.manualTrigger",
+        "typeVersion": 1,
+        "position": [
+          0,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "promptType": "define",
+          "text": "You are a Stellar Testnet agent. 1) Use the Stellar Get Account tool to read account GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS. 2) Use the Stellar Build Payment tool to build an unsigned native payment of 0.0001 XLM from GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS to GDY2OKTWQNRJWOCLD2WPDJHKZCPZFMPHRKGOS2FEZGHXDJNGCAPDFTRH with memo tip05-agent-3x and timeLimit 300. 3) Use the Stellar Signer SignSubmit tool to sign within policy and submit to Testnet Horizon, passing the unsigned transactionXdr from the build result. Then reply with the transaction hash only plus a short confirmation.",
+          "hasOutputParser": false,
+          "needsFallback": false,
+          "options": {
+            "maxIterations": 8
+          }
+        },
+        "id": "agent-1",
+        "name": "AI Agent",
+        "type": "@n8n/n8n-nodes-langchain.agent",
+        "typeVersion": 3.1,
+        "position": [
+          320,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "notice": "",
+          "model": "openai/gpt-4o-mini",
+          "options": {}
+        },
+        "id": "llm-1",
+        "name": "OpenRouter Chat Model",
+        "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+        "typeVersion": 1,
+        "position": [
+          200,
+          220
+        ],
+        "credentials": {
+          "openRouterApi": {
+            "id": "REPLACE_OPENROUTER_CREDENTIAL_ID",
+            "name": "OpenRouter (REPLACE)"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "descriptionType": "auto",
+          "resource": "account",
+          "operation": "getAccount",
+          "accountId": "GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS"
+        },
+        "id": "tool-get-1",
+        "name": "Stellar_Get_Account",
+        "type": "CUSTOM.stellarTool",
+        "typeVersion": 1,
+        "position": [
+          480,
+          220
+        ],
+        "credentials": {
+          "stellarApi": {
+            "id": "REPLACE_STELLAR_API_CREDENTIAL_ID",
+            "name": "Stellar API Testnet (REPLACE)"
+          }
+        },
+        "rewireOutputLogTo": "ai_tool"
+      },
+      {
+        "parameters": {
+          "descriptionType": "auto",
+          "resource": "payment",
+          "operation": "buildPayment",
+          "sourceAccount": "GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS",
+          "destination": "GDY2OKTWQNRJWOCLD2WPDJHKZCPZFMPHRKGOS2FEZGHXDJNGCAPDFTRH",
+          "amount": "0.0001",
+          "assetCode": "",
+          "assetIssuer": "",
+          "memo": "tip05-agent-3x",
+          "timeLimit": 300
+        },
+        "id": "tool-build-1",
+        "name": "Stellar_Build_Payment",
+        "type": "CUSTOM.stellarTool",
+        "typeVersion": 1,
+        "position": [
+          680,
+          220
+        ],
+        "credentials": {
+          "stellarApi": {
+            "id": "REPLACE_STELLAR_API_CREDENTIAL_ID",
+            "name": "Stellar API Testnet (REPLACE)"
+          }
+        },
+        "rewireOutputLogTo": "ai_tool"
+      },
+      {
+        "parameters": {
+          "descriptionType": "auto",
+          "operation": "sign",
+          "transactionXdr": "={{ $fromAI('transactionXdr', 'Unsigned transaction XDR from build tool', 'string') }}",
+          "submit": true
+        },
+        "id": "tool-sign-1",
+        "name": "Stellar_Signer_SignSubmit",
+        "type": "CUSTOM.stellarSignerTool",
+        "typeVersion": 1,
+        "position": [
+          880,
+          220
+        ],
+        "credentials": {
+          "stellarWalletApi": {
+            "id": "REPLACE_STELLAR_WALLET_CREDENTIAL_ID",
+            "name": "Stellar Wallet Testnet (REPLACE)"
+          }
+        },
+        "rewireOutputLogTo": "ai_tool"
+      }
+    ],
+    "connections": {
+      "Manual Trigger": {
+        "main": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "OpenRouter Chat Model": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Stellar_Get_Account": {
+        "ai_tool": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "ai_tool",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Stellar_Build_Payment": {
+        "ai_tool": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "ai_tool",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Stellar_Signer_SignSubmit": {
+        "ai_tool": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "ai_tool",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1"
+    },
+    "nodeGroups": []
+  },
+  "meta": {
+    "instaward": {
+      "label": "tip-candidate",
+      "channel": "3.x",
+      "installMethod": "spike-local-tarball-N8N_CUSTOM_EXTENSIONS",
+      "packageVersion": "0.0.5",
+      "tipSha": "f2af9b59075769fac667b5c3f74c808d7903f51c",
+      "tarballSha256": "95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8",
+      "agentTypeVersion": 3.1,
+      "llmProvider": "OpenRouter",
+      "llmModel": "openai/gpt-4o-mini",
+      "containsSecrets": false,
+      "publicKey": "GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS",
+      "destination": "GDY2OKTWQNRJWOCLD2WPDJHKZCPZFMPHRKGOS2FEZGHXDJNGCAPDFTRH",
+      "txHash": "5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb",
+      "note": "Sanitized reimportable Agent CoA. Full XDR kept; secrets/credential ids replaced."
+    }
+  }
+}

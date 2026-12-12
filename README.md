@@ -8,14 +8,14 @@ Community nodes for [Stellar](https://stellar.org/) on [n8n](https://n8n.io/): *
 
 ## Testnet transactions
 
-Four successful Horizon Testnet payments (2026-12-12) on clean n8n with `@elitelephant/n8n-nodes-stellar@0.0.4` from the npm registry (community-packages install; not a custom-extensions path). Not Mainnet. Tip vs registry detail: `EVIDENCE.md`.
+Registry `0.0.4` Sign+Submit hashes below (2026-12-12, community-packages). Tip-candidate **0.0.5** Agent CoA (real OpenRouter model, both channels) lives in `EVIDENCE.md` / `evidence/agent/` — not these demoted stub Agent rows. Not Mainnet.
 
 | Path | n8n | Hash | Explorer |
 |---|---|---|---|
 | Sign+Submit | 2.50.9 | `f7b678c50e06f5bf8c67095f3bc6997ba3fc23c23c2ec49c561a216af2e59efa` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/f7b678c50e06f5bf8c67095f3bc6997ba3fc23c23c2ec49c561a216af2e59efa) |
-| Agent | 2.50.9 | `3a231fdd355c31e1bff0da5111ae664ff070e11271425625031b8bb876b56fce` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/3a231fdd355c31e1bff0da5111ae664ff070e11271425625031b8bb876b56fce) |
+| Agent (stub; demoted) | 2.50.9 | `3a231fdd355c31e1bff0da5111ae664ff070e11271425625031b8bb876b56fce` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/3a231fdd355c31e1bff0da5111ae664ff070e11271425625031b8bb876b56fce) |
 | Sign+Submit | 3.5.5 | `9d716318f7168e2af6639986b917646deece24c4237ae7fd14113dc7d66c1077` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/9d716318f7168e2af6639986b917646deece24c4237ae7fd14113dc7d66c1077) |
-| Agent | 3.5.5 | `7f23f137bc182473640a2d3a2913accf154b4350d7fd202ad267cf2d97c31541` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/7f23f137bc182473640a2d3a2913accf154b4350d7fd202ad267cf2d97c31541) |
+| Agent (stub; demoted) | 3.5.5 | `7f23f137bc182473640a2d3a2913accf154b4350d7fd202ad267cf2d97c31541` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/7f23f137bc182473640a2d3a2913accf154b4350d7fd202ad267cf2d97c31541) |
 
 ## Install
 

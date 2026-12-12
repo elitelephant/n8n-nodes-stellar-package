@@ -52,21 +52,31 @@ Tip SHAs: core every-ops rows were packed from `a5b21b25a67cb6601a8876f0fe3ef3e3
 
 Explorer (Testnet): `https://stellar.expert/explorer/testnet/tx/<hash>` for each hash above. Refuse rows have no payment hash (Sign blocked before signature / submit).
 
+### Agent CoA on tip-pack (WS5 — real OpenRouter)
+
+Local tip pack (`spike-local-tarball-N8N_CUSTOM_EXTENSIONS`), `@elitelephant/n8n-nodes-stellar@0.0.5`, tip SHA `f2af9b59075769fac667b5c3f74c808d7903f51c`, tarball sha256 `95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8`. Real LLM via **OpenRouter** model `openai/gpt-4o-mini` (no stub/mock-llm). Agent used Stellar + Signer tools → Build / Sign / Submit on Testnet within policy. Label: **tip-candidate** — not npm-registry PASS.
+
+| Channel | n8n | Hash | In-repo evidence |
+|---|---|---|---|
+| 2.x | 2.50.9 | `75f5f8ba268c90b5ced3f16d65499b0a7a28a8620b4a89ca5540eb49a9f475d0` | [`evidence/agent/2.x/`](evidence/agent/2.x/) (`workflow.json` + `execution.json`, `REPLACE_*` placeholders) |
+| 3.x | 3.5.5 | `5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb` | [`evidence/agent/3.x/`](evidence/agent/3.x/) (`workflow.json` + `execution.json`, `REPLACE_*` placeholders) |
+
+Explorer: `https://stellar.expert/explorer/testnet/tx/<hash>`. Horizon Testnet confirmed `successful=true` for both hashes (2026-12-12).
+
 ### Out of this matrix
 
-- **Agent real CoA on tip-pack:** **Not yet** (WS5 blocked — needs LLM key from Santiago). Prior Agent hashes below are npm `0.0.4` stub only — **not** tip CoA.
 - **Mainnet:** **Not done**.
 
 ## Prior registry Testnet (npm `0.0.4` only — demoted)
 
-Four Horizon Testnet payments (2026-12-12) on clean n8n with `@elitelephant/n8n-nodes-stellar@0.0.4` via community-packages (**not** tip-pack). Kept for history. The two **Agent** rows are **stub / prior-registry only** — they are **not** Certificate of Authenticity for tip `0.0.5` and do not close WS5.
+Four Horizon Testnet payments (2026-12-12) on clean n8n with `@elitelephant/n8n-nodes-stellar@0.0.4` via community-packages (**not** tip-pack). Kept for history. The two **Agent** rows below are **stub / prior-registry only** — demoted; tip `0.0.5` Agent CoA is the OpenRouter section above.
 
 | Path | n8n | Hash | Explorer |
 |---|---|---|---|
 | Sign+Submit | 2.50.9 | `f7b678c50e06f5bf8c67095f3bc6997ba3fc23c23c2ec49c561a216af2e59efa` | https://stellar.expert/explorer/testnet/tx/f7b678c50e06f5bf8c67095f3bc6997ba3fc23c23c2ec49c561a216af2e59efa |
-| Agent (stub; not tip CoA) | 2.50.9 | `3a231fdd355c31e1bff0da5111ae664ff070e11271425625031b8bb876b56fce` | https://stellar.expert/explorer/testnet/tx/3a231fdd355c31e1bff0da5111ae664ff070e11271425625031b8bb876b56fce |
+| Agent (stub; demoted — not tip CoA) | 2.50.9 | `3a231fdd355c31e1bff0da5111ae664ff070e11271425625031b8bb876b56fce` | https://stellar.expert/explorer/testnet/tx/3a231fdd355c31e1bff0da5111ae664ff070e11271425625031b8bb876b56fce |
 | Sign+Submit | 3.5.5 | `9d716318f7168e2af6639986b917646deece24c4237ae7fd14113dc7d66c1077` | https://stellar.expert/explorer/testnet/tx/9d716318f7168e2af6639986b917646deece24c4237ae7fd14113dc7d66c1077 |
-| Agent (stub; not tip CoA) | 3.5.5 | `7f23f137bc182473640a2d3a2913accf154b4350d7fd202ad267cf2d97c31541` | https://stellar.expert/explorer/testnet/tx/7f23f137bc182473640a2d3a2913accf154b4350d7fd202ad267cf2d97c31541 |
+| Agent (stub; demoted — not tip CoA) | 3.5.5 | `7f23f137bc182473640a2d3a2913accf154b4350d7fd202ad267cf2d97c31541` | https://stellar.expert/explorer/testnet/tx/7f23f137bc182473640a2d3a2913accf154b4350d7fd202ad267cf2d97c31541 |
 
 **Earlier exploratory set (2026-12-10, local tarball spike — not registry):** older local spike hashes without the `npm-registry` suffix. Do not treat those as “from npm”.
 
@@ -79,14 +89,14 @@ Four Horizon Testnet payments (2026-12-12) on clean n8n with `@elitelephant/n8n-
 | Payment › Build (unsigned XDR; XLM + issued) | Present; suite + tip-candidate every-ops (2.x + 3.x). |
 | Signer refuse without a complete policy + English *why* | Present; suite + tip-candidate every-ops (2.x + 3.x). Fixture `test/fixtures/signer-refuse-execution.json` is a sanitized CI shape from prior registry `0.0.4` Agent-tool refuse — not tip CoA. |
 | Signer Sign within policy (+ optional submit) | Present; suite + tip-candidate every-ops (2.x + 3.x). |
-| `usableAsTool` Stellar + Signer; Trigger outside | Present in node defs; asserted by `check:controls` and the suite. Live Agent tools on tip-pack: **Not yet** (WS5). Prior Agent hashes above are npm `0.0.4` stub only. |
+| `usableAsTool` Stellar + Signer; Trigger outside | Present in node defs; asserted by `check:controls` and the suite. Live Agent tools on tip-pack: **PASS** (WS5 OpenRouter `openai/gpt-4o-mini`, both channels). Prior npm `0.0.4` Agent hashes remain stub/demoted. |
 | Suite: lint → build → check:xdr → check:controls → test → scan | Passes on tip when `npm run ci` is run (local tip includes remediation tests; local scan still lists skippedChecks: provenance, source). |
 | Provenance publish from GHA | **0.0.3** and **0.0.4** as above |
 | Every-operations matrix on tip-pack (2.x + 3.x) | **tip-candidate PASS** for exercised ops including SEP-29 / StrictSend-path / source refuses — see table above and `evidence/every-ops-matrix.md`. Not registry PASS. |
-| Agent real CoA on tip-pack (in-repo workflow + execution) | **Not yet** (WS5 blocked). |
+| Agent real CoA on tip-pack (in-repo workflow + execution) | **tip-candidate PASS** both channels — `evidence/agent/{2.x,3.x}/`. Not registry PASS. |
 | Clean n8n QA (2.x + 3.x) + Agent Testnet **from npm** | Registry install recorded for **`0.0.4`** only (demoted stub Agent rows). Tip `0.0.5` not published. |
 | Mainnet public payment + hash | **Not done** |
-| Tag **0.1.0** / D2 milestone complete | **Not claimed** (Mainnet open; tip Agent CoA open) |
+| Tag **0.1.0** / D2 milestone complete | **Not claimed** (Mainnet still open) |
 
 ## Packaging checks
 
@@ -108,6 +118,6 @@ Four Horizon Testnet payments (2026-12-12) on clean n8n with `@elitelephant/n8n-
 | **0.0.2** | Published without provenance (no runtime `dependencies` field; does not sign) |
 | **0.0.3** | Build + Sign + refuse; first GHA provenance publish |
 | **0.0.4** | Registry honesty cut (status no longer denied on npm README) |
-| **0.0.5** | Tip remediation candidate: Signer/Build remediation + docs scrub + tip-candidate every-ops matrix (including SEP-29 / StrictSend / source refuses on 2.x + 3.x); Agent CoA and Mainnet still open; **not published yet** |
+| **0.0.5** | Tip remediation candidate: Signer/Build remediation + docs scrub + tip-candidate every-ops (incl. optional refuses) + tip-candidate Agent CoA (OpenRouter real model, 2.x + 3.x); Mainnet still open; **not published yet** |
 | **0.1.0** | D2 milestone (only when agreed criteria are met) |
 | **0.2.0** | Later milestone |

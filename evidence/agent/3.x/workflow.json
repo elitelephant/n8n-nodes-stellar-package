@@ -1,0 +1,203 @@
+{
+  "name": "Tip05 Agent CoA OpenRouter (3.x)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-1",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "You are a Stellar Testnet agent. 1) Use the Stellar Get Account tool to read account GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS. 2) Use the Stellar Build Payment tool to build an unsigned native payment of 0.0001 XLM from GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS to GDY2OKTWQNRJWOCLD2WPDJHKZCPZFMPHRKGOS2FEZGHXDJNGCAPDFTRH with memo tip05-agent-3x and timeLimit 300. 3) Use the Stellar Signer SignSubmit tool to sign within policy and submit to Testnet Horizon, passing the unsigned transactionXdr from the build result. Then reply with the transaction hash only plus a short confirmation.",
+        "options": {
+          "maxIterations": 8
+        }
+      },
+      "id": "agent-1",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-4o-mini",
+        "options": {}
+      },
+      "id": "llm-1",
+      "name": "OpenRouter Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        200,
+        220
+      ],
+      "credentials": {
+        "openRouterApi": {
+          "id": "REPLACE_OPENROUTER_CREDENTIAL_ID",
+          "name": "OpenRouter (REPLACE)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "auto",
+        "resource": "account",
+        "operation": "getAccount",
+        "accountId": "GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS"
+      },
+      "id": "tool-get-1",
+      "name": "Stellar_Get_Account",
+      "type": "CUSTOM.stellarTool",
+      "typeVersion": 1,
+      "position": [
+        480,
+        220
+      ],
+      "credentials": {
+        "stellarApi": {
+          "id": "REPLACE_STELLAR_API_CREDENTIAL_ID",
+          "name": "Stellar API Testnet (REPLACE)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "auto",
+        "resource": "payment",
+        "operation": "buildPayment",
+        "sourceAccount": "GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS",
+        "destination": "GDY2OKTWQNRJWOCLD2WPDJHKZCPZFMPHRKGOS2FEZGHXDJNGCAPDFTRH",
+        "amount": "0.0001",
+        "assetCode": "",
+        "assetIssuer": "",
+        "memo": "tip05-agent-3x",
+        "timeLimit": 300
+      },
+      "id": "tool-build-1",
+      "name": "Stellar_Build_Payment",
+      "type": "CUSTOM.stellarTool",
+      "typeVersion": 1,
+      "position": [
+        680,
+        220
+      ],
+      "credentials": {
+        "stellarApi": {
+          "id": "REPLACE_STELLAR_API_CREDENTIAL_ID",
+          "name": "Stellar API Testnet (REPLACE)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "auto",
+        "operation": "sign",
+        "transactionXdr": "={{ $fromAI('transactionXdr', 'Unsigned transaction XDR from build tool', 'string') }}",
+        "submit": true
+      },
+      "id": "tool-sign-1",
+      "name": "Stellar_Signer_SignSubmit",
+      "type": "CUSTOM.stellarSignerTool",
+      "typeVersion": 1,
+      "position": [
+        880,
+        220
+      ],
+      "credentials": {
+        "stellarWalletApi": {
+          "id": "REPLACE_STELLAR_WALLET_CREDENTIAL_ID",
+          "name": "Stellar Wallet Testnet (REPLACE)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stellar_Get_Account": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stellar_Build_Payment": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stellar_Signer_SignSubmit": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "instaward": {
+      "label": "tip-candidate",
+      "channel": "3.x",
+      "installMethod": "spike-local-tarball-N8N_CUSTOM_EXTENSIONS",
+      "packageVersion": "0.0.5",
+      "tipSha": "f2af9b59075769fac667b5c3f74c808d7903f51c",
+      "tarballSha256": "95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8",
+      "agentTypeVersion": 3.1,
+      "llmProvider": "OpenRouter",
+      "llmModel": "openai/gpt-4o-mini",
+      "containsSecrets": false,
+      "publicKey": "GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS",
+      "destination": "GDY2OKTWQNRJWOCLD2WPDJHKZCPZFMPHRKGOS2FEZGHXDJNGCAPDFTRH",
+      "txHash": "5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb",
+      "sowNote": "Public reimportable Agent CoA for tip-candidate 0.0.5. Secrets via REPLACE_* only."
+    }
+  }
+}
