@@ -31,7 +31,7 @@ export class Stellar implements INodeType {
 		defaultVersion: 2,
 		subtitle: '={{$parameter["operation"]}}',
 		description:
-			'Read Stellar accounts/payments and build unsigned payment XDR through n8n httpRequest',
+			'Read Stellar accounts and payments, and build unsigned payment transactions',
 		defaults: {
 			name: 'Stellar',
 		},
@@ -69,11 +69,17 @@ export class Stellar implements INodeType {
 					},
 				},
 				options: [
-					{ name: 'Get', value: 'getAccount', action: 'Get an account' },
+					{
+						name: 'Get',
+						value: 'getAccount',
+						action: 'Get an account',
+						description: 'Retrieve account balances and sequence from Horizon',
+					},
 					{
 						name: 'Get Payments',
 						value: 'getPayments',
 						action: 'Get payments for an account',
+						description: 'List recent payments for an account from Horizon',
 					},
 				],
 				default: 'getAccount',
@@ -93,11 +99,14 @@ export class Stellar implements INodeType {
 						name: 'Build',
 						value: 'buildPayment',
 						action: 'Build an unsigned payment transaction',
+						description:
+							'Create an unsigned payment envelope for Stellar Signer (pins Horizon network; minTime about 60s before now)',
 					},
 					{
 						name: 'Check Paid',
 						value: 'checkPaid',
 						action: 'Check whether account ID received a matching payment',
+						description: 'See whether an account received a matching inbound payment',
 					},
 				],
 				default: 'buildPayment',
@@ -117,6 +126,7 @@ export class Stellar implements INodeType {
 						name: 'Get',
 						value: 'getTransaction',
 						action: 'Get a transaction by hash',
+						description: 'Retrieve a transaction by its hash from Horizon',
 					},
 				],
 				default: 'getTransaction',
@@ -132,7 +142,12 @@ export class Stellar implements INodeType {
 					},
 				},
 				options: [
-					{ name: 'Get Fee Stats', value: 'getFeeStats', action: 'Get fee stats' },
+					{
+						name: 'Get Fee Stats',
+						value: 'getFeeStats',
+						action: 'Get fee stats',
+						description: 'Retrieve recent fee statistics from Horizon',
+					},
 				],
 				default: 'getFeeStats',
 			},
@@ -155,7 +170,7 @@ export class Stellar implements INodeType {
 				type: 'string',
 				default: '',
 				required: true,
-				placeholder: 'G…',
+				placeholder: 'e.g. GABCD…',
 				description:
 					'G-address that pays. Sequence comes from Horizon; Signer will use the matching secret later.',
 				displayOptions: {
@@ -171,9 +186,9 @@ export class Stellar implements INodeType {
 				type: 'string',
 				default: '',
 				required: true,
-				placeholder: 'G…',
+				placeholder: 'e.g. GABCD…',
 				description:
-					'G-address that receives the payment. Must already exist. Muxed M-addresses are out of scope.',
+					'G-address that receives the payment. Must already exist. Muxed M-addresses are not supported here.',
 				displayOptions: {
 					show: {
 						resource: ['payment'],
@@ -214,7 +229,7 @@ export class Stellar implements INodeType {
 				name: 'assetCode',
 				type: 'string',
 				default: 'XLM',
-				description: 'Use XLM or native for lumens; otherwise the credit asset code',
+				description: 'Use XLM or native for lumens; otherwise the credit asset code.',
 				displayOptions: {
 					show: {
 						resource: ['payment'],
@@ -227,7 +242,7 @@ export class Stellar implements INodeType {
 				name: 'assetIssuer',
 				type: 'string',
 				default: '',
-				description: 'Required when Asset Code is not XLM/native',
+				description: 'Required when Asset Code is not XLM/native.',
 				displayOptions: {
 					show: {
 						resource: ['payment'],
@@ -241,7 +256,7 @@ export class Stellar implements INodeType {
 				type: 'string',
 				default: '',
 				description:
-					'Check Paid: empty = no memo filter; when set, Memo Type is required. Build: optional text memo (max 28 UTF-8 bytes); required when destination publishes SEP-29 memo_required.',
+					'Check Paid: empty = no memo filter; when set, Memo Type is required. Build: optional text memo (max 28 UTF-8 bytes); required when the destination publishes SEP-29 memo_required.',
 				displayOptions: {
 					show: {
 						resource: ['payment'],
@@ -274,7 +289,7 @@ export class Stellar implements INodeType {
 				type: 'number',
 				default: 300,
 				description:
-					'How long after build the network accepts the transaction. Sign and submit before then, or build again.',
+					'How long after build the network accepts the transaction (maxTime). Build also sets minTime about 60 seconds before now. Sign and submit before the limit, or build again.',
 				displayOptions: {
 					show: {
 						resource: ['payment'],
@@ -287,7 +302,7 @@ export class Stellar implements INodeType {
 				name: 'searchLimit',
 				type: 'number',
 				default: 50,
-				description: 'Horizon page size for Check Paid (max useful ~200)',
+				description: 'Horizon page size for Check Paid (max useful about 200).',
 				displayOptions: {
 					show: {
 						resource: ['payment'],
@@ -301,7 +316,7 @@ export class Stellar implements INodeType {
 				type: 'number',
 				default: 5,
 				description:
-					'Pages to scan newest-first. If exhausted without a match, result includes searchExhausted: true (not a hard node error).',
+					'Pages to scan newest-first. If exhausted without a match, the result includes searchExhausted: true (not a hard node error).',
 				displayOptions: {
 					show: {
 						resource: ['payment'],

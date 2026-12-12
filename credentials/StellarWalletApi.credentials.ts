@@ -62,7 +62,7 @@ export class StellarWalletApi implements ICredentialType {
 			default: '',
 			placeholder: 'e.g. payment',
 			description:
-				'Operation types this wallet may sign, one per line: payment, pathPaymentStrictSend, pathPaymentStrictReceive, or createAccount. Leave empty to allow payment only. Non-payment Stellar ops (accountMerge, setOptions, …) are always refused.',
+				'Operation types this wallet may sign, one per line: payment, pathPaymentStrictSend, pathPaymentStrictReceive, or createAccount. Leave empty to allow payment only. pathPaymentStrictSend is signed only when send and destination assets match. Non-payment Stellar ops (accountMerge, setOptions, …) are always refused.',
 		},
 		{
 			displayName: 'Maximum Amounts',

@@ -7,17 +7,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [0.0.5] - 2026-12-12
 
-Docs and evidence cut for the tip. Version **0.0.5** in `package.json`. Not published to npm in this commit. No Mainnet claim.
+Docs, evidence, and Signer/Build remediation for the tip. Version **0.0.5** in `package.json`. Not published to npm in this cut. No Mainnet claim. Every-operations matrix and tip-pack Agent CoA are not claimed yet.
 
 ### Added
-- `CREDENTIALS.md` — `stellarApi` / `stellarWalletApi`, policy minimum, and what must not appear in outputs.
-- Package `AGENTS.md` — Stellar / Signer as AI Agent tools; refuse without a complete policy and stable English *why* (refuse on every path).
-- `docs/next-steps.md` — short follow-on write-up (RPC move, n8n approval, rest of core) aligned with the SOW next-step section (working copy §8 ≡ PDF §7); no new commitments.
+- `CREDENTIALS.md` — `stellarApi` / `stellarWalletApi`, policy minimum, StrictSend same-asset note, wallet source / Build pin / `minTime`, and what must not appear in outputs.
+- Package `AGENTS.md` — Stellar / Signer as AI Agent tools; refuse without a complete policy and stable English *why* (refuse on every path); Sign order dry → SEP-29 → commit+sign.
+- `docs/next-steps.md` — short later-work note (RPC move, n8n approval, more operations). Get Payments stays listed as already in the package.
+- Signer remediation suite: dry-before-SEP-29 order spy, multi-item cupo, StrictSend refuse, StrictReceive dest cap, op.source, Build pin/`minTime`, Sign future `minTime`, submit-fail keeps `signedXdr`.
 
 ### Changed
-- README: Horizon vs Stellar RPC note and planned move; pointers to `CREDENTIALS.md`, `AGENTS.md`, and `docs/next-steps.md`.
+- Signer **Sign**: decode → dry policy (no spend commit) → SEP-29 → commit spend + Keypair.sign; keep `signedXdr` when optional Horizon submit fails after a valid sign.
+- Path payments: StrictReceive caps destination vs send; StrictSend refused when destination asset differs from send (delivery not capped by `destMin`).
+- Source guard: transaction source and each operation source must be the wallet G. Build pins Horizon passphrase (same helper as Sign/Submit) and sets `minTime` ≈ now − 60s; Sign refuses `minTime` more than 60s ahead.
+- README / COMPLIANCE / AGENTS / CREDENTIALS: Sign order, StrictSend, source, Build pin, and `minTime` aligned with that code; Submit toggle copy prefers plain Testnet/Public wording.
 - README Testnet table: four Horizon payments from clean n8n with npm `@elitelephant/n8n-nodes-stellar@0.0.4` (n8n 2.50.9 and 3.5.5), with stellar.expert links. Earlier local-tarball exploratory hashes are not listed here.
-- `EVIDENCE.md`: tip vs npm; S5 from registry `0.0.4` with the four Testnet hashes; S3 refuse fixture from a real n8n export; Mainnet not done.
+- `EVIDENCE.md`: tip vs npm honesty; four Testnet hashes kept as prior registry `0.0.4` only; every-ops / tip Agent CoA marked not yet; lab paths removed from public text; Mainnet not done.
 - Fixture `test/fixtures/signer-refuse-execution.json` updated from registry QA (Signer as tool, incomplete policy, English why).
 - `package.json` `files` includes `EVIDENCE.md`, `CREDENTIALS.md`, `AGENTS.md`, and `docs/next-steps.md` so the next npm pack can ship them. Tip vs npm status stays in `EVIDENCE.md` only.
 
@@ -33,7 +37,7 @@ Docs and evidence cut for the tip. Version **0.0.5** in `package.json`. Not publ
 
 ### Added
 - **Stellar Signer › Sign**: within-policy checks then `Keypair.sign` via bundled `/base`; optional Submit to Horizon from the wallet credential.
-- CI checks: sign parity vs unbundled SDK, over-amount / bad destination reject, refuse still green, no secret in outputs.
+- CI checks: sign parity vs unbundled SDK, over-amount / bad destination reject, refuse still passes, no secret in outputs.
 
 ### Changed
 - Signing is no longer a not-implemented stub. Not `0.1.0`.

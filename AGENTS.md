@@ -12,7 +12,7 @@ Typical Agent use:
 2. **Payment › Build** → unsigned `transactionXdr`.
 3. Hand that XDR to **Stellar Signer › Sign**.
 
-Build never holds a secret. Muxed build extras, Batch, Account Create, and SEP-7 are not included.
+Build never holds a secret. Muxed build extras, Batch, Account Create, and SEP-7 are not included. Build pins Horizon’s network passphrase to the credential and sets `minTime` about 60 seconds before now so minor clock skew does not yield `tx_too_early`.
 
 ## Stellar Signer › Sign
 
@@ -30,7 +30,7 @@ If any of those is missing, Sign **refuses on every path** (human run and Agent 
 
 Incomplete policy refuses always, not only when the run is detected as a tool (stricter than a tool-only refuse). Tool detection is still recorded for checks; it does not soften refuse.
 
-After the minimum passes: Horizon network pin → within-policy checks → sign with bundled `/base` → SEP-29 before returning a signature. Optional **Submit to Horizon** uses the wallet Horizon URL. Outputs: `signedXdr`, `hash`, `publicKey` — never the seed.
+After the minimum passes: Horizon network pin → dry within-policy check (no spend commit; transaction and operation sources must be the wallet G; `pathPaymentStrictSend` only when send and destination assets match) → SEP-29 memo check → commit spend and sign with bundled `/base`. Optional **Submit to Horizon** uses the wallet Horizon URL. Outputs: `signedXdr`, `hash`, `publicKey` — never the seed. A Horizon submit failure after a valid sign still returns `signedXdr` (spend was already committed).
 
 ## Stellar Signer › Submit
 

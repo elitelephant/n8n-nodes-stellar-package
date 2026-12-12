@@ -91,13 +91,13 @@ export class StellarSigner implements INodeType {
 						value: 'sign',
 						action: 'Sign a transaction within wallet policy',
 						description:
-							'Refuses without Maximum Amounts, Allowed Destinations, and a positive Maximum Fee; pins Horizon to the wallet network; dry policy check; SEP-29; then commits spend and signs',
+							'Requires Maximum Amounts, Allowed Destinations, and a positive Maximum Fee. Checks policy and SEP-29 memo rules, then signs within those limits',
 					},
 					{
 						name: 'Submit',
 						value: 'submit',
 						action: 'Submit a signed transaction',
-						description: 'Submits an already-signed envelope via Horizon (no wallet secret)',
+						description: 'Submit an already-signed envelope via Horizon (no wallet secret)',
 					},
 				],
 				default: 'submit',
@@ -127,7 +127,7 @@ export class StellarSigner implements INodeType {
 					},
 				},
 				description:
-					'Unsigned transaction envelope (base64 XDR). Incomplete-policy refuse and within-policy checks run before any signing.',
+					'Unsigned transaction envelope (base64 XDR). Incomplete-policy refuse, within-policy checks, and SEP-29 run before any signing.',
 			},
 			{
 				displayName: 'Submit to Horizon',
@@ -140,7 +140,7 @@ export class StellarSigner implements INodeType {
 					},
 				},
 				description:
-					'Whether to submit the signed envelope through the wallet credential Horizon URL after a successful within-policy sign. Uses the Horizon URL and network on the credential (keep Testnet until Mainnet evidence is deliberate).',
+					'Whether to submit the signed envelope through the wallet credential Horizon URL after a successful within-policy sign. Uses the Horizon URL and network on the credential. Prefer Testnet until you intentionally switch to the Public network.',
 			},
 			{
 				displayName: 'Transaction Hash',

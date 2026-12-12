@@ -39,13 +39,13 @@ Credentials: `stellarApi` (Horizon URL + network passphrase; no secret) for read
 
 ## Horizon and Stellar RPC
 
-Network calls today go to **Horizon** through one transport on n8n’s `httpRequest` (not the SDK Horizon client). Stellar documents Horizon as nearing end-of-life in favor of **Stellar RPC** and Portfolio APIs, with no retirement date in the sources used for this award. This package stays on Horizon for history depth, public-network hosting, and submit outcome rules already wired to Horizon. The planned follow-on move (SOW next-step alignment) is: account state, fees, submission, and recent transactions → RPC via the same transport; Horizon only for history until a replacement is chosen. See `docs/next-steps.md`.
+Network calls today go to **Horizon** through one transport on n8n’s `httpRequest` (not the SDK Horizon client). Stellar documents Horizon as nearing end-of-life in favor of **Stellar RPC** and Portfolio APIs, with no retirement date in the sources checked for this package. This package stays on Horizon for history depth, public-network hosting, and submit outcome rules already wired to Horizon. A later cut can move account state, fees, submission, and recent transactions to RPC via the same transport, keeping Horizon for history until a replacement is chosen. See `docs/next-steps.md`.
 
 ## Build Payment
 
 - UI path: Resource **Payment** › Operation **Build**.
 - Builds one **unsigned** payment per item (native XLM or credit asset with issuer). Output includes `transactionXdr`, `hash`, `source`, `destination`, `amount`, `asset`, plus fee/sequence/memo helpers for Agents.
-- Fee from Horizon `fee_stats` via `suggestFee`; time bounds via `makeTimeBounds` (Time Limit seconds, default 300).
+- Fee from Horizon `fee_stats` via `suggestFee`; time bounds via `makeTimeBounds` (Time Limit seconds, default 300). Pins Horizon `network_passphrase` to the credential before building. Sets `minTime` about 60 seconds before now so minor clock skew does not yield `tx_too_early`.
 - Requires existing source and destination G-accounts. Issued assets require a destination trustline (issuer exempt). SEP-29 `memo_required` destinations need a text memo.
 - Muxed M-addresses, Batch, Account Create, and SEP-7 are **not** included.
 - This node never holds a secret; hand the unsigned XDR to **Stellar Signer › Sign**.
@@ -84,7 +84,7 @@ First poll stores the newest paging token, or `0` when the account has no paymen
 - UI path: Operation **Sign** with credential `stellarWalletApi`.
 - Before any signing: if Maximum Amounts is empty, Allowed Destinations is empty, or Maximum Fee is blank/zero, Sign refuses on every path (human and AI-tool). Stable English *why* in the error message.
 - Tool detection: `isToolExecution() || name.endsWith('Tool') || rewireOutputLogTo === 'ai_tool'` when reachable (does not soften the incomplete-policy refuse).
-- After the policy minimum passes: pin Horizon `network_passphrase` to the wallet credential → decode unsigned XDR → within-policy checks (G destinations only; no fee-bump; payment default if Allowed Operations empty; cumulative per-asset caps across the Sign run; positive Maximum Fee; `maxTime` within 3600s) → `Keypair.sign` via bundled `/base` (Keypair loaded only after policy PASS). SEP-29 `memo_required` (non-empty memo payload) is checked **before returning** a signature. Optional **Submit to Horizon** uses the same pinned Horizon URL.
+- After the policy minimum passes: pin Horizon `network_passphrase` to the wallet credential → decode unsigned XDR → **dry** within-policy check (no spend commit; G destinations only; no fee-bump; payment default if Allowed Operations empty; cumulative per-asset caps across the Sign run; positive Maximum Fee; `maxTime` within 3600s; transaction and operation sources must be the wallet G; `pathPaymentStrictSend` only when send and destination assets match) → SEP-29 `memo_required` (non-empty memo payload) → then commit spend and `Keypair.sign` via bundled `/base` (Keypair loaded only after SEP-29). Optional **Submit to Horizon** uses the same pinned Horizon URL; a submit failure after a valid sign still returns `signedXdr`.
 - Outputs `signedXdr`, `hash`, `publicKey` — never `secretKey` / seed. Submit of already-signed XDR stays on `stellarApi` without a wallet secret.
 
 ## Develop
@@ -113,4 +113,4 @@ See `CONTRIBUTING.md` for commit-message rules.
 
 - Batch / Account Create / SEP-7 / muxed Build extras / Sign Message
 
-Provenance of what is proven (CI, Testnet hashes, local QA vs registry tarball, tip vs npm) lives in [EVIDENCE.md](https://github.com/elitelephant/n8n-nodes-stellar-package/blob/main/EVIDENCE.md).
+CI results, Testnet hashes, and tip vs npm live in [EVIDENCE.md](https://github.com/elitelephant/n8n-nodes-stellar-package/blob/main/EVIDENCE.md).

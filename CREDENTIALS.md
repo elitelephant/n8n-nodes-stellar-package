@@ -22,7 +22,7 @@ No secret seed. Credential test hits Horizon `/` for reachability only.
 | Secret Key | Stellar secret seed (`S…`). Password field. Store only here. |
 | Horizon URL | Horizon for the credential test and optional Sign+Submit. |
 | Network Passphrase | Public network identifier; must match that Horizon. |
-| Allowed Operations | One operation type per line: `payment`, `pathPaymentStrictSend`, `pathPaymentStrictReceive`, or `createAccount`. Empty → `payment` only. Other Stellar ops are always refused. |
+| Allowed Operations | One operation type per line: `payment`, `pathPaymentStrictSend`, `pathPaymentStrictReceive`, or `createAccount`. Empty → `payment` only. Other Stellar ops are always refused. StrictSend is signed only when send and destination assets are the same (delivery must be capped by Maximum Amounts). |
 | Maximum Amounts | Highest amount per asset for the whole Sign run, one per line (`XLM=100` or `CODE:ISSUER=100`). An asset without a line is refused. Required (non-empty). |
 | Allowed Assets | Optional allow-list (`XLM` or `CODE:ISSUER` per line). Empty → any asset (still bounded by Maximum Amounts). |
 | Allowed Destinations | G-accounts this wallet may pay, one per line. Muxed `M…` addresses are not signed. Required (non-empty). |
@@ -41,6 +41,8 @@ Sign requires all three before any use of the secret:
 
 Illegible policy text fails closed (not treated as “no limit”). Prefer static credential fields; expressions that resolve policy values are a residual risk — the node enforces whatever the expression resolves to.
 
+Sign also requires the envelope’s transaction source and each operation source (when set) to be the wallet’s G-address. Build pins Horizon’s network passphrase and sets `minTime` about 60 seconds before now; Sign refuses envelopes whose `minTime` is more than 60 seconds ahead of now.
+
 ## Must not appear in outputs
 
 Never put these in node JSON, Agent tool results, execution exports, logs, tests, or docs:
@@ -48,6 +50,6 @@ Never put these in node JSON, Agent tool results, execution exports, logs, tests
 - `secretKey` / wallet seed (`S…`)
 - Raw credential dumps
 
-Sign success returns `signedXdr`, `hash`, and `publicKey` only. On refuse or pin/SEP-29/submit failure (including `continueOnFail`), the run must not return `signedXdr` and must not echo the seed.
+Sign success returns `signedXdr`, `hash`, and `publicKey` only. On incomplete-policy refuse, Horizon pin mismatch, or SEP-29 refuse (including `continueOnFail`), the run must not return `signedXdr` and must not echo the seed. After a valid sign, a Horizon submit failure still returns `signedXdr` with the submit error (spend was already committed).
 
 See also `COMPLIANCE.md` (wallet policy and residual expression risk).
