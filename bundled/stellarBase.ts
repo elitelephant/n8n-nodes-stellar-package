@@ -46,6 +46,8 @@ export interface StellarBaseModule {
 		isValidEd25519PublicKey: (value: string) => boolean;
 		isValidEd25519SecretSeed: (value: string) => boolean;
 		isValidMed25519PublicKey: (value: string) => boolean;
+		decodeEd25519SecretSeed: (value: string) => Buffer | Uint8Array;
+		encodeEd25519PublicKey: (value: Buffer | Uint8Array) => string;
 	};
 	extractBaseAddress: (address: string) => string;
 	MuxedAccount: {

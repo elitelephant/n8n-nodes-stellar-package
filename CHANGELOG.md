@@ -18,7 +18,8 @@ Docs, evidence, and Signer/Build remediation for the tip. Version **0.0.5** in `
 - `evidence/agent/{2.x,3.x}/` — tip-candidate Agent CoA (OpenRouter `openai/gpt-4o-mini`, reimportable workflow + execution with `REPLACE_*`).
 
 ### Changed
-- Signer **Sign**: decode → dry policy (no spend commit) → SEP-29 → commit spend + Keypair.sign; keep `signedXdr` when optional Horizon submit fails after a valid sign.
+- Signer **Sign**: decode → dry policy (no spend commit; wallet G source guard before `Keypair.fromSecret`) → SEP-29 → commit spend + Keypair.sign; keep `signedXdr` when optional Horizon submit fails after a valid sign (`continueOnFail` item JSON, or `NodeApiError` body when throwing).
+- Build/Sign share `MIN_TIME_SLACK_SECONDS` (`transport/minTimeSlack.ts`) for the ±60s clock window.
 - Path payments: StrictReceive caps destination vs send; StrictSend refused when destination asset differs from send (delivery not capped by `destMin`).
 - Source guard: transaction source and each operation source must be the wallet G. Build pins Horizon passphrase (same helper as Sign/Submit) and sets `minTime` ≈ now − 60s; Sign refuses `minTime` more than 60s ahead.
 - README / COMPLIANCE / AGENTS / CREDENTIALS: Sign order, StrictSend, source, Build pin, and `minTime` aligned with that code; Submit toggle copy prefers plain Testnet/Public wording.

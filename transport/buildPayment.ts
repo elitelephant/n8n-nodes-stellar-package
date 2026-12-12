@@ -9,14 +9,13 @@ import {
 	type StellarAsset,
 } from '../bundled/stellarBase';
 import { amountToStroops, HorizonTransport } from './horizonTransport';
+import { MIN_TIME_SLACK_SECONDS } from './minTimeSlack';
 import { HorizonTransportError, type HorizonJson } from './types';
 
 /** SEP-29 value "1" as Horizon base64. */
 const MEMO_REQUIRED_DATA_VALUE = 'MQ==';
 const MEMO_REQUIRED_DATA_KEY = 'config.memo_required';
 const MEMO_TEXT_MAX_BYTES = 28;
-/** Must match checkPolicy.BUILD_MIN_TIME_SLACK_SECONDS (Sign refuse window). */
-const BUILD_MIN_TIME_SLACK_SECONDS = 60;
 
 export interface BuildPaymentParams {
 	sourceAccount: string;
@@ -273,7 +272,7 @@ export async function buildPayment(
 	const now = Math.floor(Date.now() / 1000);
 	// minTime = now - slack so minor clock skew does not yield tx_too_early.
 	const timebounds = transport.makeTimeBounds(
-		now - BUILD_MIN_TIME_SLACK_SECONDS,
+		now - MIN_TIME_SLACK_SECONDS,
 		now + timeLimit,
 	);
 

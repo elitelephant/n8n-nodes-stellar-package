@@ -5,7 +5,7 @@
  * Key material is loaded only in commitAndSign (after SEP-29 in the node path).
  */
 
-import { Keypair, TransactionBuilder } from '../../bundled/stellarBase';
+import { Keypair, StrKey, TransactionBuilder } from '../../bundled/stellarBase';
 import {
 	checkPolicy,
 	paymentDestinationsOf,
@@ -15,6 +15,15 @@ import {
 	type PolicyViolation,
 } from './checkPolicy';
 import type { ParsedPolicy } from './policyParse';
+
+/**
+ * Derive wallet G from the secret seed without Keypair.fromSecret.
+ * Used for dry source-guard before SEP-29; signing still loads Keypair only in commitAndSign.
+ */
+export function publicKeyFromSecretSeed(secretKey: string): string {
+	const raw = StrKey.decodeEd25519SecretSeed(secretKey.trim());
+	return Keypair.fromRawEd25519Seed(Buffer.from(raw)).publicKey();
+}
 
 export type SignWithinPolicyOk = {
 	ok: true;
@@ -249,12 +258,19 @@ export function signWithinPolicy(args: {
 	spentByAsset?: Map<string, bigint>;
 	nowSeconds?: number;
 }): SignWithinPolicyResult {
+	let walletPublicKey: string | undefined;
+	try {
+		walletPublicKey = publicKeyFromSecretSeed(args.secretKey);
+	} catch {
+		return { ok: false, kind: 'invalid_secret', message: INVALID_SECRET };
+	}
 	const dry = dryCheckWithinPolicy({
 		unsignedXdr: args.unsignedXdr,
 		networkPassphrase: args.networkPassphrase,
 		policy: args.policy,
 		spentByAsset: args.spentByAsset,
 		nowSeconds: args.nowSeconds,
+		walletPublicKey,
 	});
 	if (!dry.ok) {
 		return dry;

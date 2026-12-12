@@ -50,6 +50,6 @@ Never put these in node JSON, Agent tool results, execution exports, logs, tests
 - `secretKey` / wallet seed (`S…`)
 - Raw credential dumps
 
-Sign success returns `signedXdr`, `hash`, and `publicKey` only. On incomplete-policy refuse, Horizon pin mismatch, or SEP-29 refuse (including `continueOnFail`), the run must not return `signedXdr` and must not echo the seed. After a valid sign, a Horizon submit failure still returns `signedXdr` with the submit error (spend was already committed).
+Sign success returns `signedXdr`, `hash`, and `publicKey` only. On incomplete-policy refuse, Horizon pin mismatch, or SEP-29 refuse (including `continueOnFail`), the run must not return `signedXdr` and must not echo the seed. After a valid sign, a Horizon submit failure still returns `signedXdr` with the submit error when `continueOnFail` is on (spend was already committed). Without `continueOnFail`, the throw carries `signedXdr`/`hash` on the `NodeApiError` body; see `COMPLIANCE.md` for the residual UI limit.
 
 See also `COMPLIANCE.md` (wallet policy and residual expression risk).

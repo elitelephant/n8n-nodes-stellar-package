@@ -9,7 +9,10 @@ import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workf
 
 import { HorizonTransport, HorizonTransportError, MemoRequiredError } from '../../transport';
 import { bridgeHttpRequest } from '../helpers/httpRequestBridge';
-import { throwHorizonNodeApiError } from '../helpers/nodeApiError';
+import {
+	throwHorizonNodeApiError,
+	throwSignedSubmitNodeApiError,
+} from '../helpers/nodeApiError';
 import {
 	evaluatePolicyGuard,
 	type PolicyFields,
@@ -19,8 +22,13 @@ import {
 	formatPolicyProblem,
 	parsePolicyFields,
 	parseSecretKeyFormat,
+	POLICY_LABELS,
 } from './policyParse';
-import { commitAndSign, dryCheckWithinPolicy } from './signWithinPolicy';
+import {
+	commitAndSign,
+	dryCheckWithinPolicy,
+	publicKeyFromSecretSeed,
+} from './signWithinPolicy';
 import { isToolExecutionSignal } from './toolSignal';
 
 /**
@@ -270,12 +278,32 @@ async function executeSign(
 			);
 		}
 
-		// 1–2: decode + policy dry (no spend mutation, Keypair not loaded).
+		// Wallet G for dry source-guard (no Keypair.fromSecret; signing Keypair stays post-SEP-29).
+		let walletPublicKey: string;
+		try {
+			walletPublicKey = publicKeyFromSecretSeed(secretKey);
+		} catch {
+			const message = formatPolicyProblem({
+				field: POLICY_LABELS.secretKey,
+				problem: 'is not a valid Stellar secret seed',
+				fix: 'Enter a Stellar secret seed (56 characters starting with S) in the credential.',
+			});
+			if (this.continueOnFail()) {
+				const failed = { error: message, refused: true, asTool };
+				assertNoSecretLeak(failed, secretKey, this.getNode(), i);
+				returnData.push({ json: failed, pairedItem: { item: i } });
+				continue;
+			}
+			throw new NodeOperationError(this.getNode(), message, { itemIndex: i });
+		}
+
+		// 1–2: decode + policy dry (no spend mutation, Keypair.fromSecret not loaded).
 		const dry = dryCheckWithinPolicy({
 			unsignedXdr: transactionXdr,
 			networkPassphrase,
 			policy: parsedPolicy.policy,
 			spentByAsset,
+			walletPublicKey,
 		});
 
 		if (!dry.ok) {
@@ -398,9 +426,9 @@ async function executeSign(
 
 			if (caught !== undefined) {
 				// Valid sign already committed spend — always surface signedXdr with the submit error.
+				const signedExtras = { signedXdr: signed.signedXdr, hash: signed.hash };
 				const safeMeta = {
-					signedXdr: signed.signedXdr,
-					hash: signed.hash,
+					...signedExtras,
 					publicKey: signed.publicKey,
 					source: signed.source,
 					fee: signed.fee,
@@ -422,7 +450,7 @@ async function executeSign(
 						returnData.push({ json: failed, pairedItem: { item: i } });
 						continue;
 					}
-					throwHorizonNodeApiError(this.getNode(), caught, i);
+					throwHorizonNodeApiError(this.getNode(), caught, i, signedExtras);
 				}
 				if (this.continueOnFail()) {
 					const errMessage = caught instanceof Error ? caught.message : String(caught);
@@ -431,10 +459,12 @@ async function executeSign(
 					returnData.push({ json: failed, pairedItem: { item: i } });
 					continue;
 				}
-				throw new NodeOperationError(
+				throwSignedSubmitNodeApiError(
 					this.getNode(),
 					caught instanceof Error ? caught.message : String(caught),
-					{ itemIndex: i, description: `signedXdr available on continueOnFail; hash ${signed.hash}` },
+					'submit_failed_after_sign',
+					i,
+					signedExtras,
 				);
 			}
 
@@ -444,10 +474,10 @@ async function executeSign(
 				if (!result.settled) {
 					const kind = result.submit.kind;
 					const message = `Signed successfully but submit did not settle (${kind})`;
+					const signedExtras = { signedXdr: signed.signedXdr, hash: signed.hash };
 					if (this.continueOnFail()) {
 						const failed = {
-							signedXdr: signed.signedXdr,
-							hash: signed.hash,
+							...signedExtras,
 							publicKey: signed.publicKey,
 							source: signed.source,
 							fee: signed.fee,
@@ -464,15 +494,9 @@ async function executeSign(
 						returnData.push({ json: failed, pairedItem: { item: i } });
 						continue;
 					}
-					throw new NodeApiError(
-						this.getNode(),
-						{
-							message,
-							description: kind,
-							body: { ...result, signedXdr: signed.signedXdr, hash: signed.hash },
-						} as never,
-						{ message, description: kind, itemIndex: i },
-					);
+					throwSignedSubmitNodeApiError(this.getNode(), message, kind, i, signedExtras, {
+						...result,
+					});
 				}
 			}
 		}

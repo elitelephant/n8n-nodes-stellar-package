@@ -27,6 +27,7 @@ import {
 	StrKey,
 	type StellarAsset,
 } from '../../bundled/stellarBase';
+import { MIN_TIME_SLACK_SECONDS } from '../../transport/minTimeSlack';
 import { POLICY_LABELS, SIGNABLE_OPERATION_TYPES, type ParsedPolicy } from './policyParse';
 
 const IN_CREDENTIAL = 'in the Stellar Wallet API credential';
@@ -36,10 +37,10 @@ const NOT_SIGNED = 'This item was not signed.';
 export const MAX_SIGN_TIME_WINDOW_SECONDS = 3600;
 
 /** Refuse Sign when minTime is further ahead than this slack (clock / griefing). */
-export const MIN_TIME_FUTURE_SLACK_SECONDS = 60;
+export const MIN_TIME_FUTURE_SLACK_SECONDS = MIN_TIME_SLACK_SECONDS;
 
 /** Build sets minTime to now minus this slack (mitigates tx_too_early). */
-export const BUILD_MIN_TIME_SLACK_SECONDS = 60;
+export const BUILD_MIN_TIME_SLACK_SECONDS = MIN_TIME_SLACK_SECONDS;
 
 /** Payment-shaped ops whose amount / asset / destination this module checks. */
 export const PAYMENT_TYPES = SIGNABLE_OPERATION_TYPES;

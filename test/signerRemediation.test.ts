@@ -27,10 +27,16 @@ const { parsePolicyFields } = require(join(
 const {
 	dryCheckWithinPolicy,
 	commitAndSign,
+	publicKeyFromSecretSeed,
 } = require(join(
 	root,
 	'dist/nodes/StellarSigner/signWithinPolicy.js',
 )) as typeof import('../nodes/StellarSigner/signWithinPolicy');
+
+const { MIN_TIME_SLACK_SECONDS } = require(join(
+	root,
+	'dist/transport/minTimeSlack.js',
+)) as typeof import('../transport/minTimeSlack');
 
 const { StellarSigner } = require(join(
 	root,
@@ -426,8 +432,9 @@ describe('WS2: op.source and minTime', () => {
 
 describe('WS2: Build pin + minTime slack constant', () => {
 	it('BUILD_MIN_TIME_SLACK_SECONDS is 60', () => {
-		expect(BUILD_MIN_TIME_SLACK_SECONDS).toBe(60);
-		expect(MIN_TIME_FUTURE_SLACK_SECONDS).toBe(60);
+		expect(MIN_TIME_SLACK_SECONDS).toBe(60);
+		expect(BUILD_MIN_TIME_SLACK_SECONDS).toBe(MIN_TIME_SLACK_SECONDS);
+		expect(MIN_TIME_FUTURE_SLACK_SECONDS).toBe(MIN_TIME_SLACK_SECONDS);
 	});
 
 	it('Build pin mismatch refuses before accounts', async () => {
@@ -453,6 +460,52 @@ describe('WS2: Build pin + minTime slack constant', () => {
 				networkPassphrase: PASSPHRASE,
 			}),
 		).rejects.toMatchObject({ kind: 'network_mismatch' });
+	});
+});
+
+describe('WS2: dry walletPublicKey before Keypair.fromSecret', () => {
+	it('refuses wrong tx.source in dry without Keypair.fromSecret', async () => {
+		const wallet = sdk.Keypair.random();
+		const foreign = sdk.Keypair.random();
+		const dest = sdk.Keypair.random().publicKey();
+		const built = buildPaymentXdr({ source: foreign, destination: dest, amount: '1' });
+
+		const order: string[] = [];
+		const fromSecret = bundled.Keypair.fromSecret.bind(bundled.Keypair);
+		vi.spyOn(bundled.Keypair, 'fromSecret').mockImplementation((secret: string) => {
+			order.push('secret');
+			return fromSecret(secret);
+		});
+
+		const httpRequest = fakeHorizonHttp({
+			passphrase: PASSPHRASE,
+			accountId: dest,
+		});
+
+		const ctx = createSignCtx({
+			wallet: {
+				secretKey: wallet.secret(),
+				maxAmounts: 'XLM=10',
+				allowedDestinations: dest,
+				allowedOperations: 'payment',
+				allowedAssets: 'XLM',
+				maxFee: 1000,
+				allowMessageSigning: false,
+				networkPassphrase: PASSPHRASE,
+				horizonUrl: 'https://horizon-testnet.stellar.org',
+			},
+			items: [{ xdr: built.xdr }],
+			httpRequest,
+		});
+
+		const node = new StellarSigner();
+		await expect(node.execute.call(ctx as never)).rejects.toSatisfy((err: unknown) => {
+			const message = err instanceof Error ? err.message : String(err);
+			expect(message).toMatch(/source is not the wallet/i);
+			return true;
+		});
+		expect(order).not.toContain('secret');
+		expect(publicKeyFromSecretSeed(wallet.secret())).toBe(wallet.publicKey());
 	});
 });
 
@@ -500,5 +553,63 @@ describe('WS2: submit fail still returns signedXdr', () => {
 		expect(json.submitted).toBe(false);
 		expect(String(json.error ?? '')).toMatch(/submit|settle|failed|tx_failed/i);
 		expect(JSON.stringify(json)).not.toContain(source.secret());
+	});
+
+	it('Sign+Submit throw attaches signedXdr on NodeApiError body', async () => {
+		const source = sdk.Keypair.random();
+		const dest = sdk.Keypair.random().publicKey();
+		const built = buildPaymentXdr({ source, destination: dest, amount: '1' });
+
+		const httpRequest = fakeHorizonHttp({
+			passphrase: PASSPHRASE,
+			accountId: dest,
+			submit: {
+				statusCode: 400,
+				body: {
+					title: 'Transaction Failed',
+					extras: { result_codes: { transaction: 'tx_failed' } },
+				},
+			},
+		});
+
+		const ctx = createSignCtx({
+			wallet: {
+				secretKey: source.secret(),
+				maxAmounts: 'XLM=10',
+				allowedDestinations: dest,
+				allowedOperations: 'payment',
+				allowedAssets: 'XLM',
+				maxFee: 1000,
+				allowMessageSigning: false,
+				networkPassphrase: PASSPHRASE,
+				horizonUrl: 'https://horizon-testnet.stellar.org',
+			},
+			items: [{ xdr: built.xdr }],
+			submit: true,
+			continueOnFail: false,
+			httpRequest,
+		});
+
+		const node = new StellarSigner();
+		let caught: unknown;
+		try {
+			await node.execute.call(ctx as never);
+		} catch (error) {
+			caught = error;
+		}
+		expect(caught).toBeDefined();
+		const err = caught as {
+			name?: string;
+			message?: string;
+			description?: string;
+			errorResponse?: { body?: { signedXdr?: string; hash?: string } };
+		};
+		expect(err.name).toMatch(/NodeApiError|NodeOperationError/);
+		const bodyXdr = err.errorResponse?.body?.signedXdr;
+		expect(typeof bodyXdr).toBe('string');
+		expect(String(bodyXdr).length).toBeGreaterThan(50);
+		expect(typeof err.errorResponse?.body?.hash).toBe('string');
+		expect(String(err.description ?? '')).toMatch(/signedXdr in error body/i);
+		expect(JSON.stringify(caught)).not.toContain(source.secret());
 	});
 });
