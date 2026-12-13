@@ -923,15 +923,25 @@ export class HorizonTransport {
 	}
 
 	/**
-	 * Suggested inclusive fee (stroops) from fee_stats, floored at 100 / operation.
-	 * Transport helper for later build/sign cuts; not yet exposed as a Stellar node operation.
+	 * Suggested inclusive fee (stroops) from fee_stats.
+	 * Uses max(last_ledger_base_fee, fee_charged.p50) so congestion is not ignored,
+	 * floored at 100 stroops per operation.
 	 */
 	async suggestFee(operations = 1): Promise<string> {
 		const stats = await this.getFeeStats();
 		const last = stats.last_ledger_base_fee;
-		const base =
+		const baseRaw =
 			typeof last === 'number' ? last : typeof last === 'string' ? Number(last) : 100;
-		const perOp = Number.isFinite(base) ? Math.max(100, Math.floor(base)) : 100;
+		const base = Number.isFinite(baseRaw) ? Math.floor(baseRaw) : 100;
+		const charged = asRecord(stats.fee_charged);
+		const p50Raw = charged.p50;
+		const p50 =
+			typeof p50Raw === 'number'
+				? p50Raw
+				: typeof p50Raw === 'string'
+					? Number(p50Raw)
+					: NaN;
+		const perOp = Math.max(100, base, Number.isFinite(p50) ? Math.floor(p50) : 0);
 		return String(perOp * Math.max(1, operations));
 	}
 

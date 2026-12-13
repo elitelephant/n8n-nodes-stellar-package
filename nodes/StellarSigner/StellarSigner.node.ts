@@ -94,18 +94,33 @@ export class StellarSigner implements INodeType {
 			},
 		],
 		properties: [
+			// Single Resource so AI Agent auto tool descriptions use each Operation's `action`
+			// (n8n only does that when Operation is tied to a Resource).
+			{
+				displayName: 'Resource',
+				name: 'resource',
+				type: 'options',
+				noDataExpression: true,
+				options: [{ name: 'Transaction', value: 'transaction' }],
+				default: 'transaction',
+			},
 			{
 				displayName: 'Operation',
 				name: 'operation',
 				type: 'options',
 				noDataExpression: true,
+				displayOptions: {
+					show: {
+						resource: ['transaction'],
+					},
+				},
 				options: [
 					{
 						name: 'Sign',
 						value: 'sign',
 						action: 'Sign a transaction within wallet policy',
 						description:
-							'Requires Maximum Amounts, Allowed Destinations, and a positive Maximum Fee. Checks policy and SEP-29 memo rules, then signs within those limits.',
+							'Requires Maximum Amounts, Allowed Destinations, and a positive Maximum Fee. Checks policy and SEP-29 memo rules, then signs within those limits. Optional Submit to Horizon sends the payment.',
 					},
 					{
 						name: 'Submit',
@@ -406,9 +421,12 @@ async function executeSign(
 			const description = dry.kind === 'policy' ? dry.violation.description : undefined;
 			refusedIndexes.push(i);
 			if (this.continueOnFail()) {
+				// Every unsigned item sets refused:true (including invalid_xdr), so IF on
+				// refused does not treat decode failures as signed successes.
 				const failed = continueFailErrorJson(message, {
-					refused: dry.kind === 'policy',
+					refused: true,
 					asTool,
+					kind: dry.kind,
 					...(description ? { description } : {}),
 				});
 				assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
@@ -477,8 +495,9 @@ async function executeSign(
 			refusedIndexes.push(i);
 			if (this.continueOnFail()) {
 				const failed = continueFailErrorJson(message, {
-					refused: signed.kind === 'policy',
+					refused: true,
 					asTool,
+					kind: signed.kind,
 					...(description ? { description } : {}),
 				});
 				assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
@@ -676,7 +695,7 @@ async function executeSubmit(
 	const returnData: INodeExecutionData[] = [];
 	const credentials = await this.getCredentials('stellarApi');
 	const horizonUrl = String(credentials.horizonUrl ?? '');
-	const networkPassphrase = String(credentials.networkPassphrase ?? '');
+	const networkPassphrase = String(credentials.networkPassphrase ?? '').trim();
 
 	const transport = new HorizonTransport({
 		httpRequest: bridgeHttpRequest(async (opts) => await this.helpers.httpRequest(opts as never)),

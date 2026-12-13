@@ -66,6 +66,58 @@ const INVALID_SECRET =
 	"'Secret Key' is not a valid Stellar secret seed. Enter a Stellar secret seed (56 characters starting with S) in the credential.";
 const SIGN_FAILED =
 	'Signing failed after policy check. Rebuild the transaction XDR and try again.';
+const ALREADY_SIGNED =
+	'This envelope already has a signature from this wallet. Use Submit for an already-signed XDR, or rebuild an unsigned envelope for Sign.';
+
+/** Stellar signature hint = last 4 bytes of the ed25519 public key. */
+function signatureHintFromG(walletPublicKey: string): Buffer {
+	const raw = Buffer.from(StrKey.decodeEd25519PublicKey(walletPublicKey));
+	return raw.subarray(raw.length - 4);
+}
+
+/** Normalize SDK / XDR hint shapes (Buffer, Uint8Array, or `{ value: Uint8Array }`). */
+function asHintBytes(hintRaw: unknown): Buffer | undefined {
+	if (hintRaw == null) return undefined;
+	if (typeof hintRaw === 'function') {
+		try {
+			return asHintBytes((hintRaw as () => unknown)());
+		} catch {
+			return undefined;
+		}
+	}
+	if (Buffer.isBuffer(hintRaw) || hintRaw instanceof Uint8Array) {
+		return Buffer.from(hintRaw);
+	}
+	if (typeof hintRaw === 'object' && hintRaw !== null && 'value' in hintRaw) {
+		return asHintBytes((hintRaw as { value: unknown }).value);
+	}
+	return undefined;
+}
+
+/** True when the decoded envelope already carries this wallet's signature hint. */
+export function envelopeAlreadySignedByWallet(
+	decoded: { signatures?: unknown },
+	walletPublicKey: string,
+): boolean {
+	const sigs = decoded.signatures;
+	if (!Array.isArray(sigs) || sigs.length === 0) return false;
+	let hint: Buffer;
+	try {
+		hint = signatureHintFromG(walletPublicKey);
+	} catch {
+		return false;
+	}
+	for (const raw of sigs) {
+		const sig = raw as { hint?: unknown };
+		try {
+			const h = asHintBytes(sig?.hint);
+			if (h != null && h.equals(hint)) return true;
+		} catch {
+			// ignore malformed signature rows
+		}
+	}
+	return false;
+}
 
 function envelopeToXdr(tx: { toXDR?: () => string; toXdr?: () => string }): string {
 	if (typeof tx.toXDR === 'function') {
@@ -165,6 +217,13 @@ export function dryCheckWithinPolicy(args: {
 		decoded = TransactionBuilder.fromXDR(xdrText, args.networkPassphrase);
 	} catch {
 		return { ok: false, kind: 'invalid_xdr', message: INVALID_XDR };
+	}
+
+	if (
+		args.walletPublicKey &&
+		envelopeAlreadySignedByWallet(decoded, args.walletPublicKey)
+	) {
+		return { ok: false, kind: 'invalid_xdr', message: ALREADY_SIGNED };
 	}
 
 	const policyTx = toPolicyTx(decoded);

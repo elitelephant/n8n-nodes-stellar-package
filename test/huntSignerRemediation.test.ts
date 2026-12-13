@@ -327,14 +327,24 @@ describe('H-BOOL: strict Submit to Horizon parse', () => {
 describe('H-OPUI: Operation not 1:1 with credentials', () => {
 	it('Operation options include a decoy so n8n does not hide the field', () => {
 		const desc = new StellarSigner().description;
+		const resource = desc.properties.find((p) => p.name === 'resource');
+		expect(resource).toBeDefined();
 		const op = desc.properties.find((p) => p.name === 'operation');
 		expect(op).toBeDefined();
 		if (!op || op.type !== 'options' || !op.options) throw new Error('operation');
+		expect(op.displayOptions?.show?.resource).toEqual(['transaction']);
 		const values = op.options.map((o) => ('value' in o ? o.value : undefined));
 		expect(values).toContain('sign');
 		expect(values).toContain('submit');
 		expect(values).toContain('_editorDecoy');
 		expect(values.length).toBeGreaterThan(2);
+		const sign = op.options.find((o) => 'value' in o && o.value === 'sign');
+		const submit = op.options.find((o) => 'value' in o && o.value === 'submit');
+		expect(sign && 'action' in sign ? sign.action : '').toMatch(/Sign/);
+		expect(submit && 'action' in submit ? submit.action : '').toMatch(/Submit/);
+		expect(sign && 'action' in sign ? sign.action : '').not.toEqual(
+			submit && 'action' in submit ? submit.action : '',
+		);
 	});
 
 	it('execute refuses the decoy operation', async () => {
@@ -523,5 +533,65 @@ describe('M-LEAK: passphrase mismatch does not echo credential value', () => {
 				return true;
 			},
 		);
+	});
+});
+
+describe('Low pack: refused on bad XDR; double-sign refuse', () => {
+	it('dryCheck refuses undecodable XDR', () => {
+		const dry = dryCheckWithinPolicy({
+			unsignedXdr: 'not-valid-xdr',
+			networkPassphrase: PASSPHRASE,
+			policy: policyFor(sdk.Keypair.random().publicKey()),
+			nowSeconds: NOW,
+		});
+		expect(dry.ok).toBe(false);
+		if (dry.ok) return;
+		expect(dry.kind).toBe('invalid_xdr');
+	});
+
+	it('Continue path marks invalid XDR as refused:true under details', async () => {
+		const source = sdk.Keypair.random();
+		const dest = sdk.Keypair.random().publicKey();
+		const httpRequest = fakeHorizonHttp({
+			passphrase: PASSPHRASE,
+			accountId: dest,
+		});
+		const ctx = createSignCtx({
+			httpRequest,
+			wallet: walletFor(source, dest),
+			items: [{ xdr: '%%%%' }],
+			continueOnFail: true,
+		});
+		const node = new StellarSigner();
+		const out = await node.execute.call(ctx as never);
+		const row = out[0][0]!.json as Record<string, unknown>;
+		expect(row.error).toMatch(/could not be decoded/i);
+		expect((row.details as Record<string, unknown>).refused).toBe(true);
+	});
+
+	it('refuses signing an envelope this wallet already signed', () => {
+		const source = sdk.Keypair.random();
+		const dest = sdk.Keypair.random().publicKey();
+		const { xdr } = buildPayment({ source, destination: dest, amount: '1' });
+		const first = signWithinPolicy({
+			unsignedXdr: xdr,
+			secretKey: source.secret(),
+			networkPassphrase: PASSPHRASE,
+			policy: policyFor(dest),
+			nowSeconds: NOW,
+		});
+		expect(first.ok).toBe(true);
+		if (!first.ok) return;
+		const second = dryCheckWithinPolicy({
+			unsignedXdr: first.signedXdr,
+			networkPassphrase: PASSPHRASE,
+			policy: policyFor(dest),
+			walletPublicKey: source.publicKey(),
+			nowSeconds: NOW,
+		});
+		expect(second.ok).toBe(false);
+		if (second.ok) return;
+		expect(second.kind).toBe('invalid_xdr');
+		expect(second.message).toMatch(/already has a signature/i);
 	});
 });

@@ -414,6 +414,19 @@ describe('suggestFee / makeTimeBounds (transport fee + time bounds)', () => {
 		expect(await t3.suggestFee(1)).toBe('100');
 	});
 
+	it('suggestFee uses fee_charged.p50 when higher than base', async () => {
+		const httpRequest = vi.fn(async () => ({
+			last_ledger_base_fee: 100,
+			fee_charged: { p50: '5000', p90: '20000' },
+		}));
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		expect(await transport.suggestFee(1)).toBe('5000');
+		expect(await transport.suggestFee(2)).toBe('10000');
+	});
+
 	it('makeTimeBounds refuses open-ended maxTime=0 unless allowOpenEnded', () => {
 		const transport = new HorizonTransport({
 			httpRequest: async () => ({}),

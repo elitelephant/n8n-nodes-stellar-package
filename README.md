@@ -59,10 +59,12 @@ Network calls today go to **Horizon** through one transport on n8n’s `httpRequ
 
 - UI path: Resource **Payment** › Operation **Build**.
 - Builds one **unsigned** payment per item (native XLM or credit asset with issuer). Output includes `transactionXdr`, `hash`, `source`, `destination`, `amount`, `asset`, plus fee/sequence/memo helpers for Agents.
-- Fee from Horizon `fee_stats` via `suggestFee`; time bounds via `makeTimeBounds` (Time Limit seconds, default 300; numeric text such as `"30"` is accepted). Pins Horizon `network_passphrase` to the credential before building. Sets `minTime` about 60 seconds before now so minor clock skew does not yield `tx_too_early`.
+- Fee from Horizon `fee_stats` via `suggestFee` (max of `last_ledger_base_fee` and `fee_charged.p50`, floored at 100 stroops), or set **Fee (Stroops)** explicitly under congestion. Time bounds via `makeTimeBounds` (Time Limit seconds, default 300; numeric text such as `"30"` is accepted). Pins Horizon `network_passphrase` to the credential before building. Sets `minTime` about 60 seconds before now so minor clock skew does not yield `tx_too_early`.
 - Requires existing source and destination G-accounts. Issued assets require a destination trustline (issuer exempt). SEP-29 `memo_required` destinations need a text memo. Amounts and memos from numbers are coerced; blank Asset Code is refused (set `XLM` explicitly — empty expression results do not pay XLM). Cleartext `http://` Horizon URLs are normalized to `https://`.
+- Large multi-item batches share one Time Limit window and are signed one after another — raise Time Limit or use Loop Over Items. Two concurrent Builds in the same second with the same amount/memo can produce the same hash (Horizon treats the second submit as a duplicate); use a unique Memo per order.
 - Muxed M-addresses, Batch, Account Create, and SEP-7 are **not** included.
 - This node never holds a secret; hand the unsigned XDR to **Stellar Signer › Sign**.
+- **Get Account / Get Payments:** **Simplify** (default on) returns a shorter field set. Get Payments emits **one item per payment** (Limit 1–200, `join=transactions` so memo is present when Horizon provides it). Muxed M-addresses keep only that customer’s inbound rows.
 
 ## Packaging
 

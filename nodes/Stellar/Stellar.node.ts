@@ -8,8 +8,13 @@ import { NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
 import {
 	buildPayment,
+	enrichPaymentRecord,
 	HorizonTransport,
 	HorizonTransportError,
+	isInboundToAccount,
+	requireHorizonRecords,
+	resolveAccountRef,
+	type HorizonJson,
 	type SourceAccountCache,
 } from '../../transport';
 import {
@@ -21,6 +26,53 @@ import {
 import { continueFailErrorJson } from '../helpers/continueFailError';
 import { bridgeHttpRequest } from '../helpers/httpRequestBridge';
 import { throwHorizonNodeApiError } from '../helpers/nodeApiError';
+
+const HORIZON_PAGE_LIMIT_MAX = 200;
+
+const SIMPLIFY_ACCOUNT_KEYS = [
+	'id',
+	'account_id',
+	'sequence',
+	'subentry_count',
+	'balances',
+	'thresholds',
+	'flags',
+	'signers',
+	'data',
+] as const;
+
+const SIMPLIFY_PAYMENT_KEYS = [
+	'id',
+	'paging_token',
+	'type',
+	'created_at',
+	'transaction_hash',
+	'transaction_successful',
+	'from',
+	'to',
+	'amount',
+	'asset_type',
+	'asset_code',
+	'asset_issuer',
+	'memo',
+	'memo_type',
+	'source_account',
+	'account',
+	'into',
+	'starting_balance',
+	'funder',
+] as const;
+
+function pickSimplifyFields(
+	row: HorizonJson,
+	keys: readonly string[],
+): Record<string, unknown> {
+	const out: Record<string, unknown> = {};
+	for (const key of keys) {
+		if (row[key] !== undefined) out[key] = row[key];
+	}
+	return out;
+}
 
 /**
  * Stellar node wired to HorizonTransport: reads + unsigned Payment › Build.
@@ -86,7 +138,8 @@ export class Stellar implements INodeType {
 						name: 'Get Payments',
 						value: 'getPayments',
 						action: 'Get payments for an account',
-						description: 'List recent payments for an account from Horizon',
+						description:
+							'One output item per recent payment (Limit 1–200). Includes memo when Horizon provides it. Muxed M-addresses keep only that customer’s inbound rows. Use Simplify for shorter Agent tool results.',
 					},
 				],
 				default: 'getAccount',
@@ -312,7 +365,21 @@ export class Stellar implements INodeType {
 				type: 'number',
 				default: 300,
 				description:
-					'How long after build the network accepts the transaction (maxTime). Build also sets minTime about 60 seconds before now. Sign and submit before the limit, or build again.',
+					'How long after build the network accepts the transaction (maxTime). Build also sets minTime about 60 seconds before now. Sign and submit before the limit, or build again. Large batches need a higher limit (payments are signed one after another); or use Loop Over Items.',
+				displayOptions: {
+					show: {
+						resource: ['payment'],
+						operation: ['buildPayment'],
+					},
+				},
+			},
+			{
+				displayName: 'Fee (Stroops)',
+				name: 'fee',
+				type: 'string',
+				default: '',
+				description:
+					'Optional inclusive fee in stroops. When blank, Build uses Horizon fee_stats (max of last_ledger_base_fee and fee_charged.p50, floored at 100). Raise this under congestion when payments expire or are delayed.',
 				displayOptions: {
 					show: {
 						resource: ['payment'],
@@ -368,7 +435,11 @@ export class Stellar implements INodeType {
 				type: 'number',
 				default: 50,
 				description:
-					'Horizon page size for Check Paid. Horizon rejects values over 200 (HTTP 400).',
+					'Horizon page size for Check Paid. Must be 1–200 (Horizon rejects higher values with HTTP 400).',
+				typeOptions: {
+					minValue: 1,
+					maxValue: 200,
+				},
 				displayOptions: {
 					show: {
 						resource: ['payment'],
@@ -390,6 +461,37 @@ export class Stellar implements INodeType {
 					},
 				},
 			},
+			{
+				displayName: 'Limit',
+				name: 'limit',
+				type: 'number',
+				default: 50,
+				description: 'Max number of results to return',
+				typeOptions: {
+					minValue: 1,
+					maxValue: 200,
+				},
+				displayOptions: {
+					show: {
+						resource: ['account'],
+						operation: ['getPayments'],
+					},
+				},
+			},
+			{
+				displayName: 'Simplify',
+				name: 'simplify',
+				type: 'boolean',
+				default: true,
+				description:
+					'Whether to return a shorter field set (recommended for AI Agent tools and large responses). Turn off for the full Horizon record.',
+				displayOptions: {
+					show: {
+						resource: ['account'],
+						operation: ['getAccount', 'getPayments'],
+					},
+				},
+			},
 		],
 	};
 
@@ -398,7 +500,7 @@ export class Stellar implements INodeType {
 		const returnData: INodeExecutionData[] = [];
 		const credentials = await this.getCredentials('stellarApi');
 		const horizonUrl = String(credentials.horizonUrl ?? '');
-		const networkPassphrase = String(credentials.networkPassphrase ?? '');
+		const networkPassphrase = String(credentials.networkPassphrase ?? '').trim();
 
 		const transport = new HorizonTransport({
 			httpRequest: bridgeHttpRequest(async (opts) => await this.helpers.httpRequest(opts as never)),
@@ -419,16 +521,53 @@ export class Stellar implements INodeType {
 						this.getNodeParameter('accountId', i),
 						`Account ID (item ${i})`,
 					);
-					json = await transport.getAccount(accountId);
+					const simplify = this.getNodeParameter('simplify', i, true) as boolean;
+					const account = await transport.getAccount(accountId);
+					json = simplify
+						? pickSimplifyFields(account, SIMPLIFY_ACCOUNT_KEYS)
+						: account;
 				} else if (operation === 'getPayments') {
 					const accountId = requireStringParam(
 						this.getNodeParameter('accountId', i),
 						`Account ID (item ${i})`,
 					);
-					json = await transport.getPayments(accountId, {
+					const limit = coercePositiveIntParam(
+						this.getNodeParameter('limit', i, 50),
+						`Limit (item ${i})`,
+						50,
+					);
+					if (limit > HORIZON_PAGE_LIMIT_MAX) {
+						throw new NodeOperationError(
+							this.getNode(),
+							`Limit can be at most ${HORIZON_PAGE_LIMIT_MAX} (Horizon page size max)`,
+							{ itemIndex: i },
+						);
+					}
+					const simplify = this.getNodeParameter('simplify', i, true) as boolean;
+					const body = await transport.getPayments(accountId, {
 						order: 'desc',
-						limit: 50,
+						limit,
+						join: 'transactions',
 					});
+					const records = requireHorizonRecords(body, 'getPayments');
+					const ref = resolveAccountRef(accountId);
+					const filtered =
+						ref.muxedAddress != null
+							? records.filter((op) =>
+									isInboundToAccount(op, ref.horizonAccountId, ref),
+								)
+							: records;
+					for (const op of filtered) {
+						const enriched = enrichPaymentRecord(op);
+						const row = simplify
+							? pickSimplifyFields(enriched, SIMPLIFY_PAYMENT_KEYS)
+							: enriched;
+						returnData.push({
+							json: row as INodeExecutionData['json'],
+							pairedItem: { item: i },
+						});
+					}
+					continue;
 				} else if (operation === 'getTransaction') {
 					const hash = requireStringParam(
 						this.getNodeParameter('transactionHash', i),
@@ -468,6 +607,11 @@ export class Stellar implements INodeType {
 						this.getNodeParameter('timeLimit', i),
 						`Time Limit (Seconds) (item ${i})`,
 					);
+					const fee = coerceToStringParam(
+						this.getNodeParameter('fee', i, ''),
+						`Fee (Stroops) (item ${i})`,
+						{ allowEmpty: true },
+					);
 					json = await buildPayment(
 						transport,
 						{
@@ -479,6 +623,7 @@ export class Stellar implements INodeType {
 							memo,
 							timeLimitSeconds,
 							networkPassphrase,
+							fee: fee || undefined,
 						},
 						sourceCache,
 					);
@@ -562,6 +707,13 @@ export class Stellar implements INodeType {
 						`Search Limit (item ${i})`,
 						50,
 					);
+					if (searchLimit > HORIZON_PAGE_LIMIT_MAX) {
+						throw new NodeOperationError(
+							this.getNode(),
+							`Search Limit can be at most ${HORIZON_PAGE_LIMIT_MAX} (Horizon page size max)`,
+							{ itemIndex: i },
+						);
+					}
 					const searchMaxPages = coercePositiveIntParam(
 						this.getNodeParameter('searchMaxPages', i),
 						`Search Max Pages (item ${i})`,

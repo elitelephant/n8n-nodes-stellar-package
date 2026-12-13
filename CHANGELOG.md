@@ -23,17 +23,18 @@ Docs, evidence, and Signer/Build/Trigger remediation for the tip. Version **0.0.
 
 ### Changed
 - Check Paid: **Match Any Memo** (empty Memo no longer silently matches any payment); Hash/Return accept 64-hex or exact Horizon base64; pin Horizon network; refuse non-Horizon 200 bodies; 404 unfunded → `paid: false`; SAC muxed via `destination_muxed_id`; **Received After** / **Since Transaction Hash** / **Since Cursor** plus per-execute used-hash exclusion (H-REUSE).
-- Build / Check Paid: coerce numeric Amount/Memo; refuse blank Asset Code; Time Limit accepts numeric text (`"30"`); `http://` Horizon URLs normalize to `https://`.
+- Build / Check Paid: coerce numeric Amount/Memo; refuse blank Asset Code; Time Limit accepts numeric text (`"30"`); optional **Fee (Stroops)**; `suggestFee` uses `fee_charged.p50` under congestion; `http://` Horizon URLs normalize to `https://`.
+- Get Payments: one item per payment, Limit 1–200, `join=transactions`, muxed filter, **Simplify** (also Get Account). Search Limit capped at 200 with a clear error.
 - Continue (error output): failed items use only `error`/`details` so n8n routes to the Error branch (Stellar + Signer).
-- Signer **Sign**: decode → dry policy (no spend commit; wallet G source guard before `Keypair.fromSecret`) → SEP-29 → commit spend + Keypair.sign; keep `signedXdr` when optional Horizon submit fails after a valid sign (`continueOnFail` item JSON, or `NodeApiError` body when throwing).
+- Signer **Sign**: decode → dry policy (no spend commit; wallet G source guard before `Keypair.fromSecret`) → SEP-29 → commit spend + Keypair.sign; keep `signedXdr` when optional Horizon submit fails after a valid sign (`continueOnFail` item JSON, or `NodeApiError` body when throwing). Invalid XDR / already-signed envelopes set `refused: true`; Resource+Operation so Agent tool `action` texts differ; Operation decoy keeps the field visible.
 - Build/Sign share `MIN_TIME_SLACK_SECONDS` (`transport/minTimeSlack.ts`) for the ±60s clock window.
 - Path payments: StrictReceive caps destination vs send; StrictSend refused when destination asset differs from send (delivery not capped by `destMin`).
 - Source guard: transaction source and each operation source must be the wallet G. Build pins Horizon passphrase (same helper as Sign/Submit) and sets `minTime` ≈ now − 60s; Sign refuses `minTime` more than 60s ahead.
-- README / COMPLIANCE / AGENTS / CREDENTIALS: Sign order, StrictSend, source, Build pin, and `minTime` aligned with that code; Submit toggle copy prefers plain Testnet/Public wording.
+- README / COMPLIANCE / AGENTS / CREDENTIALS: Sign order, StrictSend, source, Build pin, and `minTime` aligned with that code; Submit toggle copy prefers plain Testnet/Public wording; Agent empty-tool note for older Agent versions; batch / identical-hash / fee congestion honesty.
 - README Testnet table: four Horizon payments from clean n8n with npm `@elitelephant/n8n-nodes-stellar@0.0.4` (n8n 2.50.9 and 3.5.5), with stellar.expert links. Earlier local-tarball exploratory hashes are not listed here.
 - `EVIDENCE.md`: tip remediation candidate vs npm `0.0.4`; tip-candidate every-ops PASS table with explorer hashes and refuse-why rows; tip-candidate Agent CoA (OpenRouter real model) PASS both channels; prior registry Agent rows demoted (stub history only); Mainnet not done; workspace QA trees are not portable public proof.
 - Fixture `test/fixtures/signer-refuse-execution.json`: CI shape from registry `0.0.4` incomplete-policy refuse; comments clarify refuse (not Sign success theater) and that it is not tip CoA.
-- `package.json` `files` includes `EVIDENCE.md`, `CREDENTIALS.md`, `AGENTS.md`, `docs/next-steps.md`, and `evidence/**` so the next npm pack can ship them. Tip vs npm status stays in `EVIDENCE.md` only.
+- `package.json` `files` includes `EVIDENCE.md`, `CREDENTIALS.md`, `AGENTS.md`, `docs/next-steps.md`, and `evidence/**` so the next npm pack can ship them. Tip vs npm status stays in `EVIDENCE.md` only. `n8n.strict` is `false` (custom eslint ignores for `test/` / `scripts/`).
 - README Install: n8n 3.x `N8N_UNVERIFIED_PACKAGES_ENABLED`, Docker `--legacy-peer-deps`, 0.0.2 → Resource Payment upgrade note; Trigger section documents bootstrap/manual/cursor/SAC.
 - Credential Test: Horizon-shaped `/` + matching `network_passphrase`; wallet also checks `S…` secret format (no seed echo).
 - EVIDENCE honesty: no packed “not published yet”; build-payment hashes labeled unsigned; internal lab labels scrubbed from packed evidence docs.
