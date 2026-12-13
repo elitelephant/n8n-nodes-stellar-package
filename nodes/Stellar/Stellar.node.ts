@@ -264,7 +264,7 @@ export class Stellar implements INodeType {
 				type: 'string',
 				default: '',
 				description:
-					'Check Paid: required unless Match Any Memo is on; Hash/Return accept 64-hex or exact Horizon base64. Build: optional text memo (max 28 UTF-8 bytes); required when the destination publishes SEP-29 memo_required. One payment can match many Check Paid runs — see Match Any Memo / README reuse warning.',
+					'Check Paid: required unless Match Any Memo is on; Hash/Return accept 64-hex or exact Horizon base64. Build: optional text memo (max 28 UTF-8 bytes); required when the destination publishes SEP-29 memo_required. Prefer a unique Memo per order; also set Received After / Since Transaction Hash / Since Cursor so one payment cannot mark many orders paid.',
 				displayOptions: {
 					show: {
 						resource: ['payment'],
@@ -321,6 +321,48 @@ export class Stellar implements INodeType {
 				},
 			},
 			{
+				displayName: 'Received After',
+				name: 'receivedAfter',
+				type: 'string',
+				default: '',
+				description:
+					'Optional. Only count payments with created_at strictly after this time (ISO-8601 or unix seconds). Use the order created time so an older payment cannot mark a new order paid.',
+				displayOptions: {
+					show: {
+						resource: ['payment'],
+						operation: ['checkPaid'],
+					},
+				},
+			},
+			{
+				displayName: 'Since Transaction Hash',
+				name: 'sinceTransactionHash',
+				type: 'string',
+				default: '',
+				description:
+					'Optional. Exclude this transaction and anything at or before its created_at. Pass a prior Check Paid match.transaction_hash so that payment cannot be reused.',
+				displayOptions: {
+					show: {
+						resource: ['payment'],
+						operation: ['checkPaid'],
+					},
+				},
+			},
+			{
+				displayName: 'Since Cursor',
+				name: 'sinceCursor',
+				type: 'string',
+				default: '',
+				description:
+					'Optional. Horizon payment paging_token; only match strictly newer tokens. Prefer match.paging_token from a prior Check Paid for exact “after this op” bounds.',
+				displayOptions: {
+					show: {
+						resource: ['payment'],
+						operation: ['checkPaid'],
+					},
+				},
+			},
+			{
 				displayName: 'Search Limit',
 				name: 'searchLimit',
 				type: 'number',
@@ -365,6 +407,8 @@ export class Stellar implements INodeType {
 		const sourceCache: SourceAccountCache = new Map();
 		// Pin reads (including Check Paid) to the credential network once per execute.
 		await transport.assertNetworkPassphrase(networkPassphrase);
+		// Within one execute, a transaction hash already returned as paid cannot pay a later item.
+		const checkPaidUsedHashes: string[] = [];
 
 		for (let i = 0; i < items.length; i++) {
 			const operation = this.getNodeParameter('operation', i) as string;
@@ -498,6 +542,21 @@ export class Stellar implements INodeType {
 							{ itemIndex: i },
 						);
 					}
+					const receivedAfter = coerceToStringParam(
+						this.getNodeParameter('receivedAfter', i, ''),
+						`Received After (item ${i})`,
+						{ allowEmpty: true },
+					);
+					const sinceTransactionHash = coerceToStringParam(
+						this.getNodeParameter('sinceTransactionHash', i, ''),
+						`Since Transaction Hash (item ${i})`,
+						{ allowEmpty: true },
+					);
+					const sinceCursor = coerceToStringParam(
+						this.getNodeParameter('sinceCursor', i, ''),
+						`Since Cursor (item ${i})`,
+						{ allowEmpty: true },
+					);
 					const searchLimit = coercePositiveIntParam(
 						this.getNodeParameter('searchLimit', i),
 						`Search Limit (item ${i})`,
@@ -518,7 +577,16 @@ export class Stellar implements INodeType {
 						memoType: memo ? memoType : undefined,
 						limit: searchLimit,
 						maxPages: searchMaxPages,
+						receivedAfter: receivedAfter || undefined,
+						sinceTransactionHash: sinceTransactionHash || undefined,
+						sinceCursor: sinceCursor || undefined,
+						excludeTransactionHashes: checkPaidUsedHashes.slice(),
 					});
+					const paidResult = json as { paid?: boolean; match?: { transaction_hash?: unknown } };
+					if (paidResult.paid === true && paidResult.match?.transaction_hash != null) {
+						const used = String(paidResult.match.transaction_hash).trim();
+						if (used) checkPaidUsedHashes.push(used);
+					}
 				} else {
 					throw new NodeOperationError(this.getNode(), `Unknown operation: ${operation}`, {
 						itemIndex: i,

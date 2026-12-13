@@ -22,7 +22,7 @@ Docs, evidence, and Signer/Build/Trigger remediation for the tip. Version **0.0.
 - `evidence/signer-refuse/` — sanitized tip-candidate refuse executions (incomplete policy, SEP-29, path, source, budget) on 2.x + 3.x.
 
 ### Changed
-- Check Paid: **Match Any Memo** (empty Memo no longer silently matches any payment); Hash/Return accept 64-hex or exact Horizon base64; pin Horizon network; refuse non-Horizon 200 bodies; 404 unfunded → `paid: false`; SAC muxed via `destination_muxed_id`; reuse warning in README (no since-filter yet).
+- Check Paid: **Match Any Memo** (empty Memo no longer silently matches any payment); Hash/Return accept 64-hex or exact Horizon base64; pin Horizon network; refuse non-Horizon 200 bodies; 404 unfunded → `paid: false`; SAC muxed via `destination_muxed_id`; **Received After** / **Since Transaction Hash** / **Since Cursor** plus per-execute used-hash exclusion (H-REUSE).
 - Build / Check Paid: coerce numeric Amount/Memo; refuse blank Asset Code; Time Limit accepts numeric text (`"30"`); `http://` Horizon URLs normalize to `https://`.
 - Continue (error output): failed items use only `error`/`details` so n8n routes to the Error branch (Stellar + Signer).
 - Signer **Sign**: decode → dry policy (no spend commit; wallet G source guard before `Keypair.fromSecret`) → SEP-29 → commit spend + Keypair.sign; keep `signedXdr` when optional Horizon submit fails after a valid sign (`continueOnFail` item JSON, or `NodeApiError` body when throwing).

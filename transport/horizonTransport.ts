@@ -656,6 +656,110 @@ function formatHorizonHttpError(
  * Horizon client replacement: all network I/O goes through n8n's httpRequest.
  * It does not use the SDK's Horizon client or timer globals; delays use n8n's sleep.
  */
+/** Exclusive lower bound for Check Paid since/reuse filters (H-REUSE). */
+export type CheckPaidSinceBound = {
+	/** Only match ops with created_at strictly after this instant (ms). */
+	afterCreatedAtMs?: number;
+	/** Only match ops with paging_token strictly after this Horizon cursor. */
+	afterPagingToken?: string;
+	/** Never match these transaction hashes (normalized lowercase hex). */
+	excludeHashes: Set<string>;
+};
+
+/**
+ * Parse Received After: ISO-8601 datetime, or unix seconds / milliseconds as a number string.
+ */
+export function parseReceivedAfterMs(raw: string): number {
+	const s = raw.trim();
+	if (!s) {
+		throw new HorizonTransportError('Received After is empty', { kind: 'invalid_parameter' });
+	}
+	if (/^-?\d+(\.\d+)?$/.test(s)) {
+		const n = Number(s);
+		if (!Number.isFinite(n)) {
+			throw new HorizonTransportError('Received After must be a finite unix time or ISO-8601', {
+				kind: 'invalid_parameter',
+			});
+		}
+		// Distinguish seconds vs ms: values below 1e12 are treated as seconds.
+		const ms = Math.abs(n) < 1e12 ? Math.trunc(n * 1000) : Math.trunc(n);
+		return ms;
+	}
+	const ms = Date.parse(s);
+	if (!Number.isFinite(ms)) {
+		throw new HorizonTransportError(
+			'Received After must be ISO-8601 (e.g. 2026-12-01T00:00:00Z) or unix seconds',
+			{ kind: 'invalid_parameter' },
+		);
+	}
+	return ms;
+}
+
+/** Horizon paging tokens: numeric BigInt compare when possible, else lexicographic. */
+export function isPagingTokenAfter(candidate: string, since: string): boolean {
+	const a = candidate.trim();
+	const b = since.trim();
+	if (!a || !b) return false;
+	if (/^\d+$/.test(a) && /^\d+$/.test(b)) {
+		try {
+			return BigInt(a) > BigInt(b);
+		} catch {
+			return a > b;
+		}
+	}
+	return a > b;
+}
+
+/**
+ * Whether this payment op is allowed under the since bound (not excluded / not too old).
+ * Does not by itself decide early-stop; see {@link isAtOrBeforeCheckPaidSinceBound}.
+ */
+export function paymentPassesCheckPaidSince(op: HorizonJson, bound: CheckPaidSinceBound): boolean {
+	const hashRaw = op.transaction_hash != null ? String(op.transaction_hash) : '';
+	if (hashRaw) {
+		const hash = normalizeTxHash(hashRaw);
+		if (/^[0-9a-f]{64}$/.test(hash) && bound.excludeHashes.has(hash)) {
+			return false;
+		}
+	}
+	if (bound.afterPagingToken) {
+		const token = op.paging_token != null ? String(op.paging_token) : '';
+		if (!token || !isPagingTokenAfter(token, bound.afterPagingToken)) {
+			return false;
+		}
+	}
+	if (bound.afterCreatedAtMs != null) {
+		const createdMs = Date.parse(String(op.created_at ?? ''));
+		if (!Number.isFinite(createdMs) || createdMs <= bound.afterCreatedAtMs) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/**
+ * True when, scanning newest-first, this record is at or older than the since bound
+ * so further (older) records cannot match either.
+ */
+export function isAtOrBeforeCheckPaidSinceBound(
+	op: HorizonJson,
+	bound: CheckPaidSinceBound,
+): boolean {
+	if (bound.afterPagingToken && op.paging_token != null) {
+		const token = String(op.paging_token);
+		if (token === bound.afterPagingToken || !isPagingTokenAfter(token, bound.afterPagingToken)) {
+			return true;
+		}
+	}
+	if (bound.afterCreatedAtMs != null && op.created_at != null) {
+		const createdMs = Date.parse(String(op.created_at));
+		if (Number.isFinite(createdMs) && createdMs <= bound.afterCreatedAtMs) {
+			return true;
+		}
+	}
+	return false;
+}
+
 export class HorizonTransport {
 	private readonly httpRequest: HttpRequestFn;
 	private readonly horizonUrl: string;
@@ -855,6 +959,10 @@ export class HorizonTransport {
 	 * Check Paid: successful inbound payment / path / create_account / contract transfer
 	 * matching amount/asset/memo. Muxed M… queries the G account and filters muxed id.
 	 * account_merge skipped (no amount on Horizon). Native = create_account or asset_type native.
+	 *
+	 * Optional since filters (H-REUSE): Received After / Since Transaction Hash / Since Cursor
+	 * and excludeTransactionHashes — a payment already used (or older than the bound) cannot
+	 * mark a later order paid.
 	 */
 	async checkPaid(params: {
 		accountId: string;
@@ -866,6 +974,14 @@ export class HorizonTransport {
 		memoType?: string;
 		limit?: number;
 		maxPages?: number;
+		/** ISO-8601 or unix seconds; only match ops with created_at strictly after. */
+		receivedAfter?: string;
+		/** Exclude this tx and anything at/before its created_at. */
+		sinceTransactionHash?: string;
+		/** Horizon payment paging_token; only match strictly newer tokens. */
+		sinceCursor?: string;
+		/** Extra hashes never to match (e.g. already paid in this execute). */
+		excludeTransactionHashes?: string[];
 	}): Promise<{ paid: boolean; match?: HorizonJson; searchExhausted?: boolean }> {
 		const pageSize = params.limit ?? 50;
 		const maxPages = params.maxPages ?? 5;
@@ -913,6 +1029,8 @@ export class HorizonTransport {
 		) {
 			normalizeHashReturnMemoInput(memoWanted);
 		}
+
+		const sinceBound = await this.resolveCheckPaidSinceBound(params);
 		let cursor: string | undefined;
 		let lastPageFull = false;
 
@@ -959,6 +1077,14 @@ export class HorizonTransport {
 			lastPageFull = records.length >= pageSize;
 
 			for (const op of records) {
+				// Desc order: once we reach/pass the since bound, older pages cannot match.
+				if (isAtOrBeforeCheckPaidSinceBound(op, sinceBound)) {
+					return { paid: false };
+				}
+				if (!paymentPassesCheckPaidSince(op, sinceBound)) {
+					continue;
+				}
+
 				const type = String(op.type ?? '');
 				if (type === 'account_merge') continue;
 				if (op.transaction_successful !== true) continue;
@@ -1024,6 +1150,10 @@ export class HorizonTransport {
 			}
 
 			const last = records[records.length - 1]!;
+			// Desc: last record is oldest on the page; stop if already at/before the bound.
+			if (isAtOrBeforeCheckPaidSinceBound(last, sinceBound)) {
+				return { paid: false };
+			}
 			const next = last.paging_token != null ? String(last.paging_token) : undefined;
 			if (!next || next === cursor) {
 				return { paid: false, searchExhausted: true };
@@ -1031,6 +1161,82 @@ export class HorizonTransport {
 			cursor = next;
 		}
 		return { paid: false, searchExhausted: lastPageFull };
+	}
+
+	/**
+	 * Resolve Check Paid since filters into a bound used while scanning newest-first.
+	 * Since Transaction Hash is looked up on Horizon for an exclusive created_at floor.
+	 */
+	async resolveCheckPaidSinceBound(params: {
+		receivedAfter?: string;
+		sinceTransactionHash?: string;
+		sinceCursor?: string;
+		excludeTransactionHashes?: string[];
+	}): Promise<CheckPaidSinceBound> {
+		const excludeHashes = new Set<string>();
+		for (const raw of params.excludeTransactionHashes ?? []) {
+			if (raw == null || String(raw).trim() === '') continue;
+			excludeHashes.add(assertTxHash(String(raw)));
+		}
+
+		let afterCreatedAtMs: number | undefined;
+		if (params.receivedAfter != null && String(params.receivedAfter).trim() !== '') {
+			afterCreatedAtMs = parseReceivedAfterMs(String(params.receivedAfter));
+		}
+
+		let afterPagingToken: string | undefined;
+		if (params.sinceCursor != null && String(params.sinceCursor).trim() !== '') {
+			afterPagingToken = String(params.sinceCursor).trim();
+		}
+
+		if (params.sinceTransactionHash != null && String(params.sinceTransactionHash).trim() !== '') {
+			const hash = assertTxHash(String(params.sinceTransactionHash));
+			excludeHashes.add(hash);
+			let tx: HorizonJson | undefined;
+			let txError: unknown;
+			try {
+				tx = await this.getTransaction(hash);
+			} catch (error) {
+				txError = error;
+			}
+			if (txError !== undefined) {
+				if (txError instanceof HorizonTransportError && txError.statusCode === 404) {
+					throw new HorizonTransportError(
+						'Since Transaction Hash was not found on this Horizon',
+						{ kind: 'invalid_parameter', statusCode: 404, body: txError.body },
+					);
+				}
+				if (txError instanceof HorizonTransportError) {
+					throw txError;
+				}
+				throw new HorizonTransportError(
+					txError instanceof Error
+						? txError.message
+						: 'Since Transaction Hash lookup failed',
+					{
+						statusCode: extractHttpStatus(txError),
+						body: extractHttpBody(txError),
+						kind: 'network_error',
+					},
+				);
+			}
+			if (!tx) {
+				throw new HorizonTransportError('Since Transaction Hash lookup returned no body', {
+					kind: 'network_error',
+				});
+			}
+			const txCreated = Date.parse(String(tx.created_at ?? ''));
+			if (!Number.isFinite(txCreated)) {
+				throw new HorizonTransportError(
+					'Since Transaction Hash: Horizon transaction has no usable created_at',
+					{ kind: 'invalid_parameter', body: tx },
+				);
+			}
+			afterCreatedAtMs =
+				afterCreatedAtMs == null ? txCreated : Math.max(afterCreatedAtMs, txCreated);
+		}
+
+		return { afterCreatedAtMs, afterPagingToken, excludeHashes };
 	}
 
 	/**

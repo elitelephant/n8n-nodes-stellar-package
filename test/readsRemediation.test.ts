@@ -9,8 +9,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const {
 	HorizonTransport,
 	hashReturnMemoMatches,
+	isPagingTokenAfter,
 	normalizeHashReturnMemoInput,
 	normalizeHorizonUrl,
+	parseReceivedAfterMs,
+	paymentPassesCheckPaidSince,
 	requireHorizonRecords,
 	resolveAccountRef,
 	isInboundToAccount,
@@ -296,6 +299,233 @@ describe('Build blank asset + numeric memo', () => {
 			networkPassphrase: PASSPHRASE,
 		});
 		expect(ok.memo).toBe('12345');
+	});
+});
+
+describe('H-REUSE Check Paid since filters', () => {
+	const OLD_HASH = 'aa'.repeat(32);
+	const NEW_HASH = 'bb'.repeat(32);
+	const OTHER_HASH = 'cc'.repeat(32);
+
+	function paymentOp(overrides: Record<string, unknown> = {}) {
+		return {
+			type: 'payment',
+			from: G_SEND,
+			to: G_RECV,
+			amount: '5.0000000',
+			asset_type: 'native',
+			transaction_successful: true,
+			paging_token: '100',
+			created_at: '2026-06-01T12:00:00Z',
+			transaction_hash: OLD_HASH,
+			transaction: { memo: 'ORD-1', memo_type: 'text' },
+			...overrides,
+		};
+	}
+
+	it('parseReceivedAfterMs accepts ISO and unix seconds', () => {
+		expect(parseReceivedAfterMs('2026-06-01T12:00:00Z')).toBe(
+			Date.parse('2026-06-01T12:00:00Z'),
+		);
+		expect(parseReceivedAfterMs('1717243200')).toBe(1717243200 * 1000);
+		expect(() => parseReceivedAfterMs('not-a-date')).toThrow(/ISO-8601|unix/);
+	});
+
+	it('isPagingTokenAfter compares numeric tokens', () => {
+		expect(isPagingTokenAfter('200', '100')).toBe(true);
+		expect(isPagingTokenAfter('100', '100')).toBe(false);
+		expect(isPagingTokenAfter('99', '100')).toBe(false);
+	});
+
+	it('receivedAfter ignores older sticky payment', async () => {
+		const httpRequest = makeHttpMock(async () => ({
+			_embedded: {
+				records: [
+					paymentOp({
+						paging_token: '100',
+						created_at: '2026-01-01T00:00:00Z',
+						transaction_hash: OLD_HASH,
+					}),
+				],
+			},
+		}));
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const sticky = await transport.checkPaid({
+			accountId: G_RECV,
+			amount: '5',
+			assetCode: 'XLM',
+		});
+		expect(sticky.paid).toBe(true);
+
+		const filtered = await transport.checkPaid({
+			accountId: G_RECV,
+			amount: '5',
+			assetCode: 'XLM',
+			receivedAfter: '2026-06-01T00:00:00Z',
+		});
+		expect(filtered.paid).toBe(false);
+	});
+
+	it('sinceCursor matches only newer paging tokens', async () => {
+		const httpRequest = makeHttpMock(async () => ({
+			_embedded: {
+				records: [
+					paymentOp({
+						paging_token: '300',
+						created_at: '2026-07-01T00:00:00Z',
+						transaction_hash: NEW_HASH,
+					}),
+					paymentOp({
+						paging_token: '200',
+						created_at: '2026-06-01T00:00:00Z',
+						transaction_hash: OLD_HASH,
+					}),
+				],
+			},
+		}));
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const hit = await transport.checkPaid({
+			accountId: G_RECV,
+			amount: '5',
+			assetCode: 'XLM',
+			sinceCursor: '200',
+		});
+		expect(hit.paid).toBe(true);
+		expect(hit.match?.transaction_hash).toBe(NEW_HASH);
+
+		const miss = await transport.checkPaid({
+			accountId: G_RECV,
+			amount: '5',
+			assetCode: 'XLM',
+			sinceCursor: '300',
+		});
+		expect(miss.paid).toBe(false);
+	});
+
+	it('sinceTransactionHash excludes that tx and older created_at', async () => {
+		const httpRequest = makeHttpMock(async (opts) => {
+			const url = String(opts.url ?? '');
+			if (url.includes('/transactions/')) {
+				const hash = url.split('/transactions/')[1]?.split(/[?#]/)[0] ?? '';
+				if (hash === OLD_HASH) {
+					return { hash: OLD_HASH, created_at: '2026-06-01T12:00:00Z' };
+				}
+				if (hash === NEW_HASH) {
+					return { hash: NEW_HASH, created_at: '2026-07-01T00:00:00Z' };
+				}
+				throw new Error(`unexpected tx ${hash}`);
+			}
+			return {
+				_embedded: {
+					records: [
+						paymentOp({
+							paging_token: '300',
+							created_at: '2026-07-01T00:00:00Z',
+							transaction_hash: NEW_HASH,
+						}),
+						paymentOp({
+							paging_token: '200',
+							created_at: '2026-06-01T12:00:00Z',
+							transaction_hash: OLD_HASH,
+						}),
+						paymentOp({
+							paging_token: '100',
+							created_at: '2026-05-01T00:00:00Z',
+							transaction_hash: OTHER_HASH,
+						}),
+					],
+				},
+			};
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const hit = await transport.checkPaid({
+			accountId: G_RECV,
+			amount: '5',
+			assetCode: 'XLM',
+			sinceTransactionHash: OLD_HASH,
+		});
+		expect(hit.paid).toBe(true);
+		expect(hit.match?.transaction_hash).toBe(NEW_HASH);
+
+		// Bound at the newest payment → that hash excluded and nothing strictly newer.
+		const exhausted = await transport.checkPaid({
+			accountId: G_RECV,
+			amount: '5',
+			assetCode: 'XLM',
+			sinceTransactionHash: NEW_HASH,
+		});
+		expect(exhausted.paid).toBe(false);
+	});
+
+	it('sinceTransactionHash 404 is a clear parameter error', async () => {
+		const httpRequest = makeHttpMock(async (opts) => {
+			const url = String(opts.url ?? '');
+			if (url.includes('/transactions/')) {
+				const err = Object.assign(new Error('Request failed with status code 404'), {
+					statusCode: 404,
+					response: { status: 404, data: { detail: 'Not Found' } },
+				});
+				throw err;
+			}
+			return { _embedded: { records: [] } };
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		await expect(
+			transport.checkPaid({
+				accountId: G_RECV,
+				amount: '5',
+				assetCode: 'XLM',
+				sinceTransactionHash: OLD_HASH,
+			}),
+		).rejects.toMatchObject({ kind: 'invalid_parameter' });
+	});
+
+	it('excludeTransactionHashes blocks sticky reuse of the same match', async () => {
+		const httpRequest = makeHttpMock(async () => ({
+			_embedded: {
+				records: [
+					paymentOp({
+						paging_token: '100',
+						created_at: '2026-06-01T12:00:00Z',
+						transaction_hash: OLD_HASH,
+					}),
+				],
+			},
+		}));
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const first = await transport.checkPaid({
+			accountId: G_RECV,
+			amount: '5',
+			assetCode: 'XLM',
+		});
+		expect(first.paid).toBe(true);
+		const second = await transport.checkPaid({
+			accountId: G_RECV,
+			amount: '5',
+			assetCode: 'XLM',
+			excludeTransactionHashes: [String(first.match?.transaction_hash)],
+		});
+		expect(second.paid).toBe(false);
+		expect(
+			paymentPassesCheckPaidSince(paymentOp(), {
+				excludeHashes: new Set([OLD_HASH]),
+			}),
+		).toBe(false);
 	});
 });
 

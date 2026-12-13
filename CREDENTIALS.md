@@ -11,7 +11,7 @@ This package defines two credentials. Use English field values as shown in the n
 | Horizon URL | Horizon base URL for this network (default Testnet). |
 | Network Passphrase | Public network identifier. Must match that Horizon. Not a wallet secret (shown as a password field only because n8n treats `passphrase` names that way). |
 
-No secret seed. Credential **Test** requires Horizon-shaped JSON on `/` and that Network Passphrase equals Horizon’s `network_passphrase`. Sign/Build/Submit still pin again before money moves.
+No secret seed. Credential **Test** requires Horizon-shaped JSON on `/` and that Network Passphrase equals Horizon’s `network_passphrase`. Sign/Build/Submit still pin again before money moves. Check Paid **Received After** / **Since Transaction Hash** / **Since Cursor** are node parameters (not credential fields); they bound which inbound payments can count as paid.
 
 ## Stellar Wallet API (`stellarWalletApi`)
 
