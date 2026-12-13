@@ -7,7 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [0.0.5] - 2026-12-12
 
-Docs, evidence, and Signer/Build remediation for the tip. Version **0.0.5** in `package.json`. Not published to npm in this cut (npm `latest` remains **0.0.4**). No Mainnet claim. Tip-candidate every-ops matrix recorded (including sign-no-submit and SEP-29 / StrictSend / source / budget refuses on clean n8n 2.x + 3.x). Tip-pack Agent CoA recorded with real OpenRouter model on 2.x + 3.x (`evidence/agent/`, community node types). Portable Signer refuse executions under `evidence/signer-refuse/`.
+Docs, evidence, and Signer/Build/Trigger remediation for the tip. Version **0.0.5** in `package.json`. Confirm registry with `npm view @elitelephant/n8n-nodes-stellar version`. No Mainnet claim. Tip-candidate every-ops matrix recorded (including sign-no-submit and SEP-29 / StrictSend / source / budget refuses on clean n8n 2.x + 3.x). Tip-pack Agent CoA recorded with real OpenRouter model on 2.x + 3.x (`evidence/agent/`, community node types). Portable Signer refuse executions under `evidence/signer-refuse/`.
 
 ### Added
 - `CREDENTIALS.md` — `stellarApi` / `stellarWalletApi`, policy minimum, StrictSend same-asset note, wallet source / Build pin / `minTime`, and what must not appear in outputs.
@@ -16,9 +16,15 @@ Docs, evidence, and Signer/Build remediation for the tip. Version **0.0.5** in `
 - Signer remediation suite: dry-before-SEP-29 order spy, multi-item cupo, StrictSend refuse, StrictReceive dest cap, op.source, Build pin/`minTime`, Sign future `minTime`, submit-fail keeps `signedXdr`.
 - `evidence/every-ops-matrix.md` — tip-candidate (not registry) every-ops PASS summary for local tip pack on n8n 2.x + 3.x, including sign-no-submit, SEP-29 memo_required, StrictSend cross-asset, source-mismatch, and over-budget refuses.
 - `evidence/agent/{2.x,3.x}/` — tip-candidate Agent CoA (OpenRouter `openai/gpt-4o-mini`, reimportable workflow + execution with community `@elitelephant/n8n-nodes-stellar.*` types and `REPLACE_*`).
+
+- `examples/build-sign-basic.json` — importable Build → Sign (no submit) workflow with `REPLACE_*` credential ids.
+- Trigger poll: Fetch Test Event sample, network-scoped cursor, publish-gap bootstrap, multi-page drain, unfunded 404 → cursor `0`, SAC inbound emit, memo join.
 - `evidence/signer-refuse/` — sanitized tip-candidate refuse executions (incomplete policy, SEP-29, path, source, budget) on 2.x + 3.x.
 
 ### Changed
+- Check Paid: **Match Any Memo** (empty Memo no longer silently matches any payment); Hash/Return accept 64-hex or exact Horizon base64; pin Horizon network; refuse non-Horizon 200 bodies; 404 unfunded → `paid: false`; SAC muxed via `destination_muxed_id`; reuse warning in README (no since-filter yet).
+- Build / Check Paid: coerce numeric Amount/Memo; refuse blank Asset Code; Time Limit accepts numeric text (`"30"`); `http://` Horizon URLs normalize to `https://`.
+- Continue (error output): failed items use only `error`/`details` so n8n routes to the Error branch (Stellar + Signer).
 - Signer **Sign**: decode → dry policy (no spend commit; wallet G source guard before `Keypair.fromSecret`) → SEP-29 → commit spend + Keypair.sign; keep `signedXdr` when optional Horizon submit fails after a valid sign (`continueOnFail` item JSON, or `NodeApiError` body when throwing).
 - Build/Sign share `MIN_TIME_SLACK_SECONDS` (`transport/minTimeSlack.ts`) for the ±60s clock window.
 - Path payments: StrictReceive caps destination vs send; StrictSend refused when destination asset differs from send (delivery not capped by `destMin`).
@@ -28,6 +34,9 @@ Docs, evidence, and Signer/Build remediation for the tip. Version **0.0.5** in `
 - `EVIDENCE.md`: tip remediation candidate vs npm `0.0.4`; tip-candidate every-ops PASS table with explorer hashes and refuse-why rows; tip-candidate Agent CoA (OpenRouter real model) PASS both channels; prior registry Agent rows demoted (stub history only); Mainnet not done; workspace QA trees are not portable public proof.
 - Fixture `test/fixtures/signer-refuse-execution.json`: CI shape from registry `0.0.4` incomplete-policy refuse; comments clarify refuse (not Sign success theater) and that it is not tip CoA.
 - `package.json` `files` includes `EVIDENCE.md`, `CREDENTIALS.md`, `AGENTS.md`, `docs/next-steps.md`, and `evidence/**` so the next npm pack can ship them. Tip vs npm status stays in `EVIDENCE.md` only.
+- README Install: n8n 3.x `N8N_UNVERIFIED_PACKAGES_ENABLED`, Docker `--legacy-peer-deps`, 0.0.2 → Resource Payment upgrade note; Trigger section documents bootstrap/manual/cursor/SAC.
+- Credential Test: Horizon-shaped `/` + matching `network_passphrase`; wallet also checks `S…` secret format (no seed echo).
+- EVIDENCE honesty: no packed “not published yet”; build-payment hashes labeled unsigned; internal lab labels scrubbed from packed evidence docs.
 
 ## [0.0.4] - 2026-12-12
 

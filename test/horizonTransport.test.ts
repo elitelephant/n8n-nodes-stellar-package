@@ -23,6 +23,15 @@ const { HorizonTransportError, MemoRequiredError, UNCERTAIN_SUBMIT_KINDS } = req
 ) as typeof import('../transport/types');
 const sdk = require('@stellar/stellar-sdk/base') as typeof import('@stellar/stellar-sdk/base');
 
+const G_TEST = sdk.Keypair.random().publicKey();
+const G_OTHER = sdk.Keypair.random().publicKey();
+const G_SEND = sdk.Keypair.random().publicKey();
+const G_ISSUER1 = sdk.Keypair.random().publicKey();
+const G_ISSUER2 = sdk.Keypair.random().publicKey();
+const G_EVIL = sdk.Keypair.random().publicKey();
+const G_FUNDER = sdk.Keypair.random().publicKey();
+const G_OLD = sdk.Keypair.random().publicKey();
+
 function makeHttpMock(handler: (opts: Record<string, unknown>) => Promise<unknown>) {
 	return vi.fn(handler);
 }
@@ -73,13 +82,13 @@ describe('isInboundToAccount / opIsNativeAsset', () => {
 	it('accepts payment to account and rejects outbound', () => {
 		expect(
 			isInboundToAccount(
-				{ type: 'payment', to: 'GRECV', from: 'GSEND' },
+				{ type: 'payment', to: 'GRECV', from: G_SEND },
 				'GRECV',
 			),
 		).toBe(true);
 		expect(
 			isInboundToAccount(
-				{ type: 'payment', to: 'GOTHER', from: 'GRECV' },
+				{ type: 'payment', to: G_OTHER, from: 'GRECV' },
 				'GRECV',
 			),
 		).toBe(false);
@@ -93,14 +102,14 @@ describe('isInboundToAccount / opIsNativeAsset', () => {
 		};
 		expect(
 			isInboundToAccount(
-				{ type: 'payment', to: 'GRECV', to_muxed: 'MRECV', to_muxed_id: '42', from: 'GSEND' },
+				{ type: 'payment', to: 'GRECV', to_muxed: 'MRECV', to_muxed_id: '42', from: G_SEND },
 				'GRECV',
 				ref,
 			),
 		).toBe(true);
 		expect(
 			isInboundToAccount(
-				{ type: 'payment', to: 'GOTHER', to_muxed_id: '42', from: 'GRECV' },
+				{ type: 'payment', to: G_OTHER, to_muxed_id: '42', from: 'GRECV' },
 				'GRECV',
 				ref,
 			),
@@ -123,7 +132,7 @@ describe('isInboundToAccount / opIsNativeAsset', () => {
 		).toBe(true);
 		expect(
 			isInboundToAccount(
-				{ type: 'account_merge', into: 'GINTO', account: 'GOLD' },
+				{ type: 'account_merge', into: 'GINTO', account: G_OLD },
 				'GINTO',
 			),
 		).toBe(true);
@@ -230,8 +239,8 @@ describe('checkPaid inbound and issuer', () => {
 				records: [
 					{
 						type: 'create_account',
-						account: 'GTEST',
-						funder: 'GFUNDER',
+						account: G_TEST,
+						funder: G_FUNDER,
 						starting_balance: '10000.0000000',
 						transaction_successful: true,
 						transaction: {},
@@ -244,7 +253,7 @@ describe('checkPaid inbound and issuer', () => {
 			horizonUrl: 'https://horizon-testnet.stellar.org',
 		});
 		const result = await transport.checkPaid({
-			accountId: 'GTEST',
+			accountId: G_TEST,
 			amount: '10000',
 			assetCode: 'XLM',
 		});
@@ -257,8 +266,8 @@ describe('checkPaid inbound and issuer', () => {
 				records: [
 					{
 						type: 'payment',
-						from: 'GTEST',
-						to: 'GOTHER',
+						from: G_TEST,
+						to: G_OTHER,
 						amount: '10.0000000',
 						transaction_successful: true,
 						asset_type: 'native',
@@ -272,7 +281,7 @@ describe('checkPaid inbound and issuer', () => {
 			horizonUrl: 'https://horizon-testnet.stellar.org',
 		});
 		const result = await transport.checkPaid({
-			accountId: 'GTEST',
+			accountId: G_TEST,
 			amount: '10',
 			assetCode: 'XLM',
 		});
@@ -285,12 +294,12 @@ describe('checkPaid inbound and issuer', () => {
 				records: [
 					{
 						type: 'payment',
-						from: 'GSEND',
-						to: 'GTEST',
+						from: G_SEND,
+						to: G_TEST,
 						amount: '1.0000000',
 						asset_type: 'credit_alphanum4',
 						asset_code: 'XLM',
-						asset_issuer: 'GEVIL',
+						asset_issuer: G_EVIL,
 						transaction_successful: true,
 						transaction: {},
 					},
@@ -302,7 +311,7 @@ describe('checkPaid inbound and issuer', () => {
 			horizonUrl: 'https://horizon-testnet.stellar.org',
 		});
 		const result = await transport.checkPaid({
-			accountId: 'GTEST',
+			accountId: G_TEST,
 			amount: '1',
 			assetCode: 'XLM',
 		});
@@ -315,8 +324,8 @@ describe('checkPaid inbound and issuer', () => {
 				records: [
 					{
 						type: 'account_merge',
-						account: 'GOLD',
-						into: 'GTEST',
+						account: G_OLD,
+						into: G_TEST,
 						transaction_successful: true,
 						transaction: {},
 					},
@@ -328,7 +337,7 @@ describe('checkPaid inbound and issuer', () => {
 			horizonUrl: 'https://horizon-testnet.stellar.org',
 		});
 		const result = await transport.checkPaid({
-			accountId: 'GTEST',
+			accountId: G_TEST,
 			amount: '1',
 			assetCode: 'XLM',
 		});
@@ -342,7 +351,7 @@ describe('checkPaid inbound and issuer', () => {
 		});
 		await expect(
 			transport.checkPaid({
-				accountId: 'GTEST',
+				accountId: G_TEST,
 				amount: '1',
 				assetCode: 'USDC',
 			}),
@@ -355,23 +364,23 @@ describe('checkPaid inbound and issuer', () => {
 				records: [
 					{
 						type: 'payment',
-						from: 'GSEND',
-						to: 'GTEST',
+						from: G_SEND,
+						to: G_TEST,
 						amount: '1.0000000',
 						asset_type: 'credit_alphanum4',
 						asset_code: 'USDC',
-						asset_issuer: 'GISSUER1',
+						asset_issuer: G_ISSUER1,
 						transaction_successful: true,
 						transaction: {},
 					},
 					{
 						type: 'payment',
-						from: 'GSEND',
-						to: 'GTEST',
+						from: G_SEND,
+						to: G_TEST,
 						amount: '1.0000000',
 						asset_type: 'credit_alphanum4',
 						asset_code: 'USDC',
-						asset_issuer: 'GISSUER2',
+						asset_issuer: G_ISSUER2,
 						transaction_successful: true,
 						transaction: {},
 					},
@@ -383,20 +392,20 @@ describe('checkPaid inbound and issuer', () => {
 			horizonUrl: 'https://horizon-testnet.stellar.org',
 		});
 		const missCase = await transport.checkPaid({
-			accountId: 'GTEST',
+			accountId: G_TEST,
 			amount: '1',
 			assetCode: 'usdc',
-			assetIssuer: 'GISSUER2',
+			assetIssuer: G_ISSUER2,
 		});
 		expect(missCase.paid).toBe(false);
 		const result = await transport.checkPaid({
-			accountId: 'GTEST',
+			accountId: G_TEST,
 			amount: '1',
 			assetCode: 'USDC',
-			assetIssuer: 'GISSUER2',
+			assetIssuer: G_ISSUER2,
 		});
 		expect(result.paid).toBe(true);
-		expect(result.match?.asset_issuer).toBe('GISSUER2');
+		expect(result.match?.asset_issuer).toBe(G_ISSUER2);
 	});
 
 	it('rejects zero amount; requires memoType; rejects memo id when text wanted', async () => {
@@ -405,11 +414,11 @@ describe('checkPaid inbound and issuer', () => {
 			horizonUrl: 'https://horizon-testnet.stellar.org',
 		});
 		await expect(
-			transport.checkPaid({ accountId: 'GTEST', amount: '0', assetCode: 'XLM' }),
+			transport.checkPaid({ accountId: G_TEST, amount: '0', assetCode: 'XLM' }),
 		).rejects.toMatchObject({ kind: 'invalid_amount' });
 		await expect(
 			transport.checkPaid({
-				accountId: 'GTEST',
+				accountId: G_TEST,
 				amount: '1',
 				assetCode: 'XLM',
 				memo: '123',
@@ -421,8 +430,8 @@ describe('checkPaid inbound and issuer', () => {
 				records: [
 					{
 						type: 'payment',
-						from: 'GSEND',
-						to: 'GTEST',
+						from: G_SEND,
+						to: G_TEST,
 						amount: '1.0000000',
 						asset_type: 'native',
 						transaction_successful: true,
@@ -436,7 +445,7 @@ describe('checkPaid inbound and issuer', () => {
 			horizonUrl: 'https://horizon-testnet.stellar.org',
 		});
 		const miss = await t2.checkPaid({
-			accountId: 'GTEST',
+			accountId: G_TEST,
 			amount: '1',
 			assetCode: 'XLM',
 			memo: '123',
@@ -444,7 +453,7 @@ describe('checkPaid inbound and issuer', () => {
 		});
 		expect(miss.paid).toBe(false);
 		const hit = await t2.checkPaid({
-			accountId: 'GTEST',
+			accountId: G_TEST,
 			amount: '1',
 			assetCode: 'XLM',
 			memo: '123',
@@ -463,8 +472,8 @@ describe('checkPaid inbound and issuer', () => {
 						asset_balance_changes: [
 							{
 								type: 'transfer',
-								from: 'GSEND',
-								to: 'GTEST',
+								from: G_SEND,
+								to: G_TEST,
 								amount: '0.2000000',
 								asset_type: 'credit_alphanum4',
 								asset_code: 'USDC',
@@ -481,7 +490,7 @@ describe('checkPaid inbound and issuer', () => {
 			horizonUrl: 'https://horizon-testnet.stellar.org',
 		});
 		const result = await transport.checkPaid({
-			accountId: 'GTEST',
+			accountId: G_TEST,
 			amount: '0.2',
 			assetCode: 'USDC',
 			assetIssuer: 'GISSUER',
@@ -497,8 +506,8 @@ describe('checkPaid inbound and issuer', () => {
 						asset_balance_changes: [
 							{
 								type: 'transfer',
-								from: 'GSEND',
-								to: 'GTEST',
+								from: G_SEND,
+								to: G_TEST,
 								amount: '10.0000000',
 								asset_type: 'credit_alphanum4',
 								asset_code: 'USDC',
@@ -506,7 +515,7 @@ describe('checkPaid inbound and issuer', () => {
 							},
 							{
 								type: 'clawback',
-								from: 'GTEST',
+								from: G_TEST,
 								amount: '10.0000000',
 								asset_type: 'credit_alphanum4',
 								asset_code: 'USDC',
@@ -523,7 +532,7 @@ describe('checkPaid inbound and issuer', () => {
 			horizonUrl: 'https://horizon-testnet.stellar.org',
 		});
 		const net = await t2.checkPaid({
-			accountId: 'GTEST',
+			accountId: G_TEST,
 			amount: '10',
 			assetCode: 'USDC',
 			assetIssuer: 'GISSUER',
@@ -533,20 +542,57 @@ describe('checkPaid inbound and issuer', () => {
 });
 
 describe('pollPayments bootstrap', () => {
-	it('emits no records on first poll and stores cursor', async () => {
+	it('emits no records on first poll and stores cursor for a stale tip', async () => {
 		const httpRequest = makeHttpMock(async () => ({
 			_embedded: {
-				records: [{ paging_token: 'cursor-9', type: 'payment' }],
+				records: [
+					{
+						paging_token: 'cursor-9',
+						type: 'payment',
+						created_at: '2020-01-01T00:00:00Z',
+					},
+				],
 			},
 		}));
 		const transport = new HorizonTransport({
 			httpRequest: httpRequest as never,
 			horizonUrl: 'https://horizon-testnet.stellar.org',
 		});
-		const first = await transport.pollPayments('GTEST', undefined);
+		const first = await transport.pollPayments(G_TEST, undefined);
 		expect(first.bootstrapped).toBe(true);
 		expect(first.records).toEqual([]);
 		expect(first.nextCursor).toBe('cursor-9');
+	});
+
+	it('leaves recent tip for next poll (publish-gap bootstrap)', async () => {
+		const httpRequest = makeHttpMock(async () => ({
+			_embedded: {
+				records: [
+					{
+						paging_token: 'tip',
+						type: 'payment',
+						to: G_TEST,
+						created_at: new Date().toISOString(),
+					},
+					{
+						paging_token: 'prev',
+						type: 'payment',
+						to: G_TEST,
+						created_at: '2020-01-01T00:00:00Z',
+					},
+				],
+			},
+		}));
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const first = await transport.pollPayments(G_TEST, undefined, 200, {
+			bootstrapRecentMs: 60_000,
+		});
+		expect(first.bootstrapped).toBe(true);
+		expect(first.records).toEqual([]);
+		expect(first.nextCursor).toBe('prev');
 	});
 
 	it('bootstraps empty accounts with cursor 0 so later polls emit first payments', async () => {
@@ -557,10 +603,106 @@ describe('pollPayments bootstrap', () => {
 			httpRequest: httpRequest as never,
 			horizonUrl: 'https://horizon-testnet.stellar.org',
 		});
-		const first = await transport.pollPayments('GTEST', undefined);
+		const first = await transport.pollPayments(G_TEST, undefined);
 		expect(first.bootstrapped).toBe(true);
 		expect(first.records).toEqual([]);
 		expect(first.nextCursor).toBe('0');
+	});
+
+	it('bootstraps unfunded accounts (404) to cursor 0', async () => {
+		const httpRequest = makeHttpMock(async () => {
+			const err = new Error('Request failed with status code 404') as Error & {
+				statusCode: number;
+			};
+			err.statusCode = 404;
+			throw err;
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const first = await transport.pollPayments(G_TEST, undefined);
+		expect(first.bootstrapped).toBe(true);
+		expect(first.records).toEqual([]);
+		expect(first.nextCursor).toBe('0');
+	});
+
+	it('sampleOnly returns one recent inbound without a nextCursor', async () => {
+		const httpRequest = makeHttpMock(async () => ({
+			_embedded: {
+				records: [
+					{
+						paging_token: '2',
+						type: 'payment',
+						to: G_TEST,
+						from: G_SEND,
+						amount: '1',
+						memo: 'order-1',
+						memo_type: 'text',
+					},
+					{
+						paging_token: '1',
+						type: 'payment',
+						to: 'GOTHER',
+						from: G_TEST,
+						amount: '9',
+					},
+				],
+			},
+		}));
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const sample = await transport.pollPayments(G_TEST, undefined, 200, {
+			sampleOnly: true,
+		});
+		expect(sample.bootstrapped).toBe(true);
+		expect(sample.nextCursor).toBeUndefined();
+		expect(sample.records).toHaveLength(1);
+		expect(sample.records[0]?.paging_token).toBe('2');
+		expect(sample.records[0]?.memo).toBe('order-1');
+	});
+
+	it('drains multiple pages until catch-up bound', async () => {
+		const pages: Record<string, unknown>[] = [
+			{
+				_embedded: {
+					records: [
+						{ paging_token: 'a', type: 'payment', to: G_TEST, amount: '1' },
+						{ paging_token: 'b', type: 'payment', to: G_TEST, amount: '2' },
+					],
+				},
+			},
+			{
+				_embedded: {
+					records: [{ paging_token: 'c', type: 'payment', to: G_TEST, amount: '3' }],
+				},
+			},
+		];
+		let call = 0;
+		const httpRequest = makeHttpMock(async () => {
+			const page = pages[call] ?? { _embedded: { records: [] } };
+			call += 1;
+			return page;
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const polled = await transport.pollPayments(G_TEST, '0', 2, { maxPages: 5 });
+		expect(polled.records.map((r) => r.paging_token)).toEqual(['a', 'b', 'c']);
+		expect(polled.nextCursor).toBe('c');
+		expect(call).toBe(2);
+	});
+
+	it('rejects non-Horizon JSON on poll instead of storing cursor 0', async () => {
+		const httpRequest = makeHttpMock(async () => ({ html: true }));
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		await expect(transport.pollPayments(G_TEST, undefined)).rejects.toThrow(/Horizon/);
 	});
 });
 
@@ -801,9 +943,9 @@ describe('lint-safe request errors', () => {
 			httpRequest: httpRequest as never,
 			horizonUrl: 'https://horizon-testnet.stellar.org',
 		});
-		await expect(transport.getAccount('GTEST')).rejects.toMatchObject({
+		await expect(transport.getAccount(G_TEST)).rejects.toMatchObject({
 			statusCode: 503,
-			kind: 'network_error',
+			kind: 'server_error',
 			body: { detail: 'unavailable' },
 		});
 		expect(HorizonTransportError).toBeTruthy();

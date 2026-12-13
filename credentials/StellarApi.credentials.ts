@@ -1,8 +1,10 @@
 import type {
 	ICredentialType,
 	INodeProperties,
-	ICredentialTestRequest,
+	ICredentialTestFunction,
 } from 'n8n-workflow';
+
+import { testHorizonCredential } from './horizonCredentialTest';
 
 /**
  * Horizon URL + network passphrase for transport (read/build).
@@ -25,6 +27,8 @@ export class StellarApi implements ICredentialType {
 			type: 'string',
 			default: 'https://horizon-testnet.stellar.org',
 			required: true,
+			description:
+				'Horizon base URL (https). Credential Test checks Horizon-shaped JSON and that Network Passphrase matches this host.',
 		},
 		{
 			displayName: 'Network Passphrase',
@@ -36,18 +40,13 @@ export class StellarApi implements ICredentialType {
 			default: 'Test SDF Network ; September 2015',
 			required: true,
 			description:
-				'Public network identifier (not a secret key). Must match the Horizon network.',
+				'Public network identifier (not a secret key). Must match the Horizon network. Credential Test compares it to Horizon’s network_passphrase.',
 		},
 	];
 
 	/**
-	 * Reachability only. Submit path also asserts Horizon `network_passphrase`
-	 * equals this credential (see HorizonTransport.assertNetworkPassphrase).
+	 * Horizon-shaped root + passphrase match. Sign/Build/Submit still pin again
+	 * before money moves.
 	 */
-	test: ICredentialTestRequest = {
-		request: {
-			baseURL: '={{$credentials.horizonUrl}}',
-			url: '/',
-		},
-	};
+	test: ICredentialTestFunction = testHorizonCredential;
 }

@@ -1,19 +1,37 @@
 export {
+	BOOTSTRAP_RECENT_MS,
 	HorizonTransport,
 	amountToStroops,
 	assertTxHash,
+	enrichPaymentRecord,
 	extractHttpStatus,
 	extractMemoCheckFromXdr,
 	hashFromXdr,
+	hashReturnMemoMatches,
 	hashesFromXdr,
 	isInboundToAccount,
 	matchInvokeHostTransfer,
 	normalizeAmount,
+	normalizeHashReturnMemoInput,
+	normalizeHorizonUrl,
 	normalizeTxHash,
 	opIsNativeAsset,
+	requireHorizonRecords,
 	resolveAccountRef,
 } from './horizonTransport';
-export type { AccountRef, HorizonTransportOptions, MemoCheckFromXdr } from './horizonTransport';
+export type {
+	AccountRef,
+	HorizonTransportOptions,
+	MemoCheckFromXdr,
+	PollPaymentsOptions,
+} from './horizonTransport';
+export {
+	coercePositiveIntParam,
+	coerceTimeLimitSeconds,
+	coerceToStringParam,
+	numberToPlainDecimal,
+	requireStringParam,
+} from './paramCoerce';
 export { buildPayment } from './buildPayment';
 export type {
 	BuildPaymentParams,

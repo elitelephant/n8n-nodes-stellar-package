@@ -42,6 +42,7 @@
     "AGENTS.md",
     "docs/next-steps.md",
     "evidence/**",
+    "examples/**",
     "LICENSE.md",
     "index.js",
     "!dist/**/*.map",

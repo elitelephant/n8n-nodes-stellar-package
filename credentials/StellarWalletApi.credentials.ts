@@ -1,8 +1,10 @@
 import type {
 	ICredentialType,
 	INodeProperties,
-	ICredentialTestRequest,
+	ICredentialTestFunction,
 } from 'n8n-workflow';
+
+import { testHorizonCredential } from './horizonCredentialTest';
 
 /**
  * Wallet credential: secret key + signing policy + Horizon reachability fields.
@@ -74,7 +76,7 @@ export class StellarWalletApi implements ICredentialType {
 			default: '',
 			placeholder: 'e.g. XLM=100',
 			description:
-				'Highest amount per asset for the whole Sign run (all ops in all items), one per line: XLM=100 or CODE:ISSUER=100. XLM may also be written native. An asset without a line is refused. Required (non-empty) together with Allowed Destinations and a positive Maximum Fee.',
+				'Highest amount per asset for one Sign execute (all ops in all items of that node run), one per line: XLM=100 or CODE:ISSUER=100. XLM may also be written native. An asset without a line is refused. The cap resets on each loop turn and each Agent tool call — it does not accumulate across executes. Required (non-empty) together with Allowed Destinations and a positive Maximum Fee.',
 		},
 		{
 			displayName: 'Allowed Assets',
@@ -123,13 +125,10 @@ export class StellarWalletApi implements ICredentialType {
 	];
 
 	/**
-	 * Horizon reachability only. Does not read or return secretKey.
-	 * Secret-seed format is validated in unit tests (parseSecretKeyFormat).
+	 * Horizon-shaped root + passphrase match + Secret Key format (S…).
+	 * Does not echo secretKey. Policy completeness is still enforced at Sign time.
 	 */
-	test: ICredentialTestRequest = {
-		request: {
-			baseURL: '={{$credentials.horizonUrl}}',
-			url: '/',
-		},
+	test: ICredentialTestFunction = async function (credential) {
+		return await testHorizonCredential.call(this, credential, { requireSecretKey: true });
 	};
 }

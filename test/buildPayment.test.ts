@@ -168,6 +168,7 @@ describe('buildPayment matrix (fake Horizon)', () => {
 				sourceAccount: SOURCE,
 				destination: DEST,
 				amount: '1',
+				assetCode: 'XLM',
 				networkPassphrase: PASSPHRASE,
 			},
 			cache,
@@ -178,6 +179,7 @@ describe('buildPayment matrix (fake Horizon)', () => {
 				sourceAccount: SOURCE,
 				destination: DEST,
 				amount: '1',
+				assetCode: 'XLM',
 				networkPassphrase: PASSPHRASE,
 			},
 			cache,
@@ -210,6 +212,7 @@ describe('buildPayment matrix (fake Horizon)', () => {
 				sourceAccount: SOURCE,
 				destination: DEST,
 				amount: '1',
+				assetCode: 'XLM',
 				networkPassphrase: PASSPHRASE,
 			}),
 		).rejects.toMatchObject({
@@ -242,6 +245,7 @@ describe('buildPayment matrix (fake Horizon)', () => {
 				sourceAccount: SOURCE,
 				destination: DEST,
 				amount: '1',
+				assetCode: 'XLM',
 				networkPassphrase: PASSPHRASE,
 			}),
 		).rejects.toMatchObject({
@@ -260,6 +264,7 @@ describe('buildPayment matrix (fake Horizon)', () => {
 				sourceAccount: SOURCE,
 				destination: DEST,
 				amount: 'nope',
+				assetCode: 'XLM',
 				networkPassphrase: PASSPHRASE,
 			}),
 		).rejects.toMatchObject({ kind: 'invalid_amount' });
@@ -268,6 +273,7 @@ describe('buildPayment matrix (fake Horizon)', () => {
 				sourceAccount: SOURCE,
 				destination: DEST,
 				amount: '0',
+				assetCode: 'XLM',
 				networkPassphrase: PASSPHRASE,
 			}),
 		).rejects.toMatchObject({ kind: 'invalid_amount' });
@@ -309,6 +315,7 @@ describe('buildPayment matrix (fake Horizon)', () => {
 				sourceAccount: SOURCE,
 				destination: 'not-an-address',
 				amount: '1',
+				assetCode: 'XLM',
 				networkPassphrase: PASSPHRASE,
 			}),
 		).rejects.toMatchObject({ kind: 'invalid_destination' });
@@ -365,6 +372,7 @@ describe('buildPayment matrix (fake Horizon)', () => {
 				sourceAccount: SOURCE,
 				destination: DEST,
 				amount: '1',
+				assetCode: 'XLM',
 				networkPassphrase: PASSPHRASE,
 			}),
 		).rejects.toMatchObject({ kind: 'memo_required' });
@@ -383,6 +391,7 @@ describe('buildPayment matrix (fake Horizon)', () => {
 				sourceAccount: SOURCE,
 				destination: DEST,
 				amount: '1',
+				assetCode: 'XLM',
 				networkPassphrase: PASSPHRASE,
 			}),
 		).rejects.toBeInstanceOf(HorizonTransportError);
@@ -391,6 +400,7 @@ describe('buildPayment matrix (fake Horizon)', () => {
 				sourceAccount: SOURCE,
 				destination: DEST,
 				amount: '1',
+				assetCode: 'XLM',
 				networkPassphrase: PASSPHRASE,
 			}),
 		).rejects.toMatchObject({ kind: 'network_error' });
@@ -409,6 +419,7 @@ describe('buildPayment matrix (fake Horizon)', () => {
 				sourceAccount: SOURCE,
 				destination: DEST,
 				amount: '1',
+				assetCode: 'XLM',
 				networkPassphrase: PASSPHRASE,
 			}),
 		).rejects.toMatchObject({ kind: 'network_mismatch' });
@@ -436,6 +447,7 @@ describe('buildPayment matrix (fake Horizon)', () => {
 			sourceAccount: SOURCE,
 			destination: DEST,
 			amount: '1',
+			assetCode: 'XLM',
 			networkPassphrase: PASSPHRASE,
 			timeLimitSeconds: 300,
 		});

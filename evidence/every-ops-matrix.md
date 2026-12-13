@@ -17,8 +17,8 @@ Portable public proof: tip pack SHA + tarball sha256 + explorer hashes below (an
 | get-account | 3.x | PASS | read-only | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
 | get-payments | 2.x | PASS | read-only | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
 | get-payments | 3.x | PASS | read-only | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
-| build-payment | 2.x | PASS | `f7d143cb745119fa8b4d9a6fb25060581399ea35fd9821f008d37336222f47f8` | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
-| build-payment | 3.x | PASS | `d7a6becec32bc8b4058a4aaeadf78294aead7a6de492b81083878ac59c735a45` | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
+| build-payment | 2.x | PASS | unsigned Build hash `f7d143cb745119fa8b4d9a6fb25060581399ea35fd9821f008d37336222f47f8` (not submitted) | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
+| build-payment | 3.x | PASS | unsigned Build hash `d7a6becec32bc8b4058a4aaeadf78294aead7a6de492b81083878ac59c735a45` (not submitted) | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
 | check-paid | 2.x | PASS | `ebf70c9fa2d9abe06e3df5b8780a651b748d5959c7bd2f62ec3fe535e12dd078` | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
 | check-paid | 3.x | PASS | `090d4a26b6f760277b0c7f1363a443e34f13918e7e5425b651d8545095726008` | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
 | get-transaction | 2.x | PASS | `ebf70c9fa2d9abe06e3df5b8780a651b748d5959c7bd2f62ec3fe535e12dd078` | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
@@ -49,7 +49,7 @@ Portable public proof: tip pack SHA + tarball sha256 + explorer hashes below (an
 ## Honesty
 
 - Do **not** treat this file as registry CoA for published npm.
-- Agent tip-candidate CoA (WS5): **PASS** both channels with real OpenRouter model `openai/gpt-4o-mini` — public in-repo `evidence/agent/{2.x,3.x}/`. Stub Agent history is demoted in `EVIDENCE.md`.
+- Agent tip-candidate CoA: **PASS** both channels with real OpenRouter model `openai/gpt-4o-mini` — public in-repo `evidence/agent/{2.x,3.x}/`. Stub Agent history is demoted in `EVIDENCE.md`.
 - Mainnet still **Not done**.
 - Optional refuses (SEP-29 / path / source / budget) **PASS** on tip-candidate (2.x + 3.x). Portable executions: `evidence/signer-refuse/`.
 - **sign-no-submit** **PASS** both channels (Sign within policy, submit off; on-chain hash is the signed envelope hash from the tip exercise).

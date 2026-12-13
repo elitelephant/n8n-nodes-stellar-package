@@ -7,7 +7,13 @@ import type {
 } from 'n8n-workflow';
 import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
-import { HorizonTransport, HorizonTransportError, MemoRequiredError } from '../../transport';
+import {
+	HorizonTransport,
+	HorizonTransportError,
+	MemoRequiredError,
+	UNCERTAIN_SUBMIT_KINDS,
+} from '../../transport';
+import { continueFailErrorJson } from '../helpers/continueFailError';
 import { bridgeHttpRequest } from '../helpers/httpRequestBridge';
 import {
 	throwHorizonNodeApiError,
@@ -107,6 +113,15 @@ export class StellarSigner implements INodeType {
 						action: 'Submit a signed transaction',
 						description: 'Submit an already-signed envelope via Horizon (no wallet secret)',
 					},
+					// Third value breaks n8n's "auth field" heuristic (every option mapped 1:1 to a
+					// credential displayOptions). Without it, Operation is hidden and the newest
+					// credential silently overwrites Sign ↔ Submit.
+					{
+						name: '—',
+						value: '_editorDecoy',
+						action: 'Reserved editor decoy',
+						description: 'Not used. Choose Sign or Submit.',
+					},
 				],
 				default: 'submit',
 			},
@@ -148,7 +163,7 @@ export class StellarSigner implements INodeType {
 					},
 				},
 				description:
-					'Whether to submit the signed envelope through the wallet credential Horizon URL after a successful within-policy sign. Uses the Horizon URL and network on the credential. Prefer Testnet until you intentionally switch to the Public network.',
+					'Whether to submit the signed envelope through the wallet credential Horizon URL after a successful within-policy sign. Must be a real boolean (or the text true/false). Uses the Horizon URL and network on the credential. Prefer Testnet until you intentionally switch to the Public network.',
 			},
 			{
 				displayName: 'Transaction Hash',
@@ -173,9 +188,74 @@ export class StellarSigner implements INodeType {
 		if (operation === 'sign') {
 			return await executeSign.call(this, items);
 		}
+		if (operation === 'submit') {
+			return await executeSubmit.call(this, items);
+		}
 
-		return await executeSubmit.call(this, items);
+		throw new NodeOperationError(
+			this.getNode(),
+			'Select Operation Sign or Submit (the "—" entry is not used; it only keeps Operation visible in the editor).',
+		);
 	}
+}
+
+/**
+ * Strict parse for Submit to Horizon. String "false" must not submit (n8n Agent tools often
+ * pass booleans as text; a non-empty string is truthy under `if (submit)`).
+ */
+export function parseSubmitToHorizonFlag(
+	raw: unknown,
+	node: INode,
+	itemIndex: number,
+): boolean {
+	if (raw === true || raw === false) return raw;
+	if (raw === undefined || raw === null) return false;
+	if (typeof raw === 'string') {
+		const t = raw.trim().toLowerCase();
+		if (t === '' || t === 'false' || t === '0' || t === 'no') return false;
+		if (t === 'true' || t === '1' || t === 'yes') return true;
+		throw new NodeOperationError(
+			node,
+			`'Submit to Horizon' must be true or false (got ${JSON.stringify(raw)}).`,
+			{ itemIndex },
+		);
+	}
+	if (typeof raw === 'number') {
+		if (raw === 0) return false;
+		if (raw === 1) return true;
+	}
+	throw new NodeOperationError(
+		node,
+		`'Submit to Horizon' must be true or false (got ${typeof raw}).`,
+		{ itemIndex },
+	);
+}
+
+/** Append already-submitted hashes so Stop-mode throws do not hide paid items. */
+function withAlreadySubmittedContext(message: string, paidHashes: string[]): string {
+	if (paidHashes.length === 0) return message;
+	const n = paidHashes.length;
+	return `${message} ${n} earlier item(s) in this run were already submitted — hashes: ${paidHashes.join(', ')}. Do not rebuild or re-run those payments.`;
+}
+
+/** Hint when a refused item left a sequence hole for later envelopes in the same batch. */
+function withSeqGapContext(message: string, refusedIndexes: number[]): string {
+	if (refusedIndexes.length === 0) return message;
+	return `${message} An earlier item was refused (0-based index ${refusedIndexes.join(', ')}); Build assigns consecutive sequences, so later envelopes can hit tx_bad_seq. Rebuild the remaining items after the refused one, then Sign again.`;
+}
+
+function unsettledSignSubmitMessage(
+	kind: string,
+	hash: string,
+	lookup?: { found?: boolean; statusCode?: number; successful?: boolean },
+): string {
+	const lookupStatus = lookup?.statusCode != null ? ` HTTP ${lookup.statusCode}` : '';
+	const detail = lookup?.found
+		? `lookup successful=${String(lookup.successful)}`
+		: lookup
+			? `lookup not found yet${lookupStatus} (do not rebuild; Horizon may still be ingesting)`
+			: 'no lookup';
+	return `Signed successfully but submit did not settle (${kind}; ${detail}). Hash ${hash} may have been paid — do not rebuild; look up this hash on Horizon before retrying.`;
 }
 
 /**
@@ -194,48 +274,63 @@ async function executeSign(
 	const guarded = evaluatePolicyGuard({ fields, asTool });
 	const secretKey = String(wallet.secretKey ?? '');
 	const spentByAsset = new Map<string, bigint>();
+	/** Hashes settled on Horizon in this execute (Stop-mode context). */
+	const paidHashes: string[] = [];
+	/** 0-based indexes refused by policy/decode (sequence-gap context). */
+	const refusedIndexes: number[] = [];
 
 	const returnData: INodeExecutionData[] = [];
+
+	const stopMessage = (message: string): string =>
+		withAlreadySubmittedContext(message, paidHashes);
 
 	for (let i = 0; i < items.length; i++) {
 		if (guarded.refuse) {
 			const why = guarded.why ?? WHY.incompletePolicy;
+			refusedIndexes.push(i);
 			if (this.continueOnFail()) {
-				const failed = { error: why, refused: true, asTool };
-				assertNoSecretLeak(failed, secretKey, this.getNode(), i);
-				returnData.push({ json: failed, pairedItem: { item: i } });
+				const failed = continueFailErrorJson(why, { refused: true, asTool });
+				assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 				continue;
 			}
-			throw new NodeOperationError(this.getNode(), why, { itemIndex: i });
+			throw new NodeOperationError(this.getNode(), stopMessage(why), { itemIndex: i });
 		}
 
 		const parsedPolicy = parsePolicyFields(wallet);
 		if (!parsedPolicy.ok) {
 			const message = formatPolicyProblem(parsedPolicy.invalid);
+			refusedIndexes.push(i);
 			if (this.continueOnFail()) {
-				const failed = { error: message, refused: true, asTool };
-				assertNoSecretLeak(failed, secretKey, this.getNode(), i);
-				returnData.push({ json: failed, pairedItem: { item: i } });
+				const failed = continueFailErrorJson(message, { refused: true, asTool });
+				assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 				continue;
 			}
-			throw new NodeOperationError(this.getNode(), message, { itemIndex: i });
+			throw new NodeOperationError(this.getNode(), stopMessage(message), { itemIndex: i });
 		}
 
 		const secretFormat = parseSecretKeyFormat(wallet.secretKey);
 		if (!secretFormat.ok) {
 			const message = formatPolicyProblem(secretFormat.invalid);
+			refusedIndexes.push(i);
 			if (this.continueOnFail()) {
-				const failed = { error: message, refused: true, asTool };
-				assertNoSecretLeak(failed, secretKey, this.getNode(), i);
-				returnData.push({ json: failed, pairedItem: { item: i } });
+				const failed = continueFailErrorJson(message, { refused: true, asTool });
+				assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 				continue;
 			}
-			throw new NodeOperationError(this.getNode(), message, { itemIndex: i });
+			throw new NodeOperationError(this.getNode(), stopMessage(message), { itemIndex: i });
 		}
 
 		const transactionXdr = this.getNodeParameter('transactionXdr', i) as string;
-		const submit = this.getNodeParameter('submit', i, false) as boolean;
-		const networkPassphrase = String(wallet.networkPassphrase ?? '');
+		const submit = parseSubmitToHorizonFlag(
+			this.getNodeParameter('submit', i, false),
+			this.getNode(),
+			i,
+		);
+		// Trim so trailing spaces do not pass pin then fail submit with tx_bad_auth.
+		const networkPassphrase = String(wallet.networkPassphrase ?? '').trim();
 		const horizonUrl = String(wallet.horizonUrl ?? '');
 		const transport = new HorizonTransport({
 			httpRequest: bridgeHttpRequest(async (opts) => await this.helpers.httpRequest(opts as never)),
@@ -246,34 +341,33 @@ async function executeSign(
 		try {
 			await transport.assertNetworkPassphrase(networkPassphrase);
 		} catch (error) {
+			refusedIndexes.push(i);
 			if (error instanceof HorizonTransportError) {
 				if (this.continueOnFail()) {
-					const failed = {
-						error: error.message,
+					const failed = continueFailErrorJson(error.message, {
 						refused: true,
 						asTool,
 						kind: error.kind,
 						statusCode: error.statusCode,
-					};
-					assertNoSecretLeak(failed, secretKey, this.getNode(), i);
-					returnData.push({ json: failed, pairedItem: { item: i } });
+					});
+					assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+					returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 					continue;
 				}
 				throwHorizonNodeApiError(this.getNode(), error, i);
 			}
 			if (this.continueOnFail()) {
-				const failed = {
-					error: error instanceof Error ? error.message : String(error),
-					refused: true,
-					asTool,
-				};
-				assertNoSecretLeak(failed, secretKey, this.getNode(), i);
-				returnData.push({ json: failed, pairedItem: { item: i } });
+				const failed = continueFailErrorJson(
+					error instanceof Error ? error.message : String(error),
+					{ refused: true, asTool },
+				);
+				assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 				continue;
 			}
 			throw new NodeOperationError(
 				this.getNode(),
-				error instanceof Error ? error.message : String(error),
+				stopMessage(error instanceof Error ? error.message : String(error)),
 				{ itemIndex: i },
 			);
 		}
@@ -288,13 +382,14 @@ async function executeSign(
 				problem: 'is not a valid Stellar secret seed',
 				fix: 'Enter a Stellar secret seed (56 characters starting with S) in the credential.',
 			});
+			refusedIndexes.push(i);
 			if (this.continueOnFail()) {
-				const failed = { error: message, refused: true, asTool };
-				assertNoSecretLeak(failed, secretKey, this.getNode(), i);
-				returnData.push({ json: failed, pairedItem: { item: i } });
+				const failed = continueFailErrorJson(message, { refused: true, asTool });
+				assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 				continue;
 			}
-			throw new NodeOperationError(this.getNode(), message, { itemIndex: i });
+			throw new NodeOperationError(this.getNode(), stopMessage(message), { itemIndex: i });
 		}
 
 		// 1–2: decode + policy dry (no spend mutation, Keypair.fromSecret not loaded).
@@ -309,18 +404,18 @@ async function executeSign(
 		if (!dry.ok) {
 			const message = dry.kind === 'policy' ? dry.violation.message : dry.message;
 			const description = dry.kind === 'policy' ? dry.violation.description : undefined;
+			refusedIndexes.push(i);
 			if (this.continueOnFail()) {
-				const failed = {
-					error: message,
+				const failed = continueFailErrorJson(message, {
 					refused: dry.kind === 'policy',
 					asTool,
 					...(description ? { description } : {}),
-				};
-				assertNoSecretLeak(failed, secretKey, this.getNode(), i);
-				returnData.push({ json: failed, pairedItem: { item: i } });
+				});
+				assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 				continue;
 			}
-			throw new NodeOperationError(this.getNode(), message, {
+			throw new NodeOperationError(this.getNode(), stopMessage(message), {
 				itemIndex: i,
 				...(description ? { description } : {}),
 			});
@@ -335,34 +430,33 @@ async function executeSign(
 				hasMemo: dry.hasMemo,
 			});
 		} catch (error) {
+			refusedIndexes.push(i);
 			if (error instanceof MemoRequiredError || error instanceof HorizonTransportError) {
 				if (this.continueOnFail()) {
-					const failed = {
-						error: error.message,
+					const failed = continueFailErrorJson(error.message, {
 						refused: true,
 						asTool,
 						kind: error.kind,
 						statusCode: error.statusCode,
-					};
-					assertNoSecretLeak(failed, secretKey, this.getNode(), i);
-					returnData.push({ json: failed, pairedItem: { item: i } });
+					});
+					assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+					returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 					continue;
 				}
 				throwHorizonNodeApiError(this.getNode(), error, i);
 			}
 			if (this.continueOnFail()) {
-				const failed = {
-					error: error instanceof Error ? error.message : String(error),
-					refused: true,
-					asTool,
-				};
-				assertNoSecretLeak(failed, secretKey, this.getNode(), i);
-				returnData.push({ json: failed, pairedItem: { item: i } });
+				const failed = continueFailErrorJson(
+					error instanceof Error ? error.message : String(error),
+					{ refused: true, asTool },
+				);
+				assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 				continue;
 			}
 			throw new NodeOperationError(
 				this.getNode(),
-				error instanceof Error ? error.message : String(error),
+				stopMessage(error instanceof Error ? error.message : String(error)),
 				{ itemIndex: i },
 			);
 		}
@@ -380,18 +474,18 @@ async function executeSign(
 			const message =
 				signed.kind === 'policy' ? signed.violation.message : signed.message;
 			const description = signed.kind === 'policy' ? signed.violation.description : undefined;
+			refusedIndexes.push(i);
 			if (this.continueOnFail()) {
-				const failed = {
-					error: message,
+				const failed = continueFailErrorJson(message, {
 					refused: signed.kind === 'policy',
 					asTool,
 					...(description ? { description } : {}),
-				};
-				assertNoSecretLeak(failed, secretKey, this.getNode(), i);
-				returnData.push({ json: failed, pairedItem: { item: i } });
+				});
+				assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 				continue;
 			}
-			throw new NodeOperationError(this.getNode(), message, {
+			throw new NodeOperationError(this.getNode(), stopMessage(message), {
 				itemIndex: i,
 				...(description ? { description } : {}),
 			});
@@ -439,29 +533,49 @@ async function executeSign(
 					submitted: false,
 				};
 				if (caught instanceof MemoRequiredError || caught instanceof HorizonTransportError) {
+					const submitErrMsg = stopMessage(
+						withSeqGapContext(caught.message, refusedIndexes),
+					);
 					if (this.continueOnFail()) {
-						const failed = {
+						const failed = continueFailErrorJson(submitErrMsg, {
 							...safeMeta,
-							error: caught.message,
 							kind: caught.kind,
 							statusCode: caught.statusCode,
-						};
-						assertNoSecretLeak(failed, secretKey, this.getNode(), i);
-						returnData.push({ json: failed, pairedItem: { item: i } });
+						});
+						assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+						returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 						continue;
 					}
-					throwHorizonNodeApiError(this.getNode(), caught, i, signedExtras);
+					throwSignedSubmitNodeApiError(
+						this.getNode(),
+						submitErrMsg,
+						caught.kind,
+						i,
+						signedExtras,
+						{
+							kind: caught.kind,
+							statusCode: caught.statusCode,
+							body: caught.body,
+						},
+					);
 				}
 				if (this.continueOnFail()) {
 					const errMessage = caught instanceof Error ? caught.message : String(caught);
-					const failed = { ...safeMeta, error: errMessage };
-					assertNoSecretLeak(failed, secretKey, this.getNode(), i);
-					returnData.push({ json: failed, pairedItem: { item: i } });
+					const failed = continueFailErrorJson(withSeqGapContext(errMessage, refusedIndexes), {
+						...safeMeta,
+					});
+					assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+					returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 					continue;
 				}
 				throwSignedSubmitNodeApiError(
 					this.getNode(),
-					caught instanceof Error ? caught.message : String(caught),
+					stopMessage(
+						withSeqGapContext(
+							caught instanceof Error ? caught.message : String(caught),
+							refusedIndexes,
+						),
+					),
 					'submit_failed_after_sign',
 					i,
 					signedExtras,
@@ -469,14 +583,19 @@ async function executeSign(
 			}
 
 			if (result) {
-				json.submitted = true;
 				json.submit = result;
 				if (!result.settled) {
 					const kind = result.submit.kind;
-					const message = `Signed successfully but submit did not settle (${kind})`;
+					const uncertain = (UNCERTAIN_SUBMIT_KINDS as readonly string[]).includes(kind);
+					let message = uncertain
+						? unsettledSignSubmitMessage(kind, signed.hash, result.lookup)
+						: `Signed successfully but submit did not settle (${kind}). Hash ${signed.hash}.`;
+					if (kind === 'tx_bad_seq') {
+						message = withSeqGapContext(message, refusedIndexes);
+					}
 					const signedExtras = { signedXdr: signed.signedXdr, hash: signed.hash };
 					if (this.continueOnFail()) {
-						const failed = {
+						const failed = continueFailErrorJson(message, {
 							...signedExtras,
 							publicKey: signed.publicKey,
 							source: signed.source,
@@ -485,19 +604,31 @@ async function executeSign(
 							networkPassphrase,
 							refused: false,
 							asTool,
-							submitted: false,
-							error: message,
+							// Uncertain: not a plain false (payment may still land). Final fail: false.
+							submitted: uncertain ? null : false,
+							...(uncertain ? { outcomeUnknown: true } : {}),
 							kind,
 							submit: result,
-						};
-						assertNoSecretLeak(failed, secretKey, this.getNode(), i);
-						returnData.push({ json: failed, pairedItem: { item: i } });
+						});
+						assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+						returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 						continue;
 					}
-					throwSignedSubmitNodeApiError(this.getNode(), message, kind, i, signedExtras, {
-						...result,
-					});
+					throwSignedSubmitNodeApiError(
+						this.getNode(),
+						stopMessage(message),
+						kind,
+						i,
+						signedExtras,
+						{
+							...result,
+							submitted: uncertain ? null : false,
+							...(uncertain ? { outcomeUnknown: true } : {}),
+						},
+					);
 				}
+				json.submitted = true;
+				paidHashes.push(signed.hash);
 			}
 		}
 
@@ -571,11 +702,10 @@ async function executeSubmit(
 			if (caught instanceof MemoRequiredError || caught instanceof HorizonTransportError) {
 				if (this.continueOnFail()) {
 					returnData.push({
-						json: {
-							error: caught.message,
+						json: continueFailErrorJson(caught.message, {
 							kind: caught.kind,
 							statusCode: caught.statusCode,
-						},
+						}) as INodeExecutionData['json'],
 						pairedItem: { item: i },
 					});
 					continue;
@@ -584,7 +714,10 @@ async function executeSubmit(
 			}
 			if (this.continueOnFail()) {
 				const message = caught instanceof Error ? caught.message : String(caught);
-				returnData.push({ json: { error: message }, pairedItem: { item: i } });
+				returnData.push({
+					json: continueFailErrorJson(message) as INodeExecutionData['json'],
+					pairedItem: { item: i },
+				});
 				continue;
 			}
 			throw new NodeOperationError(

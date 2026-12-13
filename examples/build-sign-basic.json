@@ -1,0 +1,63 @@
+{
+	"name": "Stellar Build then Sign (example)",
+	"nodes": [
+		{
+			"parameters": {},
+			"id": "manual-1",
+			"name": "When clicking ‘Execute workflow’",
+			"type": "n8n-nodes-base.manualTrigger",
+			"typeVersion": 1,
+			"position": [0, 0]
+		},
+		{
+			"parameters": {
+				"resource": "payment",
+				"operation": "buildPayment",
+				"accountId": "={{ $env.STELLAR_SOURCE_G }}",
+				"destination": "={{ $env.STELLAR_DEST_G }}",
+				"amount": "0.1",
+				"assetCode": "XLM"
+			},
+			"id": "stellar-build-1",
+			"name": "Build Payment",
+			"type": "@elitelephant/n8n-nodes-stellar.stellar",
+			"typeVersion": 2,
+			"position": [260, 0],
+			"credentials": {
+				"stellarApi": {
+					"id": "REPLACE_STELLAR_API_CREDENTIAL_ID",
+					"name": "Stellar API"
+				}
+			}
+		},
+		{
+			"parameters": {
+				"operation": "sign",
+				"transactionXdr": "={{ $json.transactionXdr }}",
+				"submit": false
+			},
+			"id": "stellar-sign-1",
+			"name": "Sign (no submit)",
+			"type": "@elitelephant/n8n-nodes-stellar.stellarSigner",
+			"typeVersion": 1,
+			"position": [520, 0],
+			"credentials": {
+				"stellarWalletApi": {
+					"id": "REPLACE_STELLAR_WALLET_CREDENTIAL_ID",
+					"name": "Stellar Wallet API"
+				}
+			}
+		}
+	],
+	"connections": {
+		"When clicking ‘Execute workflow’": {
+			"main": [[{ "node": "Build Payment", "type": "main", "index": 0 }]]
+		},
+		"Build Payment": {
+			"main": [[{ "node": "Sign (no submit)", "type": "main", "index": 0 }]]
+		}
+	},
+	"meta": {
+		"templateCredsSetupCompleted": false
+	}
+}

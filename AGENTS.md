@@ -30,7 +30,7 @@ If any of those is missing, Sign **refuses on every path** (human run and Agent 
 
 Incomplete policy refuses always, not only when the run is detected as a tool (stricter than a tool-only refuse). Tool detection is still recorded for checks; it does not soften refuse.
 
-After the minimum passes: Horizon network pin → dry within-policy check (no spend commit; transaction and operation sources must be the wallet G, checked before `Keypair.fromSecret`; `pathPaymentStrictSend` only when send and destination assets match) → SEP-29 memo check → commit spend and sign with bundled `/base`. Optional **Submit to Horizon** uses the wallet Horizon URL. Outputs: `signedXdr`, `hash`, `publicKey` — never the seed. A Horizon submit failure after a valid sign still returns `signedXdr` on the error item when continueOnFail is on; without it, `signedXdr` is on the thrown `NodeApiError` body (see COMPLIANCE).
+After the minimum passes: Horizon network pin → dry within-policy check (no spend commit; transaction and operation sources must be the wallet G, checked before `Keypair.fromSecret`; `pathPaymentStrictSend` only when send and destination assets match; Maximum Amounts accumulate across items in one execute only — each Agent tool call is a new execute) → SEP-29 memo check → commit spend and sign with bundled `/base`. Optional **Submit to Horizon** must be a real boolean (the text `"false"` does not submit). Outputs: `signedXdr`, `hash`, `publicKey` — never the seed. A Horizon submit failure after a valid sign still returns `signedXdr` on the error item when continueOnFail is on; without it, `signedXdr` is on the thrown `NodeApiError` body (see COMPLIANCE). If submit does not settle, the error names the hash and says not to rebuild.
 
 ## Stellar Signer › Submit
 

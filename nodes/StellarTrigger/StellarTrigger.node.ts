@@ -11,8 +11,9 @@ import { bridgeHttpRequest } from '../helpers/httpRequestBridge';
 import { throwHorizonNodeApiError } from '../helpers/nodeApiError';
 
 /**
- * Polling trigger: payments via HorizonTransport.pollPayments.
- * First poll bootstraps the cursor and emits no historical flood.
+ * Polling trigger: inbound payments via HorizonTransport.pollPayments.
+ * Cursor is keyed by Account ID + Horizon URL + network passphrase.
+ * Manual / Fetch Test Event returns one recent inbound without moving the production cursor.
  * description.name ends with Trigger (scanner trigger-node-conventions).
  * Triggers are not usableAsTool.
  */
@@ -24,7 +25,8 @@ export class StellarTrigger implements INodeType {
 		group: ['trigger'],
 		version: 1,
 		subtitle: '={{$parameter["accountId"]}}',
-		description: 'Poll Stellar payments through n8n httpRequest transport',
+		description:
+			'Poll Horizon for new inbound payments to an account (outbound sends are ignored)',
 		defaults: {
 			name: 'Stellar Trigger',
 		},
@@ -44,33 +46,52 @@ export class StellarTrigger implements INodeType {
 				type: 'string',
 				default: '',
 				required: true,
+				description:
+					'G-account (or muxed M…) to watch. Only inbound payments are emitted. Changing Account ID, Horizon URL, or network passphrase resets the cursor. Unfunded accounts wait at cursor 0 until the first deposit.',
 			},
 		],
 	};
 
 	async poll(this: IPollFunctions): Promise<INodeExecutionData[][] | null> {
 		const credentials = await this.getCredentials('stellarApi');
-		const horizonUrl = String(credentials.horizonUrl ?? '');
-		const accountId = this.getNodeParameter('accountId') as string;
+		const horizonUrl = String(credentials.horizonUrl ?? '').trim();
+		const networkPassphrase = String(credentials.networkPassphrase ?? '').trim();
+		const accountId = String(this.getNodeParameter('accountId') ?? '').trim();
 		const staticData = this.getWorkflowStaticData('node');
+		const isManual = this.getMode() === 'manual';
 
-		// Bind cursor to Account ID so changing the account does not reuse a foreign cursor.
-		if (staticData.paymentAccountId !== accountId) {
+		// Bind cursor to account + Horizon + network so a Testnet→Mainnet credential
+		// switch cannot replay old Mainnet history as "new".
+		const cursorScope = `${accountId}\n${horizonUrl}\n${networkPassphrase}`;
+		if (staticData.paymentCursorScope !== cursorScope) {
 			delete staticData.paymentCursor;
+			staticData.paymentCursorScope = cursorScope;
 			staticData.paymentAccountId = accountId;
 		}
-		const cursor =
-			typeof staticData.paymentCursor === 'string' ? staticData.paymentCursor : undefined;
 
 		const transport = new HorizonTransport({
 			httpRequest: bridgeHttpRequest(async (opts) => await this.helpers.httpRequest(opts as never)),
 			horizonUrl,
 		});
 
+		this.declareBoundedPoll?.();
+
 		let caught: unknown;
-		let result: { records: Array<Record<string, unknown>>; nextCursor?: string } | undefined;
+		let result:
+			| { records: Array<Record<string, unknown>>; nextCursor?: string; bootstrapped?: boolean }
+			| undefined;
 		try {
-			result = await transport.pollPayments(accountId, cursor);
+			if (isManual) {
+				result = await transport.pollPayments(accountId, undefined, 200, {
+					sampleOnly: true,
+				});
+			} else {
+				const cursor =
+					typeof staticData.paymentCursor === 'string'
+						? staticData.paymentCursor
+						: undefined;
+				result = await transport.pollPayments(accountId, cursor, 200);
+			}
 		} catch (error) {
 			caught = error;
 		}
@@ -78,14 +99,23 @@ export class StellarTrigger implements INodeType {
 			if (caught instanceof HorizonTransportError) {
 				throwHorizonNodeApiError(this.getNode(), caught);
 			}
-			throw new NodeApiError(this.getNode(), {
-				message: caught instanceof Error ? caught.message : String(caught),
-			} as never, {
-				message: caught instanceof Error ? caught.message : String(caught),
-			});
+			throw new NodeApiError(
+				this.getNode(),
+				{
+					message: caught instanceof Error ? caught.message : String(caught),
+				} as never,
+				{
+					message: caught instanceof Error ? caught.message : String(caught),
+				},
+			);
 		}
 		if (!result) return null;
-		if (result.nextCursor) staticData.paymentCursor = result.nextCursor;
+
+		// Manual / Fetch Test Event must not advance the production cursor.
+		if (!isManual && result.nextCursor) {
+			staticData.paymentCursor = result.nextCursor;
+		}
+
 		if (result.records.length === 0) return null;
 		return [
 			result.records.map((row, index) => ({

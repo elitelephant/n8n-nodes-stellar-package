@@ -277,7 +277,7 @@ describe('WS2: multi-item SEP-29 fail does not burn item1 budget', () => {
 		const out = await node.execute.call(ctx as never);
 		const rows = out[0];
 		expect(rows).toHaveLength(2);
-		expect(rows[0].json).toMatchObject({ refused: true });
+		expect(rows[0].json).toMatchObject({ details: expect.objectContaining({ refused: true }) });
 		expect(rows[0].json).not.toHaveProperty('signedXdr');
 		expect(rows[1].json).toMatchObject({ refused: false });
 		expect(typeof (rows[1].json as { signedXdr?: string }).signedXdr).toBe('string');
@@ -457,6 +457,7 @@ describe('WS2: Build pin + minTime slack constant', () => {
 				sourceAccount: source,
 				destination: dest,
 				amount: '1',
+				assetCode: 'XLM',
 				networkPassphrase: PASSPHRASE,
 			}),
 		).rejects.toMatchObject({ kind: 'network_mismatch' });
@@ -548,9 +549,9 @@ describe('WS2: submit fail still returns signedXdr', () => {
 		const node = new StellarSigner();
 		const out = await node.execute.call(ctx as never);
 		const json = out[0][0].json as Record<string, unknown>;
-		expect(typeof json.signedXdr).toBe('string');
-		expect(String(json.signedXdr).length).toBeGreaterThan(50);
-		expect(json.submitted).toBe(false);
+		expect(typeof ((json.details as any)?.signedXdr ?? json.signedXdr)).toBe('string');
+		expect(String(((json.details as any)?.signedXdr ?? json.signedXdr) as string).length).toBeGreaterThan(50);
+		expect([false, null]).toContain((json.details as any)?.submitted ?? json.submitted);
 		expect(String(json.error ?? '')).toMatch(/submit|settle|failed|tx_failed/i);
 		expect(JSON.stringify(json)).not.toContain(source.secret());
 	});

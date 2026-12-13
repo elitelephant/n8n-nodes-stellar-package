@@ -11,7 +11,7 @@ This package defines two credentials. Use English field values as shown in the n
 | Horizon URL | Horizon base URL for this network (default Testnet). |
 | Network Passphrase | Public network identifier. Must match that Horizon. Not a wallet secret (shown as a password field only because n8n treats `passphrase` names that way). |
 
-No secret seed. Credential test hits Horizon `/` for reachability only.
+No secret seed. Credential **Test** requires Horizon-shaped JSON on `/` and that Network Passphrase equals Horizon’s `network_passphrase`. Sign/Build/Submit still pin again before money moves.
 
 ## Stellar Wallet API (`stellarWalletApi`)
 
@@ -23,13 +23,13 @@ No secret seed. Credential test hits Horizon `/` for reachability only.
 | Horizon URL | Horizon for the credential test and optional Sign+Submit. |
 | Network Passphrase | Public network identifier; must match that Horizon. |
 | Allowed Operations | One operation type per line: `payment`, `pathPaymentStrictSend`, `pathPaymentStrictReceive`, or `createAccount`. Empty → `payment` only. Other Stellar ops are always refused. StrictSend is signed only when send and destination assets are the same (delivery must be capped by Maximum Amounts). |
-| Maximum Amounts | Highest amount per asset for the whole Sign run, one per line (`XLM=100` or `CODE:ISSUER=100`). An asset without a line is refused. Required (non-empty). |
+| Maximum Amounts | Highest amount per asset for one Sign execute (all ops in all items of that node run), one per line (`XLM=100` or `CODE:ISSUER=100`). An asset without a line is refused. Resets on each loop turn and each Agent tool call — does not accumulate across executes. Required (non-empty). |
 | Allowed Assets | Optional allow-list (`XLM` or `CODE:ISSUER` per line). Empty → any asset (still bounded by Maximum Amounts). |
 | Allowed Destinations | G-accounts this wallet may pay, one per line. Muxed `M…` addresses are not signed. Required (non-empty). |
 | Maximum Fee | Highest transaction fee in stroops. Must be greater than 0. |
 | Allow Message Signing | Reserved. Sign Message is not implemented — leave off. |
 
-Credential test hits Horizon `/` only and must not surface `secretKey`.
+Credential **Test** requires Horizon-shaped JSON, matching Network Passphrase, and a Secret Key that looks like an `S…` seed (not a G-address). It does **not** prove policy completeness (Sign still refuses an incomplete policy). It must not surface `secretKey`.
 
 ## Complete policy (Sign)
 
@@ -50,6 +50,6 @@ Never put these in node JSON, Agent tool results, execution exports, logs, tests
 - `secretKey` / wallet seed (`S…`)
 - Raw credential dumps
 
-Sign success returns `signedXdr`, `hash`, and `publicKey` only. On incomplete-policy refuse, Horizon pin mismatch, or SEP-29 refuse (including `continueOnFail`), the run must not return `signedXdr` and must not echo the seed. After a valid sign, a Horizon submit failure still returns `signedXdr` with the submit error when `continueOnFail` is on (spend was already committed). Without `continueOnFail`, the throw carries `signedXdr`/`hash` on the `NodeApiError` body; see `COMPLIANCE.md` for the residual UI limit.
+Sign success JSON includes at least `signedXdr`, `hash`, and `publicKey` (also `source`, `fee`, `operationCount`, `networkPassphrase`, `refused`, `asTool`, `submitted` — never `secretKey`). On incomplete-policy refuse, Horizon pin mismatch, or SEP-29 refuse (including `continueOnFail`), the run must not return `signedXdr` and must not echo the seed. After a valid sign, a Horizon submit failure still returns `signedXdr` with the submit error when `continueOnFail` is on (spend was already committed). Without `continueOnFail`, the throw carries `signedXdr`/`hash` on the `NodeApiError` body; see `COMPLIANCE.md` for the residual UI limit.
 
 See also `COMPLIANCE.md` (wallet policy and residual expression risk).

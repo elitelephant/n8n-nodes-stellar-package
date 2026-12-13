@@ -12,6 +12,13 @@ import {
 	HorizonTransportError,
 	type SourceAccountCache,
 } from '../../transport';
+import {
+	coercePositiveIntParam,
+	coerceTimeLimitSeconds,
+	coerceToStringParam,
+	requireStringParam,
+} from '../../transport/paramCoerce';
+import { continueFailErrorJson } from '../helpers/continueFailError';
 import { bridgeHttpRequest } from '../helpers/httpRequestBridge';
 import { throwHorizonNodeApiError } from '../helpers/nodeApiError';
 
@@ -229,7 +236,8 @@ export class Stellar implements INodeType {
 				name: 'assetCode',
 				type: 'string',
 				default: 'XLM',
-				description: 'Use XLM or native for lumens; otherwise the credit asset code',
+				description:
+					'Use XLM or native for lumens; otherwise the credit asset code. Blank/empty is refused (does not mean XLM).',
 				displayOptions: {
 					show: {
 						resource: ['payment'],
@@ -256,11 +264,25 @@ export class Stellar implements INodeType {
 				type: 'string',
 				default: '',
 				description:
-					'Check Paid: empty = no memo filter; when set, Memo Type is required. Build: optional text memo (max 28 UTF-8 bytes); required when the destination publishes SEP-29 memo_required.',
+					'Check Paid: required unless Match Any Memo is on; Hash/Return accept 64-hex or exact Horizon base64. Build: optional text memo (max 28 UTF-8 bytes); required when the destination publishes SEP-29 memo_required. One payment can match many Check Paid runs — see Match Any Memo / README reuse warning.',
 				displayOptions: {
 					show: {
 						resource: ['payment'],
 						operation: ['checkPaid', 'buildPayment'],
+					},
+				},
+			},
+			{
+				displayName: 'Match Any Memo',
+				name: 'matchAnyMemo',
+				type: 'boolean',
+				default: false,
+				description:
+					'Whether Check Paid should treat an empty Memo as “any memo” (no memo filter). When off, empty Memo fails instead of returning paid:true on an unrelated payment. Turn on only when you intend “any memo”.',
+				displayOptions: {
+					show: {
+						resource: ['payment'],
+						operation: ['checkPaid'],
 					},
 				},
 			},
@@ -275,7 +297,8 @@ export class Stellar implements INodeType {
 					{ name: 'Return', value: 'return' },
 				],
 				default: 'text',
-				description: 'Required when Memo is non-empty. Must match Horizon memo_type.',
+				description:
+					'Required when Memo is non-empty. Must match Horizon memo_type. Hash/Return: 64 hex or exact base64.',
 				displayOptions: {
 					show: {
 						resource: ['payment'],
@@ -302,7 +325,8 @@ export class Stellar implements INodeType {
 				name: 'searchLimit',
 				type: 'number',
 				default: 50,
-				description: 'Horizon page size for Check Paid (max useful about 200)',
+				description:
+					'Horizon page size for Check Paid. Horizon rejects values over 200 (HTTP 400).',
 				displayOptions: {
 					show: {
 						resource: ['payment'],
@@ -339,33 +363,67 @@ export class Stellar implements INodeType {
 			horizonUrl,
 		});
 		const sourceCache: SourceAccountCache = new Map();
+		// Pin reads (including Check Paid) to the credential network once per execute.
+		await transport.assertNetworkPassphrase(networkPassphrase);
 
 		for (let i = 0; i < items.length; i++) {
 			const operation = this.getNodeParameter('operation', i) as string;
 			try {
 				let json: unknown;
 				if (operation === 'getAccount') {
-					const accountId = this.getNodeParameter('accountId', i) as string;
+					const accountId = requireStringParam(
+						this.getNodeParameter('accountId', i),
+						`Account ID (item ${i})`,
+					);
 					json = await transport.getAccount(accountId);
 				} else if (operation === 'getPayments') {
-					const accountId = this.getNodeParameter('accountId', i) as string;
+					const accountId = requireStringParam(
+						this.getNodeParameter('accountId', i),
+						`Account ID (item ${i})`,
+					);
 					json = await transport.getPayments(accountId, {
 						order: 'desc',
 						limit: 50,
 					});
 				} else if (operation === 'getTransaction') {
-					const hash = this.getNodeParameter('transactionHash', i) as string;
+					const hash = requireStringParam(
+						this.getNodeParameter('transactionHash', i),
+						`Transaction Hash (item ${i})`,
+					);
 					json = await transport.getTransaction(hash);
 				} else if (operation === 'getFeeStats') {
 					json = await transport.getFeeStats();
 				} else if (operation === 'buildPayment') {
-					const sourceAccount = this.getNodeParameter('sourceAccount', i) as string;
-					const destination = this.getNodeParameter('destination', i) as string;
-					const amount = this.getNodeParameter('amount', i) as string;
-					const assetCode = this.getNodeParameter('assetCode', i) as string;
-					const assetIssuer = this.getNodeParameter('assetIssuer', i) as string;
-					const memo = this.getNodeParameter('memo', i) as string;
-					const timeLimit = this.getNodeParameter('timeLimit', i) as number;
+					const sourceAccount = requireStringParam(
+						this.getNodeParameter('sourceAccount', i),
+						`Source Account (item ${i})`,
+					);
+					const destination = requireStringParam(
+						this.getNodeParameter('destination', i),
+						`Destination (item ${i})`,
+					);
+					const amount = requireStringParam(
+						this.getNodeParameter('amount', i),
+						`Amount (item ${i})`,
+					);
+					const assetCode = requireStringParam(
+						this.getNodeParameter('assetCode', i),
+						`Asset Code (item ${i})`,
+					);
+					const assetIssuer = coerceToStringParam(
+						this.getNodeParameter('assetIssuer', i),
+						`Asset Issuer (item ${i})`,
+						{ allowEmpty: true },
+					);
+					const memo = coerceToStringParam(
+						this.getNodeParameter('memo', i),
+						`Memo (item ${i})`,
+						{ allowEmpty: true },
+					);
+					const timeLimitSeconds = coerceTimeLimitSeconds(
+						this.getNodeParameter('timeLimit', i),
+						`Time Limit (Seconds) (item ${i})`,
+					);
 					json = await buildPayment(
 						transport,
 						{
@@ -375,21 +433,41 @@ export class Stellar implements INodeType {
 							assetCode,
 							assetIssuer,
 							memo,
-							timeLimitSeconds: Number.isFinite(timeLimit)
-								? Math.floor(timeLimit)
-								: 300,
+							timeLimitSeconds,
 							networkPassphrase,
 						},
 						sourceCache,
 					);
 				} else if (operation === 'checkPaid') {
-					const accountId = this.getNodeParameter('accountId', i) as string;
-					const amount = this.getNodeParameter('amount', i) as string;
-					const assetCode = this.getNodeParameter('assetCode', i) as string;
-					const assetIssuer = this.getNodeParameter('assetIssuer', i) as string;
-					const memo = this.getNodeParameter('memo', i) as string;
-					const memoType = this.getNodeParameter('memoType', i) as string;
-					const code = (assetCode || 'XLM').trim() || 'XLM';
+					const accountId = requireStringParam(
+						this.getNodeParameter('accountId', i),
+						`Account ID (item ${i})`,
+					);
+					const amount = requireStringParam(
+						this.getNodeParameter('amount', i),
+						`Amount (item ${i})`,
+					);
+					const assetCode = requireStringParam(
+						this.getNodeParameter('assetCode', i),
+						`Asset Code (item ${i})`,
+					);
+					const assetIssuer = coerceToStringParam(
+						this.getNodeParameter('assetIssuer', i),
+						`Asset Issuer (item ${i})`,
+						{ allowEmpty: true },
+					);
+					const memo = coerceToStringParam(
+						this.getNodeParameter('memo', i),
+						`Memo (item ${i})`,
+						{ allowEmpty: true },
+					);
+					const matchAnyMemo = this.getNodeParameter('matchAnyMemo', i, false) as boolean;
+					const memoType = coerceToStringParam(
+						this.getNodeParameter('memoType', i),
+						`Memo Type (item ${i})`,
+						{ allowEmpty: true },
+					);
+					const code = assetCode.trim();
 					const native =
 						code.toUpperCase() === 'XLM' || code.toUpperCase() === 'NATIVE';
 					if (native && assetIssuer.trim()) {
@@ -406,27 +484,40 @@ export class Stellar implements INodeType {
 							{ itemIndex: i },
 						);
 					}
-					if (memo.trim() && !memoType) {
+					if (!memo && !matchAnyMemo) {
+						throw new NodeOperationError(
+							this.getNode(),
+							`Memo is empty for item ${i}. Set a Memo, or enable Match Any Memo (empty must not silently match any payment).`,
+							{ itemIndex: i },
+						);
+					}
+					if (memo && !memoType) {
 						throw new NodeOperationError(
 							this.getNode(),
 							'Memo Type is required when Memo is set',
 							{ itemIndex: i },
 						);
 					}
-					const searchLimit = this.getNodeParameter('searchLimit', i) as number;
-					const searchMaxPages = this.getNodeParameter('searchMaxPages', i) as number;
+					const searchLimit = coercePositiveIntParam(
+						this.getNodeParameter('searchLimit', i),
+						`Search Limit (item ${i})`,
+						50,
+					);
+					const searchMaxPages = coercePositiveIntParam(
+						this.getNodeParameter('searchMaxPages', i),
+						`Search Max Pages (item ${i})`,
+						5,
+					);
 					json = await transport.checkPaid({
 						accountId,
 						amount,
 						// Credit codes are case-sensitive on Stellar; only XLM/native aliases are uppercased for the native path.
 						assetCode: native ? code.toUpperCase() : code,
 						assetIssuer: native ? undefined : assetIssuer.trim(),
-						memo: memo.trim() || undefined,
-						memoType: memo.trim() ? memoType : undefined,
-						limit: Number.isFinite(searchLimit) ? Math.max(1, Math.floor(searchLimit)) : 50,
-						maxPages: Number.isFinite(searchMaxPages)
-							? Math.max(1, Math.floor(searchMaxPages))
-							: 5,
+						memo: memo || undefined,
+						memoType: memo ? memoType : undefined,
+						limit: searchLimit,
+						maxPages: searchMaxPages,
 					});
 				} else {
 					throw new NodeOperationError(this.getNode(), `Unknown operation: ${operation}`, {
@@ -445,16 +536,15 @@ export class Stellar implements INodeType {
 							: error instanceof Error
 								? error.message
 								: String(error);
+					// Only error/message/details — extra top-level keys keep the item on Success.
 					returnData.push({
-						json: {
-							error: message,
+						json: continueFailErrorJson(message, {
 							kind: error instanceof HorizonTransportError ? error.kind : undefined,
 							statusCode:
 								error instanceof HorizonTransportError ? error.statusCode : undefined,
-							...(error instanceof HorizonTransportError && error.body !== undefined
-								? { body: error.body as INodeExecutionData['json'] }
-								: {}),
-						},
+							body:
+								error instanceof HorizonTransportError ? error.body : undefined,
+						}) as INodeExecutionData['json'],
 						pairedItem: { item: i },
 					});
 					continue;

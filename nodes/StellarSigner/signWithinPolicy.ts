@@ -103,21 +103,39 @@ function toPolicyTx(parsed: ReturnType<typeof TransactionBuilder.fromXDR>): Poli
 	const envelope = parsed as {
 		fee?: string | number | bigint;
 		source?: string;
+		sequence?: string | number | bigint;
 		operations?: PolicyOperation[];
 		memo?: { type?: string; value?: unknown } | string | null;
+		minAccountSequence?: unknown;
+		minAccountSequenceAge?: unknown;
+		minAccountSequenceLedgerGap?: unknown;
+		extraSigners?: unknown;
+		ledgerBounds?: unknown;
 		innerTransaction?: {
 			fee?: string | number | bigint;
 			source?: string;
+			sequence?: string | number | bigint;
 			operations?: PolicyOperation[];
 			memo?: { type?: string; value?: unknown } | string | null;
 			timeBounds?: { minTime?: string | number; maxTime?: string | number };
+			minAccountSequence?: unknown;
+			minAccountSequenceAge?: unknown;
+			minAccountSequenceLedgerGap?: unknown;
+			extraSigners?: unknown;
+			ledgerBounds?: unknown;
 		};
 	};
 	return policyTransactionFromDecoded({
 		fee: envelope.fee,
 		source: readEnvelopeSource(parsed),
+		sequence: envelope.sequence ?? envelope.innerTransaction?.sequence,
 		operations: envelope.operations,
 		memo: envelope.memo,
+		minAccountSequence: envelope.minAccountSequence,
+		minAccountSequenceAge: envelope.minAccountSequenceAge,
+		minAccountSequenceLedgerGap: envelope.minAccountSequenceLedgerGap,
+		extraSigners: envelope.extraSigners,
+		ledgerBounds: envelope.ledgerBounds,
 		innerTransaction: envelope.innerTransaction,
 		timeBounds: readTimeBounds(parsed),
 	});

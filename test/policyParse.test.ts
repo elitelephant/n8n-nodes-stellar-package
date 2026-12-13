@@ -246,9 +246,6 @@ describe('stellarApi stays secret-free (credential shape)', () => {
 		]);
 		const secretProp = wallet.properties.find((p) => p.name === 'secretKey');
 		expect(secretProp?.typeOptions).toMatchObject({ password: true });
-		expect(wallet.test?.request).toMatchObject({
-			baseURL: '={{$credentials.horizonUrl}}',
-			url: '/',
-		});
+		expect(typeof wallet.test).toBe('function');
 	});
 });

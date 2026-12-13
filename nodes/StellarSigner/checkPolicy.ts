@@ -10,6 +10,9 @@
  * - At least one operation required.
  * - maxTime must be finite, not expired, and within MAX_SIGN_TIME_WINDOW_SECONDS from now.
  * - minTime must not be more than MIN_TIME_FUTURE_SLACK_SECONDS ahead of now.
+ * - Non-time (V2) preconditions refused: minAccountSequence, ledger bounds, sequence age/gap,
+ *   extra signers (minSeqNum + high seq can brick the wallet).
+ * - Sequence above MAX_SIGNABLE_SEQUENCE refused (absurd / brick envelope).
  * - Envelope source must be a G-account; each op.source must be absent or equal that source
  *   (and equal walletPublicKey when the caller supplies one).
  * - pathPaymentStrictReceive: cap sendMax and destAmount (no double-count when same asset).
@@ -42,6 +45,12 @@ export const MIN_TIME_FUTURE_SLACK_SECONDS = MIN_TIME_SLACK_SECONDS;
 /** Build sets minTime to now minus this slack (mitigates tx_too_early). */
 export const BUILD_MIN_TIME_SLACK_SECONDS = MIN_TIME_SLACK_SECONDS;
 
+/**
+ * Refuse envelopes whose sequence is above this (1e18). Real Horizon sequences stay far
+ * below; INT64_MAX brick envelopes sit at ~9.22e18.
+ */
+export const MAX_SIGNABLE_SEQUENCE = BigInt('1000000000000000000');
+
 /** Payment-shaped ops whose amount / asset / destination this module checks. */
 export const PAYMENT_TYPES = SIGNABLE_OPERATION_TYPES;
 
@@ -73,6 +82,13 @@ export type PolicyTransaction = {
 	operations: PolicyOperation[];
 	/** Envelope source account (G). */
 	source?: string;
+	/** Envelope sequence number (string decimal). */
+	sequence?: string;
+	/**
+	 * True when any non-time V2 precondition is present (minAccountSequence, ledger bounds,
+	 * minAccountSequenceAge/LedgerGap, extraSigners). Time bounds alone are allowed.
+	 */
+	hasNonTimePreconditions?: boolean;
 	/** Unix seconds; must be finite, not expired, and within the sign window. */
 	timeBounds?: { minTime?: string | number; maxTime?: string | number };
 	hasMemo?: boolean;
@@ -119,6 +135,11 @@ export function checkPolicy(
 			message: 'Fee-bump envelopes cannot be signed by this Signer',
 			description: `Sign a plain payment envelope (not a fee-bump). ${NOT_SIGNED} Build the inner payment, sign it, then fee-bump elsewhere if needed.`,
 		};
+	}
+
+	const preconditionViolation = checkSequenceAndPreconditions(transaction);
+	if (preconditionViolation !== undefined) {
+		return preconditionViolation;
 	}
 
 	const timeViolation = checkTimeBounds(transaction, opts.nowSeconds);
@@ -221,6 +242,40 @@ function checkSourceGuard(
 				description: `Operation ${index + 1} sets a source account that is not the wallet G-account. This Signer does not co-sign foreign operation sources. ${NOT_SIGNED}`,
 			};
 		}
+	}
+	return undefined;
+}
+
+/**
+ * Refuse non-time V2 preconditions and absurdly high sequence numbers.
+ * minAccountSequence (even 0) plus a maxed sequence bricks the wallet on accept.
+ */
+function checkSequenceAndPreconditions(
+	transaction: PolicyTransaction,
+): PolicyViolation | undefined {
+	if (transaction.hasNonTimePreconditions === true) {
+		return {
+			message: 'The transaction uses non-time preconditions',
+			description: `This Signer only allows time bounds (minTime/maxTime). Preconditions such as minAccountSequence, ledger bounds, sequence age/gap, or extra signers are refused — they can push the wallet sequence to a value it cannot recover from. ${NOT_SIGNED} Rebuild with time bounds only (Build does not set these fields).`,
+		};
+	}
+	const rawSeq = transaction.sequence;
+	if (rawSeq === undefined || rawSeq === null || rawSeq === '') {
+		return undefined;
+	}
+	const text = String(rawSeq).trim();
+	if (!/^\d+$/.test(text)) {
+		return {
+			message: 'The transaction sequence number is not readable',
+			description: `Sequence must be a whole number. ${NOT_SIGNED} Rebuild with the account's next sequence from Horizon.`,
+		};
+	}
+	const sequence = BigInt(text);
+	if (sequence > MAX_SIGNABLE_SEQUENCE) {
+		return {
+			message: 'The transaction sequence number is too high',
+			description: `Sequence ${text} is above this Signer's maximum (${MAX_SIGNABLE_SEQUENCE.toString()}). Extremely high sequences can lock the wallet so it cannot send again. ${NOT_SIGNED} Rebuild with the account's next sequence from Horizon (Build does this).`,
+		};
 	}
 	return undefined;
 }
@@ -339,15 +394,27 @@ export function memoHasPayload(memo: unknown): boolean {
 export function policyTransactionFromDecoded(parsed: {
 	fee?: string | number | bigint;
 	source?: string;
+	sequence?: string | number | bigint;
 	operations?: PolicyOperation[];
 	timeBounds?: { minTime?: string | number; maxTime?: string | number };
 	memo?: { type?: string; value?: unknown } | string | null;
+	minAccountSequence?: unknown;
+	minAccountSequenceAge?: unknown;
+	minAccountSequenceLedgerGap?: unknown;
+	extraSigners?: unknown;
+	ledgerBounds?: unknown;
 	innerTransaction?: {
 		fee?: string | number | bigint;
 		source?: string;
+		sequence?: string | number | bigint;
 		operations?: PolicyOperation[];
 		timeBounds?: { minTime?: string | number; maxTime?: string | number };
 		memo?: { type?: string; value?: unknown } | string | null;
+		minAccountSequence?: unknown;
+		minAccountSequenceAge?: unknown;
+		minAccountSequenceLedgerGap?: unknown;
+		extraSigners?: unknown;
+		ledgerBounds?: unknown;
 	};
 }): PolicyTransaction {
 	const isFeeBump = parsed.innerTransaction != null;
@@ -362,14 +429,46 @@ export function policyTransactionFromDecoded(parsed: {
 			: typeof parsed.source === 'string'
 				? parsed.source
 				: undefined;
+	const sequence = readSequence(opsSource.sequence ?? parsed.sequence);
 	return {
 		fee,
 		operations,
 		source,
+		sequence,
+		hasNonTimePreconditions: hasNonTimePreconditions(opsSource),
 		timeBounds,
 		hasMemo: memoHasPayload(memo),
 		isFeeBump,
 	};
+}
+
+/** Sequence as decimal string, or undefined when absent. */
+function readSequence(raw: unknown): string | undefined {
+	if (raw === undefined || raw === null || raw === '') return undefined;
+	if (typeof raw === 'bigint') return raw.toString();
+	if (typeof raw === 'number' && Number.isFinite(raw)) return String(Math.trunc(raw));
+	const text = String(raw).trim();
+	return text === '' ? undefined : text;
+}
+
+/**
+ * SDK leaves these undefined on plain time-bound envelopes; any defined value means a V2
+ * precondition was set (including minAccountSequence 0, which the getter may omit).
+ */
+export function hasNonTimePreconditions(parsed: {
+	minAccountSequence?: unknown;
+	minAccountSequenceAge?: unknown;
+	minAccountSequenceLedgerGap?: unknown;
+	extraSigners?: unknown;
+	ledgerBounds?: unknown;
+}): boolean {
+	return (
+		parsed.minAccountSequence !== undefined ||
+		parsed.minAccountSequenceAge !== undefined ||
+		parsed.minAccountSequenceLedgerGap !== undefined ||
+		parsed.extraSigners !== undefined ||
+		parsed.ledgerBounds !== undefined
+	);
 }
 
 function checkOperation(
@@ -559,13 +658,13 @@ function applyAmountAgainstCap(args: {
 				: ['sends', 'sends'];
 		return {
 			message: `Operation ${args.operationNumber} ${sends} more than '${field}' allows`,
-			description: `${args.start} (${args.type}) ${sendsInFull} ${writeAmount(sent)} ${key}. '${field}' ${IN_CREDENTIAL} allows up to ${writeAmount(limit)} ${key} for the whole Sign run. ${NOT_SIGNED} Lower the amount, or raise the limit in the credential.`,
+			description: `${args.start} (${args.type}) ${sendsInFull} ${writeAmount(sent)} ${key}. '${field}' ${IN_CREDENTIAL} allows up to ${writeAmount(limit)} ${key} per execute (this node run / tool call). ${NOT_SIGNED} Lower the amount, or raise the limit in the credential.`,
 		};
 	}
 	if (total > limit) {
 		return {
 			message: `The transaction exceeds '${field}' for ${key}`,
-			description: `This Sign run would send ${writeAmount(total)} ${key} in total (including earlier items). '${field}' ${IN_CREDENTIAL} allows up to ${writeAmount(limit)} ${key}. ${NOT_SIGNED} Lower the amounts, split across runs, or raise the limit.`,
+			description: `This Sign execute would send ${writeAmount(total)} ${key} in total (including earlier items in this same node run). '${field}' ${IN_CREDENTIAL} allows up to ${writeAmount(limit)} ${key} per execute (each loop turn and each Agent tool call starts a new execute — the cap does not carry across them). ${NOT_SIGNED} Lower the amounts in this execute, or raise the limit in the credential.`,
 		};
 	}
 	return undefined;

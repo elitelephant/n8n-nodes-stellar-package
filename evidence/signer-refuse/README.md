@@ -1,6 +1,6 @@
 # Signer refuse evidence (tip-candidate 0.0.5)
 
-Sanitized tip-candidate Signer refuse executions for Integrador reimport.
+Sanitized tip-candidate Signer refuse executions for reimport.
 
 | Path | Op |
 |---|---|

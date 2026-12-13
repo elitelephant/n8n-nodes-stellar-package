@@ -20,11 +20,12 @@ const MEMO_TEXT_MAX_BYTES = 28;
 export interface BuildPaymentParams {
 	sourceAccount: string;
 	destination: string;
+	/** Decimal amount; callers should coerce numbers to string before build. */
 	amount: string;
 	assetCode?: string;
 	assetIssuer?: string;
-	/** Optional text memo (UTF-8, max 28 bytes). */
-	memo?: string;
+	/** Optional text memo (UTF-8, max 28 bytes). Numbers are coerced to text. */
+	memo?: string | number;
 	/** Seconds the network accepts the tx after build (default 300). */
 	timeLimitSeconds?: number;
 	networkPassphrase: string;
@@ -55,17 +56,24 @@ function asRecord(value: unknown): HorizonJson {
 	return {};
 }
 
-function isNativeAssetCode(code: string | undefined): boolean {
-	if (code == null) return true;
+function isNativeAssetCode(code: string): boolean {
 	const c = code.trim().toUpperCase();
-	return c === '' || c === 'XLM' || c === 'NATIVE';
+	return c === 'XLM' || c === 'NATIVE';
 }
 
 function parseAsset(
 	assetCode: string | undefined,
 	assetIssuer: string | undefined,
 ): { asset: StellarAsset; name: string } {
-	const code = (assetCode ?? 'XLM').trim() || 'XLM';
+	// Blank/missing code is refused (UI default is already "XLM"). Empty expression
+	// results must not silently pay native XLM.
+	const code = (assetCode ?? '').trim();
+	if (!code) {
+		throw new HorizonTransportError(
+			'Asset Code is empty; use XLM for lumens or set the credit asset code',
+			{ kind: 'invalid_asset' },
+		);
+	}
 	const issuer = (assetIssuer ?? '').trim();
 	if (isNativeAssetCode(code)) {
 		if (issuer) {
@@ -114,10 +122,22 @@ function requireGAccount(value: string, field: string): string {
 	return id;
 }
 
-function readTextMemo(value: string | undefined): string | undefined {
+function readTextMemo(value: string | number | undefined | null): string | undefined {
 	if (value == null) return undefined;
-	const memo = value.trim() === '' ? undefined : value;
-	if (memo === undefined) return undefined;
+	let memo: string;
+	if (typeof value === 'number') {
+		if (!Number.isFinite(value)) {
+			throw new HorizonTransportError('Memo must be a finite number or text', {
+				kind: 'invalid_memo',
+			});
+		}
+		memo = Number.isInteger(value) && Math.abs(value) <= Number.MAX_SAFE_INTEGER
+			? String(value)
+			: value.toFixed(7).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+	} else {
+		memo = String(value);
+	}
+	if (memo.trim() === '') return undefined;
 	if (Buffer.byteLength(memo, 'utf8') > MEMO_TEXT_MAX_BYTES) {
 		throw new HorizonTransportError(
 			`Memo is longer than ${MEMO_TEXT_MAX_BYTES} bytes (UTF-8)`,

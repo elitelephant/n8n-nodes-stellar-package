@@ -287,7 +287,7 @@ describe('Signer policy control regressions', () => {
 		const node = new StellarSigner();
 		const out = await node.execute.call(ctx as never);
 		const json = out[0][0].json as Record<string, unknown>;
-		expect(json.refused).toBe(true);
+		expect((json.details as any)?.refused).toBe(true);
 		expect(json).not.toHaveProperty('signedXdr');
 		expect(String(json.error ?? '')).toMatch(/network/i);
 		expect(JSON.stringify(json)).not.toContain(source.secret());

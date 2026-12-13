@@ -32,6 +32,164 @@ export interface HorizonTransportOptions {
 	lookupAttempts?: number;
 }
 
+const CHECK_PAID_MEMO_TYPES = new Set(['text', 'id', 'hash', 'return']);
+const DEFAULT_POLL_MAX_PAGES = 20;
+const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
+
+/**
+ * Bootstrap treats a tip payment as "recent" within this window so the cursor is left
+ * before the tip (next poll emits it). Covers every-minute / hourly / daily publish gaps.
+ */
+export const BOOTSTRAP_RECENT_MS = 26 * 60 * 60 * 1000;
+
+export type PollPaymentsOptions = {
+	inboundOnly?: boolean;
+	/** Fetch Test Event: return one recent inbound; caller must not persist nextCursor. */
+	sampleOnly?: boolean;
+	maxPages?: number;
+	pageSize?: number;
+	/** Override {@link BOOTSTRAP_RECENT_MS} (tests). */
+	bootstrapRecentMs?: number;
+};
+
+/**
+ * Stable amount/from/to aliases for trigger consumers; keeps Horizon fields.
+ * Memo comes from `join=transactions` when Horizon includes it on the payment row.
+ */
+export function enrichPaymentRecord(op: HorizonJson): HorizonJson {
+	const out: HorizonJson = { ...op };
+	const type = String(op.type ?? '');
+	if (type === 'create_account') {
+		if (out.amount == null && op.starting_balance != null) out.amount = op.starting_balance;
+		if (out.to == null && op.account != null) out.to = op.account;
+		if (out.from == null && op.funder != null) out.from = op.funder;
+	} else if (type === 'account_merge') {
+		if (out.to == null && op.into != null) out.to = op.into;
+		if (out.from == null && op.account != null) out.from = op.account;
+	} else if (type === 'invoke_host_function') {
+		const changes = op.asset_balance_changes;
+		if (Array.isArray(changes)) {
+			for (const raw of changes) {
+				const ch = asRecord(raw);
+				const chType = String(ch.type ?? '');
+				if (chType !== 'transfer' && chType !== 'mint') continue;
+				if (out.amount == null && ch.amount != null) out.amount = ch.amount;
+				if (out.to == null && ch.to != null) out.to = ch.to;
+				if (out.from == null && ch.from != null) out.from = ch.from;
+				break;
+			}
+		}
+	}
+	return out;
+}
+
+/**
+ * Normalize cleartext Horizon URLs to https so POSTs are not turned into GETs by a 301.
+ * Refuses non-http(s) schemes.
+ */
+export function normalizeHorizonUrl(horizonUrl: string): string {
+	const raw = horizonUrl.trim();
+	if (!raw) {
+		throw new HorizonTransportError('Horizon URL is required', { kind: 'invalid_horizon_url' });
+	}
+	let parsed: URL | undefined;
+	let parseFailed = false;
+	try {
+		parsed = new URL(raw);
+	} catch {
+		parseFailed = true;
+	}
+	if (parseFailed || !parsed) {
+		throw new HorizonTransportError('Horizon URL is not a valid URL', {
+			kind: 'invalid_horizon_url',
+		});
+	}
+	if (parsed.protocol === 'http:') {
+		parsed.protocol = 'https:';
+		return parsed.toString().replace(/\/$/, '');
+	}
+	if (parsed.protocol !== 'https:') {
+		throw new HorizonTransportError('Horizon URL must be http(s)', {
+			kind: 'invalid_horizon_url',
+		});
+	}
+	return raw.replace(/\/+$/, '');
+}
+
+/**
+ * Hash / return memos: accept 64-hex (compared via base64) or exact Horizon base64 (32 bytes).
+ * Other formats throw with a format message (never silent paid:false).
+ */
+export function normalizeHashReturnMemoInput(input: string): { kind: 'hex' | 'base64'; value: string } {
+	const want = input.trim();
+	if (!want) {
+		throw new HorizonTransportError('Memo is empty', { kind: 'invalid_memo' });
+	}
+	let hex = want.toLowerCase();
+	if (hex.startsWith('0x')) hex = hex.slice(2);
+	if (/^[0-9a-f]{64}$/.test(hex)) {
+		return { kind: 'hex', value: hex };
+	}
+	let decoded: Buffer | undefined;
+	try {
+		decoded = Buffer.from(want, 'base64');
+	} catch {
+		decoded = undefined;
+	}
+	// Exact base64 of 32 bytes; reject ambiguous / padded-wrong forms that do not round-trip.
+	if (
+		decoded &&
+		decoded.length === 32 &&
+		decoded.toString('base64') === want
+	) {
+		return { kind: 'base64', value: want };
+	}
+	throw new HorizonTransportError(
+		'Hash/Return Memo must be 64 hex characters or the exact 32-byte base64 Horizon value',
+		{ kind: 'invalid_memo' },
+	);
+}
+
+/** Compare user hash/return memo input to Horizon's base64 memo field. */
+export function hashReturnMemoMatches(userMemo: string, horizonMemo: string): boolean {
+	const normalized = normalizeHashReturnMemoInput(userMemo);
+	const got = String(horizonMemo ?? '');
+	if (normalized.kind === 'base64') {
+		return normalized.value === got;
+	}
+	const asB64 = Buffer.from(normalized.value, 'hex').toString('base64');
+	return asB64 === got;
+}
+
+/** Require a Horizon collection body (`_embedded.records` array). Empty list is ok. */
+export function requireHorizonRecords(
+	body: unknown,
+	what: string,
+): HorizonJson[] {
+	if (!body || typeof body !== 'object' || Array.isArray(body)) {
+		throw new HorizonTransportError(
+			`This address did not answer like Horizon (${what}: expected a JSON object with _embedded.records)`,
+			{ kind: 'invalid_horizon_response', body },
+		);
+	}
+	const record = body as HorizonJson;
+	const embedded = record._embedded;
+	if (!embedded || typeof embedded !== 'object' || Array.isArray(embedded)) {
+		throw new HorizonTransportError(
+			`This address did not answer like Horizon (${what}: missing _embedded.records)`,
+			{ kind: 'invalid_horizon_response', body },
+		);
+	}
+	const records = (embedded as HorizonJson).records;
+	if (!Array.isArray(records)) {
+		throw new HorizonTransportError(
+			`This address did not answer like Horizon (${what}: _embedded.records is not a list)`,
+			{ kind: 'invalid_horizon_response', body },
+		);
+	}
+	return records.map((r) => asRecord(r));
+}
+
 export interface MemoCheckFromXdr {
 	destinations: string[];
 	hasMemo: boolean;
@@ -162,11 +320,19 @@ export interface AccountRef {
 
 /**
  * Horizon `/accounts/{id}` rejects M-addresses. Decode muxed → G + id.
+ * Refuses secret seeds and anything that is not a G or M address (no request, value not echoed).
  */
 export function resolveAccountRef(accountId: string): AccountRef {
 	const id = accountId.trim();
 	if (!id) {
 		throw new HorizonTransportError('Account ID is required', { kind: 'invalid_account' });
+	}
+	// Seed-shaped values must never reach Horizon (URL path would leak the secret).
+	if (StrKey.isValidEd25519SecretSeed(id) || /^S[A-Z2-7]{55}$/i.test(id)) {
+		throw new HorizonTransportError(
+			'Account ID looks like a secret seed; use a G-address or M-address (the value was not sent to Horizon)',
+			{ kind: 'invalid_account' },
+		);
 	}
 	if (StrKey.isValidMed25519PublicKey(id)) {
 		let mux: ReturnType<typeof MuxedAccount.fromAddress> | undefined;
@@ -177,7 +343,7 @@ export function resolveAccountRef(accountId: string): AccountRef {
 			muxFailed = true;
 		}
 		if (muxFailed || !mux) {
-			throw new HorizonTransportError(`Invalid muxed account ID: ${accountId}`, {
+			throw new HorizonTransportError('Invalid muxed account ID', {
 				kind: 'invalid_account',
 			});
 		}
@@ -186,6 +352,12 @@ export function resolveAccountRef(accountId: string): AccountRef {
 			muxedAddress: mux.accountId(),
 			muxedId: String(mux.id()),
 		};
+	}
+	if (!StrKey.isValidEd25519PublicKey(id)) {
+		throw new HorizonTransportError(
+			'Account ID must be a valid G-address or M-address (not a contract C-address or free text)',
+			{ kind: 'invalid_account' },
+		);
 	}
 	return { horizonAccountId: id };
 }
@@ -224,6 +396,29 @@ export function isInboundToAccount(
 			);
 		}
 		return String(op.into ?? '') === accountId;
+	}
+	if (type === 'invoke_host_function') {
+		const changes = op.asset_balance_changes;
+		if (!Array.isArray(changes)) return false;
+		for (const raw of changes) {
+			const ch = asRecord(raw);
+			const chType = String(ch.type ?? '');
+			if (chType !== 'transfer' && chType !== 'mint') continue;
+			const to = String(ch.to ?? '');
+			if (muxedAddress) {
+				if (to !== base) continue;
+				const destMuxed =
+					ch.destination_muxed_id != null
+						? String(ch.destination_muxed_id)
+						: ch.to_muxed_id != null
+							? String(ch.to_muxed_id)
+							: '';
+				if (muxedId != null && destMuxed === muxedId) return true;
+				continue;
+			}
+			if (to === accountId || to === base) return true;
+		}
+		return false;
 	}
 	return false;
 }
@@ -354,8 +549,7 @@ function assetChangeMatches(
 
 /**
  * Match a Soroban/SAC transfer on invoke_host_function via asset_balance_changes.
- * Muxed Account IDs: Horizon changes only expose G addresses — skip invoke matching
- * when the query is muxed (would otherwise mark every muxed customer paid).
+ * Muxed queries require destination_muxed_id / to_muxed_id on the change (G-only otherwise).
  * Same-op clawback of the same asset/amount cancels the transfer.
  */
 export function matchInvokeHostTransfer(
@@ -366,9 +560,6 @@ export function matchInvokeHostTransfer(
 	wantCode: string,
 	wantIssuer: string,
 ): boolean {
-	// Horizon asset_balance_changes.to is a G account; cannot attribute to one muxed id.
-	if (ref.muxedAddress) return false;
-
 	const changes = op.asset_balance_changes;
 	if (!Array.isArray(changes)) return false;
 
@@ -386,13 +577,79 @@ export function matchInvokeHostTransfer(
 		}
 		if (chType === 'transfer' || chType === 'mint') {
 			const to = String(ch.to ?? '');
-			if (to === ref.horizonAccountId) inbound += gotStroops;
+			if (to !== ref.horizonAccountId) continue;
+			if (ref.muxedAddress) {
+				const destMuxed =
+					ch.destination_muxed_id != null
+						? String(ch.destination_muxed_id)
+						: ch.to_muxed_id != null
+							? String(ch.to_muxed_id)
+							: '';
+				if (ref.muxedId == null || destMuxed !== ref.muxedId) continue;
+			}
+			inbound += gotStroops;
 		} else if (chType === 'clawback' || chType === 'burn') {
 			const from = String(ch.from ?? ch.to ?? '');
-			if (from === ref.horizonAccountId) clawed += gotStroops;
+			if (from !== ref.horizonAccountId) continue;
+			if (ref.muxedAddress) {
+				const destMuxed =
+					ch.destination_muxed_id != null
+						? String(ch.destination_muxed_id)
+						: ch.to_muxed_id != null
+							? String(ch.to_muxed_id)
+							: '';
+				if (ref.muxedId == null || destMuxed !== ref.muxedId) continue;
+			}
+			clawed += gotStroops;
 		}
 	}
 	return inbound - clawed === wantStroops && wantStroops > 0n;
+}
+
+function formatHorizonHttpError(
+	statusCode: number | undefined,
+	body: unknown,
+	fallback: string,
+): { message: string; kind: string } {
+	const record = asRecord(body);
+	const detail =
+		typeof record.detail === 'string' && record.detail
+			? record.detail
+			: typeof record.title === 'string' && record.title
+				? record.title
+				: '';
+	if (statusCode === 404) {
+		return {
+			message:
+				detail ||
+				'This account or resource does not exist on this Horizon network yet (HTTP 404)',
+			kind: 'not_found',
+		};
+	}
+	if (statusCode === 400) {
+		return {
+			message:
+				detail ||
+				'Horizon rejected the request (HTTP 400). Check Account ID format and Search Limit (max 200).',
+			kind: 'bad_request',
+		};
+	}
+	if (statusCode === 429) {
+		return {
+			message: detail || 'Horizon rate limit reached (HTTP 429). Wait and retry.',
+			kind: 'rate_limited',
+		};
+	}
+	if (statusCode != null && statusCode >= 500) {
+		return {
+			message: detail || `Horizon server error (HTTP ${statusCode})`,
+			kind: 'server_error',
+		};
+	}
+	return {
+		message: detail || fallback,
+		kind: 'network_error',
+	};
 }
 
 /**
@@ -407,7 +664,7 @@ export class HorizonTransport {
 
 	constructor(opts: HorizonTransportOptions) {
 		this.httpRequest = opts.httpRequest;
-		this.horizonUrl = opts.horizonUrl;
+		this.horizonUrl = normalizeHorizonUrl(opts.horizonUrl);
 		this.lookupDelayMs = opts.lookupDelayMs ?? 2000;
 		this.lookupAttempts = opts.lookupAttempts ?? 5;
 	}
@@ -437,17 +694,24 @@ export class HorizonTransport {
 				headers: { Accept: 'application/json' },
 				returnFullResponse: options.returnFullResponse,
 				ignoreHttpStatusErrors: options.ignoreHttpStatusErrors,
-				timeout: options.timeout,
+				timeout: options.timeout ?? DEFAULT_REQUEST_TIMEOUT_MS,
 			});
 		} catch (error) {
 			caught = error;
 		}
 		if (caught !== undefined) {
+			const statusCode = extractHttpStatus(caught);
+			const body = extractHttpBody(caught);
 			const err = caught as { message?: string };
-			throw new HorizonTransportError(err.message ?? 'Horizon request failed', {
-				statusCode: extractHttpStatus(caught),
-				body: extractHttpBody(caught),
-				kind: 'network_error',
+			const formatted = formatHorizonHttpError(
+				statusCode,
+				body,
+				err.message ?? 'Horizon request failed',
+			);
+			throw new HorizonTransportError(formatted.message, {
+				statusCode,
+				body,
+				kind: formatted.kind,
 			});
 		}
 		throw new HorizonTransportError('Horizon request failed', { kind: 'network_error' });
@@ -501,6 +765,26 @@ export class HorizonTransport {
 		const body = await this.request({
 			path: `accounts/${encodeURIComponent(ref.horizonAccountId)}`,
 		});
+		if (!body || typeof body !== 'object' || Array.isArray(body)) {
+			throw new HorizonTransportError(
+				'This address did not answer like Horizon (account: expected a JSON account object)',
+				{ kind: 'invalid_horizon_response', body },
+			);
+		}
+		const record = body as HorizonJson;
+		const looksLikeAccount =
+			record.id != null ||
+			record.account_id != null ||
+			record.sequence != null ||
+			record.balances != null ||
+			record.data != null ||
+			record.data_attr != null;
+		if (!looksLikeAccount) {
+			throw new HorizonTransportError(
+				'This address did not answer like Horizon (account: missing id/balances/data)',
+				{ kind: 'invalid_horizon_response', body },
+			);
+		}
 		return asRecord(body);
 	}
 
@@ -514,6 +798,8 @@ export class HorizonTransport {
 			path: `accounts/${encodeURIComponent(ref.horizonAccountId)}/payments`,
 			qs,
 		});
+		// Validate shape; callers that need the array use requireHorizonRecords.
+		requireHorizonRecords(body, 'payments');
 		return asRecord(body);
 	}
 
@@ -614,6 +900,19 @@ export class HorizonTransport {
 				{ kind: 'invalid_memo' },
 			);
 		}
+		if (memoTypeWanted && !CHECK_PAID_MEMO_TYPES.has(memoTypeWanted)) {
+			throw new HorizonTransportError(
+				`Memo Type must be text, id, hash, or return (got ${JSON.stringify(memoTypeWanted)})`,
+				{ kind: 'invalid_memo' },
+			);
+		}
+		// Validate hash/return format up front (refuse garbage instead of silent unpaid).
+		if (
+			memoWanted !== undefined &&
+			(memoTypeWanted === 'hash' || memoTypeWanted === 'return')
+		) {
+			normalizeHashReturnMemoInput(memoWanted);
+		}
 		let cursor: string | undefined;
 		let lastPageFull = false;
 
@@ -624,15 +923,42 @@ export class HorizonTransport {
 				join: 'transactions',
 			};
 			if (cursor) qs.cursor = cursor;
-			const page = await this.getPayments(ref.horizonAccountId, qs);
-			const records = (page._embedded as HorizonJson | undefined)?.records;
-			if (!Array.isArray(records) || records.length === 0) {
+			let page: HorizonJson | undefined;
+			let pageError: unknown;
+			try {
+				page = await this.getPayments(ref.horizonAccountId, qs);
+			} catch (error) {
+				pageError = error;
+			}
+			if (pageError !== undefined) {
+				// Unfunded / missing account: definite unpaid, not a hard failure for Check Paid.
+				if (pageError instanceof HorizonTransportError && pageError.statusCode === 404) {
+					return { paid: false };
+				}
+				if (pageError instanceof HorizonTransportError) {
+					throw pageError;
+				}
+				throw new HorizonTransportError(
+					pageError instanceof Error ? pageError.message : 'Check Paid payments request failed',
+					{
+						statusCode: extractHttpStatus(pageError),
+						body: extractHttpBody(pageError),
+						kind: 'network_error',
+					},
+				);
+			}
+			if (!page) {
+				throw new HorizonTransportError('Check Paid payments request returned no body', {
+					kind: 'network_error',
+				});
+			}
+			const records = requireHorizonRecords(page, 'checkPaid');
+			if (records.length === 0) {
 				return { paid: false };
 			}
 			lastPageFull = records.length >= pageSize;
 
-			for (const raw of records) {
-				const op = asRecord(raw);
+			for (const op of records) {
 				const type = String(op.type ?? '');
 				if (type === 'account_merge') continue;
 				if (op.transaction_successful !== true) continue;
@@ -680,10 +1006,9 @@ export class HorizonTransport {
 					const tx = asRecord(op.transaction);
 					const memoType = tx.memo_type != null ? String(tx.memo_type) : '';
 					if (memoType !== memoTypeWanted) continue;
-					let memo = tx.memo != null ? String(tx.memo) : '';
+					const memo = tx.memo != null ? String(tx.memo) : '';
 					if (memoTypeWanted === 'hash' || memoTypeWanted === 'return') {
-						memo = memo.toLowerCase();
-						if (memo !== memoWanted.toLowerCase()) continue;
+						if (!hashReturnMemoMatches(memoWanted, memo)) continue;
 					} else if (memoTypeWanted === 'id') {
 						try {
 							if (BigInt(memo) !== BigInt(memoWanted)) continue;
@@ -698,7 +1023,7 @@ export class HorizonTransport {
 				return { paid: true, match: op };
 			}
 
-			const last = asRecord(records[records.length - 1]);
+			const last = records[records.length - 1]!;
 			const next = last.paging_token != null ? String(last.paging_token) : undefined;
 			if (!next || next === cursor) {
 				return { paid: false, searchExhausted: true };
@@ -710,51 +1035,110 @@ export class HorizonTransport {
 
 	/**
 	 * Trigger-style poll: payments for an account since a cursor.
-	 * With no cursor, bootstrap to the latest paging token (or "0" if the account
-	 * has no payments yet) and emit no historical records.
+	 *
+	 * Bootstrap (no cursor): stores a cursor without flooding history. When the tip
+	 * payment is recent ({@link BOOTSTRAP_RECENT_MS}), the cursor is left *before*
+	 * that tip so the next poll emits it — closing the n8n publish→first-poll gap
+	 * where a discarded publish bootstrap would otherwise skip payments that arrived
+	 * before the first committed bootstrap. Stale tips bootstrap silently to the tip.
+	 *
+	 * Unfunded accounts (Horizon 404) bootstrap to cursor `"0"` so the first deposit
+	 * is not skipped. Non-Horizon JSON fails via {@link requireHorizonRecords}.
+	 *
+	 * `sampleOnly`: one recent inbound for Fetch Test Event; omit persisting nextCursor.
 	 */
 	async pollPayments(
 		accountId: string,
 		cursor: string | undefined,
-		limit = 10,
-		opts: { inboundOnly?: boolean } = {},
+		limit = 200,
+		opts: PollPaymentsOptions = {},
 	): Promise<{ records: HorizonJson[]; nextCursor?: string; bootstrapped?: boolean }> {
 		const inboundOnly = opts.inboundOnly !== false;
+		const pageSize = Math.min(200, Math.max(1, opts.pageSize ?? limit));
+		const maxPages = Math.min(50, Math.max(1, opts.maxPages ?? DEFAULT_POLL_MAX_PAGES));
 		const ref = resolveAccountRef(accountId);
-		if (!cursor) {
-			const page = await this.getPayments(ref.horizonAccountId, {
-				limit: 1,
-				order: 'desc',
-			});
-			const recordsRaw = (page._embedded as HorizonJson | undefined)?.records;
-			const records = Array.isArray(recordsRaw)
-				? recordsRaw.map((r) => asRecord(r))
-				: [];
-			const first = records[0];
-			// Empty account: cursor "0" so the next poll emits the first real payments.
-			const nextCursor =
-				first?.paging_token != null ? String(first.paging_token) : '0';
-			return { records: [], nextCursor, bootstrapped: true };
+		const joinQs = { join: 'transactions' as const };
+
+		const loadPage = async (
+			qs: Record<string, string | number | boolean | undefined>,
+			what: string,
+		): Promise<HorizonJson[] | 'missing'> => {
+			let caught: unknown;
+			let body: unknown;
+			try {
+				body = await this.getPayments(ref.horizonAccountId, { ...joinQs, ...qs });
+			} catch (error) {
+				caught = error;
+			}
+			if (caught !== undefined) {
+				if (caught instanceof HorizonTransportError && caught.statusCode === 404) {
+					return 'missing';
+				}
+				throw caught;
+			}
+			return requireHorizonRecords(body, what);
+		};
+
+		if (opts.sampleOnly) {
+			const records = await loadPage({ limit: pageSize, order: 'desc' }, 'pollPayments.sample');
+			if (records === 'missing' || records.length === 0) {
+				return { records: [], bootstrapped: true };
+			}
+			const inbound = inboundOnly
+				? records.filter((op) => isInboundToAccount(op, ref.horizonAccountId, ref))
+				: records;
+			const one = inbound[0];
+			return {
+				records: one ? [enrichPaymentRecord(one)] : [],
+				bootstrapped: true,
+			};
 		}
 
-		const qs: Record<string, string | number | boolean | undefined> = {
-			limit,
-			order: 'asc',
-			cursor,
-		};
-		const page = await this.getPayments(ref.horizonAccountId, qs);
-		const recordsRaw = (page._embedded as HorizonJson | undefined)?.records;
-		let records = Array.isArray(recordsRaw)
-			? recordsRaw.map((r) => asRecord(r))
-			: [];
-		// Advance cursor from the full page (before inbound filter) so we do not stall.
-		const lastRaw = records[records.length - 1];
-		const nextCursor =
-			lastRaw?.paging_token != null ? String(lastRaw.paging_token) : cursor;
-		if (inboundOnly) {
-			records = records.filter((op) => isInboundToAccount(op, ref.horizonAccountId, ref));
+		if (!cursor) {
+			const records = await loadPage({ limit: 2, order: 'desc' }, 'pollPayments.bootstrap');
+			if (records === 'missing' || records.length === 0) {
+				return { records: [], nextCursor: '0', bootstrapped: true };
+			}
+			const tip = records[0]!;
+			const tipToken = tip.paging_token != null ? String(tip.paging_token) : '0';
+			const recentMs = opts.bootstrapRecentMs ?? BOOTSTRAP_RECENT_MS;
+			const tipCreated = Date.parse(String(tip.created_at ?? ''));
+			const tipIsRecent =
+				Number.isFinite(tipCreated) && Date.now() - tipCreated <= recentMs;
+			if (tipIsRecent) {
+				const second = records[1];
+				const nextCursor =
+					second?.paging_token != null ? String(second.paging_token) : '0';
+				return { records: [], nextCursor, bootstrapped: true };
+			}
+			return { records: [], nextCursor: tipToken, bootstrapped: true };
 		}
-		return { records, nextCursor };
+
+		let currentCursor = cursor;
+		let nextCursor = cursor;
+		const emitted: HorizonJson[] = [];
+		for (let pageNum = 0; pageNum < maxPages; pageNum++) {
+			const records = await loadPage(
+				{ limit: pageSize, order: 'asc', cursor: currentCursor },
+				'pollPayments',
+			);
+			if (records === 'missing' || records.length === 0) {
+				break;
+			}
+			const lastRaw = records[records.length - 1]!;
+			nextCursor =
+				lastRaw.paging_token != null ? String(lastRaw.paging_token) : currentCursor;
+			const pageRecords = inboundOnly
+				? records.filter((op) => isInboundToAccount(op, ref.horizonAccountId, ref))
+				: records;
+			for (const op of pageRecords) {
+				emitted.push(enrichPaymentRecord(op));
+			}
+			if (records.length < pageSize) break;
+			if (nextCursor === currentCursor) break;
+			currentCursor = nextCursor;
+		}
+		return { records: emitted, nextCursor };
 	}
 
 	/**
@@ -1046,8 +1430,9 @@ export class HorizonTransport {
 			);
 		}
 		if (got !== want) {
+			// Do not echo credential or Horizon passphrase values (credential may hold a seed by mistake).
 			throw new HorizonTransportError(
-				`Horizon network_passphrase (${got}) does not match credential (${want})`,
+				'Horizon network_passphrase does not match the credential Network Passphrase (check Horizon URL and network)',
 				{ kind: 'network_mismatch' },
 			);
 		}
@@ -1111,14 +1496,21 @@ export class HorizonTransport {
 				const body = asRecord(submit.body);
 				const bodyHash =
 					body.hash != null ? normalizeTxHash(String(body.hash)) : '';
+				// Require a real matching hash — HTTP 200 list bodies (e.g. http→https redirect
+				// turned POST into GET /transactions) must not count as settled success.
+				if (!bodyHash) {
+					throw new HorizonTransportError(
+						'Horizon returned HTTP 200 without a transaction hash; refusing to treat as success (possible redirect or non-submit body). Use https:// Horizon URL and confirm the payment hash on Horizon before retrying.',
+						{ kind: 'hash_mismatch', body: submit.body, statusCode: submit.statusCode },
+					);
+				}
 				if (
-					bodyHash &&
 					bodyHash !== normalizeTxHash(lookupHash) &&
 					bodyHash !== normalizeTxHash(envelopeHash)
 				) {
 					throw new HorizonTransportError(
 						`Horizon success hash (${bodyHash}) does not match XDR lookup (${normalizeTxHash(lookupHash)}) or envelope (${normalizeTxHash(envelopeHash)}); check network passphrase`,
-						{ kind: 'hash_mismatch', body: submit.body },
+						{ kind: 'hash_mismatch', body: submit.body, statusCode: submit.statusCode },
 					);
 				}
 			}

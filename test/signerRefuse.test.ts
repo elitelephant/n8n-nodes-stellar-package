@@ -297,7 +297,7 @@ describe('Signer Sign refuse (incomplete policy)', () => {
 		const json = out[0][0].json;
 		expect(json).toMatchObject({
 			error: WHY.incompletePolicy,
-			refused: true,
+			details: expect.objectContaining({ refused: true }),
 		});
 		expect(JSON.stringify(json)).not.toContain(secretKey);
 	});
@@ -340,6 +340,7 @@ describe('Signer description (wire surface)', () => {
 		const node = new StellarSigner();
 		const ops = node.description.properties.find((p) => p.name === 'operation');
 		expect(ops?.options?.map((o: { value: string }) => o.value).sort()).toEqual([
+			'_editorDecoy',
 			'sign',
 			'submit',
 		]);

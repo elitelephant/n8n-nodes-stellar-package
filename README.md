@@ -19,13 +19,25 @@ Registry `0.0.4` Sign+Submit hashes below (2026-12-12, community-packages). Tip-
 
 ## Install
 
+**Community nodes UI (self-hosted):** use package name `@elitelephant/n8n-nodes-stellar`. On **n8n 3.x**, unverified community packages are blocked until you set `N8N_UNVERIFIED_PACKAGES_ENABLED=true` (see [n8n nodes env vars](https://docs.n8n.io/hosting/configuration/environment-variables/nodes/)). n8n 2.x defaults that flag to allow installs.
+
+**Host `npm` (when you already have build tools):**
+
 ```bash
 npm install @elitelephant/n8n-nodes-stellar
 ```
 
-Or install from the community nodes UI in n8n using that package name. Check the installed version in n8n's Community Nodes settings, or with `npm ls @elitelephant/n8n-nodes-stellar` in n8n's nodes folder.
+**Official n8n Docker image:** a plain `npm install` inside the container often fails compiling `isolated-vm` (pulled via the `n8n-workflow` peer). Prefer:
+
+```bash
+cd ~/.n8n/nodes && npm install @elitelephant/n8n-nodes-stellar --legacy-peer-deps
+```
+
+Then restart n8n. Check the installed version in Community Nodes settings, or with `npm ls @elitelephant/n8n-nodes-stellar` in n8n's nodes folder.
 
 From 0.0.3, releases are published from GitHub Actions (`.github/workflows/publish.yml`) through npm Trusted Publisher, with a provenance attestation. Verify one after install with `npm audit signatures`.
+
+**Upgrade note (0.0.2 → later):** workflows saved on **0.0.2** used Stellar node version 1 without a Resource field. After upgrading, re-open each **Check Paid** / **Build** node and set Resource **Payment** (or re-select the operation). Version-1 Get Account / Get Fee Stats keep working; Check Paid on a v1 node throws `Could not get parameter "amount"` until you migrate.
 
 ## Nodes
 
@@ -34,6 +46,8 @@ From 0.0.3, releases are published from GitHub Actions (`.github/workflows/publi
 | **Stellar** | Horizon reads, Check Paid, and **Build Payment** (unsigned XDR for native XLM or issued assets). No secret key. |
 | **Stellar Signer** | **Sign** within `stellarWalletApi` policy (bundled `/base`; optional Horizon submit). **Submit** already-signed XDR via `stellarApi` (no wallet secret). |
 | **Stellar Trigger** | Polls Horizon for **inbound** payments to an account and emits new ones. |
+
+Example workflow (importable): `examples/build-sign-basic.json` (Build → Sign, no submit; replace credential ids).
 
 Credentials: `stellarApi` (Horizon URL + network passphrase; no secret) for read/build/submit-signed; `stellarWalletApi` (secret + policy + Horizon) for Sign. Passphrase must match the Horizon network. Details: `CREDENTIALS.md`. Agent / tool use: `AGENTS.md`.
 
@@ -45,8 +59,8 @@ Network calls today go to **Horizon** through one transport on n8n’s `httpRequ
 
 - UI path: Resource **Payment** › Operation **Build**.
 - Builds one **unsigned** payment per item (native XLM or credit asset with issuer). Output includes `transactionXdr`, `hash`, `source`, `destination`, `amount`, `asset`, plus fee/sequence/memo helpers for Agents.
-- Fee from Horizon `fee_stats` via `suggestFee`; time bounds via `makeTimeBounds` (Time Limit seconds, default 300). Pins Horizon `network_passphrase` to the credential before building. Sets `minTime` about 60 seconds before now so minor clock skew does not yield `tx_too_early`.
-- Requires existing source and destination G-accounts. Issued assets require a destination trustline (issuer exempt). SEP-29 `memo_required` destinations need a text memo.
+- Fee from Horizon `fee_stats` via `suggestFee`; time bounds via `makeTimeBounds` (Time Limit seconds, default 300; numeric text such as `"30"` is accepted). Pins Horizon `network_passphrase` to the credential before building. Sets `minTime` about 60 seconds before now so minor clock skew does not yield `tx_too_early`.
+- Requires existing source and destination G-accounts. Issued assets require a destination trustline (issuer exempt). SEP-29 `memo_required` destinations need a text memo. Amounts and memos from numbers are coerced; blank Asset Code is refused (set `XLM` explicitly — empty expression results do not pay XLM). Cleartext `http://` Horizon URLs are normalized to `https://`.
 - Muxed M-addresses, Batch, Account Create, and SEP-7 are **not** included.
 - This node never holds a secret; hand the unsigned XDR to **Stellar Signer › Sign**.
 
@@ -59,19 +73,28 @@ Network calls today go to **Horizon** through one transport on n8n’s `httpRequ
 
 ## Check Paid
 
-- Counts only **inbound** ops to Account ID (`to` / `to_muxed` / `create_account.account`, plus SAC `asset_balance_changes` transfers on **G** queries).
-- Muxed `M…`: decoded to `G`; requires `to === G` and matching muxed id. Skips `create_account` and SAC invoke (Horizon cannot attribute those to one muxed id).
-- Matches `payment`, path payments, `create_account` (G only), and `invoke_host_function` transfers (G only; same-op clawback nets out).
+- Counts only **inbound** ops to Account ID (`to` / `to_muxed` / `create_account.account`, plus SAC `asset_balance_changes` transfers).
+- Muxed `M…`: decoded to `G`; requires `to === G` and matching muxed id. SAC invoke matches when Horizon exposes `destination_muxed_id` / `to_muxed_id`. Skips `create_account` for muxed queries.
+- Matches `payment`, path payments, `create_account` (G only), and `invoke_host_function` transfers (same-op clawback nets out).
 - Does **not** amount-match `account_merge` (Horizon merge records have no amount).
 - Native match requires `asset_type === 'native'` for payment-like ops — a credit asset coded `XLM` does not count.
-- Non-XLM assets require Asset Issuer (fail closed). Credit codes are **case-sensitive**. Issuer must be empty for XLM/native.
-- Amounts compare as exact stroops. Zero/negatives rejected. Overpay / split payments do not count as paid.
-- Empty Memo = no memo filter (shared accounts may collide). Non-empty Memo requires Memo Type (`text`/`id`/`hash`/`return`).
+- Non-XLM assets require Asset Issuer (fail closed). Credit codes are **case-sensitive**. Issuer must be empty for XLM/native. Blank Asset Code is refused (does not mean XLM).
+- Amounts compare as exact stroops. Numbers from expressions are coerced. Zero/negatives rejected. Overpay / split payments do not count as paid.
+- **Memo:** empty Memo fails unless **Match Any Memo** is on. Non-empty Memo requires Memo Type (`text`/`id`/`hash`/`return`). Hash/Return accept **64 hex** or the **exact Horizon base64** value.
+- **Reuse:** Check Paid returns the first match in the search window. The same payment can mark many orders `paid: true` across items or runs (no “since” / “already used” filter in this version). Prefer a unique Memo per order; do not rely on empty memo + Match Any Memo for billing.
+- Pins Horizon `network_passphrase` to the credential (same as Build/Sign). Non-Horizon 200 bodies error instead of `paid: false`. Unfunded account (404) → `paid: false`.
 - If the search window is exhausted without a match, the result is `paid: false` with `searchExhausted: true` (tunable Search Limit / Max Pages). Treat that as inconclusive, not proof of non-payment.
+- With **Continue (using error output)**, failed items use only `error` / `details` so n8n routes them to the Error branch.
 
 ## Trigger
 
-First poll stores the newest paging token, or `0` when the account has no payments yet, and emits nothing. Later polls emit only **inbound** newer records (so the first deposit on a new account is not skipped; outbound sends are filtered).
+- Emits **inbound** payments only (classic payment / path payment / `create_account` / `account_merge` / SAC `invoke_host_function` transfers). Outbound sends are filtered.
+- Cursor is keyed by Account ID **and** Horizon URL **and** network passphrase — switching Testnet ↔ Mainnet (or Horizon host) resets the cursor so old history is not replayed as new.
+- Unfunded accounts (Horizon 404) bootstrap to cursor `0` so the first deposit is not skipped.
+- **Bootstrap:** the first committed poll stores a cursor and emits nothing. If the tip payment is recent (about 26 hours), the cursor is left *before* that tip so the next poll emits it — this closes the common gap where n8n discards the publish-time bootstrap and a payment arrives before the first scheduled poll. Residual: a tip older than that window at first poll is skipped by design (no history flood). Prefer a poll interval no longer than your deposit SLA.
+- **Fetch Test Event** (manual) returns one recent inbound payment and does **not** move the production cursor.
+- Each poll may drain multiple Horizon pages (bounded) so bursts are not stuck at 10 ops per tick.
+- Payment rows request `join=transactions` so `memo` / `memo_type` are present when Horizon provides them. `create_account` / merge / SAC rows also get stable `amount` / `from` / `to` aliases when those fields exist.
 
 ## Submit
 
@@ -84,7 +107,7 @@ First poll stores the newest paging token, or `0` when the account has no paymen
 - UI path: Operation **Sign** with credential `stellarWalletApi`.
 - Before any signing: if Maximum Amounts is empty, Allowed Destinations is empty, or Maximum Fee is blank/zero, Sign refuses on every path (human and AI-tool). Stable English *why* in the error message.
 - Tool detection: `isToolExecution() || name.endsWith('Tool') || rewireOutputLogTo === 'ai_tool'` when reachable (does not soften the incomplete-policy refuse).
-- After the policy minimum passes: pin Horizon `network_passphrase` to the wallet credential → decode unsigned XDR → **dry** within-policy check (no spend commit; G destinations only; no fee-bump; payment default if Allowed Operations empty; cumulative per-asset caps across the Sign run; positive Maximum Fee; `maxTime` within 3600s; transaction and operation sources must be the wallet G; `pathPaymentStrictSend` only when send and destination assets match) → SEP-29 `memo_required` (non-empty memo payload) → then commit spend and `Keypair.sign` via bundled `/base` (Keypair loaded only after SEP-29). Optional **Submit to Horizon** uses the same pinned Horizon URL; a submit failure after a valid sign still returns `signedXdr` (error item when continueOnFail is on; otherwise on the thrown `NodeApiError` body — see COMPLIANCE).
+- After the policy minimum passes: pin Horizon `network_passphrase` to the wallet credential → decode unsigned XDR → **dry** within-policy check (no spend commit; G destinations only; no fee-bump; payment default if Allowed Operations empty; cumulative per-asset caps across items in one Sign execute only — each loop turn and each Agent tool call starts a new execute; positive Maximum Fee; `maxTime` within 3600s; non-time preconditions and absurd sequence numbers refused; transaction and operation sources must be the wallet G; `pathPaymentStrictSend` only when send and destination assets match) → SEP-29 `memo_required` (non-empty memo payload) → then commit spend and `Keypair.sign` via bundled `/base` (Keypair loaded only after SEP-29). Optional **Submit to Horizon** uses the same pinned Horizon URL; a submit failure after a valid sign still returns `signedXdr` (error item when continueOnFail is on; otherwise on the thrown `NodeApiError` body — see COMPLIANCE). Unsettled submit messages carry the hash and say not to rebuild.
 - Outputs `signedXdr`, `hash`, `publicKey` — never `secretKey` / seed. Submit of already-signed XDR stays on `stellarApi` without a wallet secret.
 
 ## Develop
