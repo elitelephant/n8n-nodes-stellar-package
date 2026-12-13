@@ -3,9 +3,9 @@
 This package bundles `@stellar/stellar-sdk/base` and its dependency graph into `dist/bundled/stellar-base.js`.
 The package itself is MIT. The following notices apply to redistributed third-party code.
 
-Resolved versions are from the install that produced the bundle metafile on 2026-12-03.
+Resolved versions are from the install that produced the bundle metafile on 2026-12-12 (SDK 17.5.0 pin).
 
-## @stellar/stellar-sdk@17.1.0
+## @stellar/stellar-sdk@17.5.0
 
 License field: Apache-2.0
 

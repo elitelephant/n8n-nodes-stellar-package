@@ -8,10 +8,10 @@ This package defines two credentials. Use English field values as shown in the n
 
 | Field | Purpose |
 |---|---|
-| Horizon URL | Horizon base URL for this network (default Testnet). |
+| Horizon URL | Horizon base URL for this network (default Testnet). Cleartext `http://` upgrades to `https://` except local hosts (`localhost`, `127.0.0.1`, `::1`) — e.g. Raven/quickstart `http://localhost:8000` stays http. |
 | Network Passphrase | Public network identifier. Must match that Horizon. Not a wallet secret (shown as a password field only because n8n treats `passphrase` names that way). |
 
-No secret seed. Credential **Test** requires Horizon-shaped JSON on `/` and that Network Passphrase equals Horizon’s `network_passphrase`. Sign/Build/Submit still pin again before money moves. Check Paid **Received After** / **Since Transaction Hash** / **Since Cursor** are node parameters (not credential fields); they bound which inbound payments can count as paid.
+No secret seed. Credential **Test** requires Horizon-shaped JSON on `/` and that Network Passphrase equals Horizon’s `network_passphrase`. Sign/Build/Submit still pin again before money moves. Check Paid **Received After** / **Since Transaction Hash** / **Since Cursor** are node parameters (not credential fields); they bound which inbound payments can count as paid. **Match Any Memo** requires at least one of those since bounds (fail closed).
 
 ## Stellar Wallet API (`stellarWalletApi`)
 
@@ -20,7 +20,7 @@ No secret seed. Credential **Test** requires Horizon-shaped JSON on `/` and that
 | Field | Purpose |
 |---|---|
 | Secret Key | Stellar secret seed (`S…`). Password field. Store only here. |
-| Horizon URL | Horizon for the credential test and optional Sign+Submit. |
+| Horizon URL | Horizon for the credential test and optional Sign+Submit. Same http→https rule as stellarApi (local `http://localhost:8000` kept). |
 | Network Passphrase | Public network identifier; must match that Horizon. |
 | Allowed Operations | One operation type per line: `payment`, `pathPaymentStrictSend`, `pathPaymentStrictReceive`, or `createAccount`. Empty → `payment` only. Other Stellar ops are always refused. StrictSend is signed only when send and destination assets are the same (delivery must be capped by Maximum Amounts). |
 | Maximum Amounts | Highest amount per asset for one **workflow execution** (all Sign items, Loop turns, and Agent tool calls that use this wallet credential in that run), one per line (`XLM=100` or `CODE:ISSUER=100`). An asset without a line is refused. A new workflow run starts a fresh budget; concurrent runs and other workflows are not shared. Required (non-empty). |

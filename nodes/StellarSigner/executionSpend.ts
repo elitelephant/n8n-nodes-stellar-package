@@ -6,8 +6,10 @@
  * Prefer this over `getWorkflowStaticData`, which can persist across executions and races
  * under concurrency — not the intended cupo lifetime.
  *
- * Keyed by credential identity within the execution (not a wallet-wide ceiling across
- * concurrent workflows). Debit only via the caller's Map after a successful sign.
+ * Keyed by credential identity **within one workflow execution** only. This is not a
+ * wallet-global ceiling: concurrent executions and other workflows each get a full cupo.
+ * Debit only via the caller's Map after a successful sign; callers must reload from flow
+ * before each commit so parallel Sign branches cannot both spend the same remainder.
  */
 
 export const EXECUTION_SPEND_KEY_PREFIX = 'stellarSpendByAsset:';
@@ -77,6 +79,22 @@ export function saveExecutionSpend(
 		out[asset] = value.toString();
 	}
 	flow[scopeKey] = out;
+}
+
+/**
+ * Replace `spent` with the latest flow bag values (parallel Sign branches may have
+ * committed while this execute awaited Horizon / SEP-29).
+ */
+export function reloadExecutionSpend(
+	flow: FlowContextBag,
+	scopeKey: string,
+	spent: Map<string, bigint>,
+): void {
+	const latest = loadExecutionSpend(flow, scopeKey);
+	spent.clear();
+	for (const [asset, value] of latest) {
+		spent.set(asset, value);
+	}
 }
 
 /**

@@ -337,4 +337,118 @@ describe('execution-scoped Maximum Amounts across Sign executes', () => {
 		);
 		expect(outB[0][0].json).toMatchObject({ refused: false });
 	});
+
+	it('parallel Sign branches reload spend before commit (shared flow cupo)', async () => {
+		const source = sdk.Keypair.random();
+		const dest = sdk.Keypair.random().publicKey();
+		const a = buildPayment({ source, destination: dest, amount: '0.6', sequence: '61' });
+		const b = buildPayment({ source, destination: dest, amount: '0.6', sequence: '62' });
+		const flowContext: Record<string, unknown> = {};
+		const wallet = walletFor(source, dest, '1');
+		const node = new StellarSigner();
+
+		let releaseSep!: () => void;
+		const sepGate = new Promise<void>((resolve) => {
+			releaseSep = resolve;
+		});
+		let waitingOnSep = 0;
+		let notifyBothWaiting!: () => void;
+		const bothWaiting = new Promise<void>((resolve) => {
+			notifyBothWaiting = resolve;
+		});
+
+		const httpRequest = vi.fn(async (req: Record<string, unknown>) => {
+			const url = String(req.url ?? '');
+			const method = String(req.method ?? 'GET').toUpperCase();
+			if (method === 'GET' && (url.endsWith('stellar.org/') || url.endsWith('stellar.org'))) {
+				return { network_passphrase: PASSPHRASE };
+			}
+			if (method === 'GET' && url.includes(`/accounts/${dest}`)) {
+				waitingOnSep += 1;
+				if (waitingOnSep >= 2) notifyBothWaiting();
+				await sepGate;
+				return { id: dest, account_id: dest, data: {}, data_attr: {} };
+			}
+			throw new Error(`unexpected ${method} ${url}`);
+		});
+
+		const p1 = node.execute.call(
+			createSignCtx({
+				wallet,
+				items: [{ xdr: a.xdr }],
+				httpRequest: httpRequest as never,
+				flowContext,
+				credentialId: 'race-wallet',
+				continueOnFail: true,
+			}) as never,
+		);
+		const p2 = node.execute.call(
+			createSignCtx({
+				wallet,
+				items: [{ xdr: b.xdr }],
+				httpRequest: httpRequest as never,
+				flowContext,
+				credentialId: 'race-wallet',
+				continueOnFail: true,
+			}) as never,
+		);
+
+		await bothWaiting;
+		releaseSep();
+		const [out1, out2] = await Promise.all([p1, p2]);
+		const results = [out1[0][0].json, out2[0][0].json] as Array<Record<string, unknown>>;
+		const signed = results.filter((j) => j.refused === false && typeof j.signedXdr === 'string');
+		const refused = results.filter((j) =>
+			/exceeds 'Maximum Amounts'|more than 'Maximum Amounts'/.test(String(j.error ?? '')),
+		);
+		expect(signed).toHaveLength(1);
+		expect(refused).toHaveLength(1);
+		const scope = `${EXECUTION_SPEND_KEY_PREFIX}id:race-wallet`;
+		const stored = flowContext[scope] as Record<string, string>;
+		// Only one 0.6 XLM commit must land (6_000_000 stroops).
+		expect(stored.XLM).toBe('6000000');
+	});
+
+	it('Sign refuses when SEP-29 destination probe returns 404', async () => {
+		const source = sdk.Keypair.random();
+		const dest = sdk.Keypair.random().publicKey();
+		const payment = buildPayment({ source, destination: dest, amount: '0.1', sequence: '71' });
+		const httpRequest = fakeHorizonHttp({
+			passphrase: PASSPHRASE,
+			accountId: dest,
+			accountStatus: 404,
+		});
+		const node = new StellarSigner();
+		const out = await node.execute.call(
+			createSignCtx({
+				wallet: walletFor(source, dest, '10'),
+				items: [{ xdr: payment.xdr }],
+				httpRequest,
+				continueOnFail: true,
+			}) as never,
+		);
+		const json = out[0][0].json as Record<string, unknown>;
+		expect(String(json.error ?? '')).toMatch(/does not exist on this Horizon|HTTP 404|destination_not_found|SEP-29/i);
+		expect(json).not.toHaveProperty('signedXdr');
+		const details = (json.details ?? {}) as Record<string, unknown>;
+		expect(details.kind === 'destination_not_found' || String(json.error).includes('404')).toBe(
+			true,
+		);
+	});
+});
+
+describe('reloadExecutionSpend helper', () => {
+	const { reloadExecutionSpend } = require(join(
+		root,
+		'dist/nodes/StellarSigner/executionSpend.js',
+	)) as typeof import('../nodes/StellarSigner/executionSpend');
+
+	it('replaces local map from flow bag', () => {
+		const flow: Record<string, unknown> = {};
+		const key = `${EXECUTION_SPEND_KEY_PREFIX}id:r`;
+		saveExecutionSpend(flow, key, new Map([['XLM', 42n]]));
+		const local = new Map<string, bigint>([['XLM', 1n], ['USDC:G', 9n]]);
+		reloadExecutionSpend(flow, key, local);
+		expect([...local.entries()]).toEqual([['XLM', 42n]]);
+	});
 });

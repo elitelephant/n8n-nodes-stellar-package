@@ -36,6 +36,20 @@ if (stellar.usableAsTool !== true) failures.push('Stellar.usableAsTool must be t
 if (signer.usableAsTool !== true) failures.push('StellarSigner.usableAsTool must be true');
 if (trigger.usableAsTool === true) failures.push('StellarTrigger must not set usableAsTool true');
 
+{
+	const opProp = signer.properties?.find((p) => p.name === 'operation');
+	const decoy = opProp?.options?.find((o) => o && o.value === '_editorDecoy');
+	if (!decoy) {
+		failures.push('StellarSigner Operation must keep _editorDecoy for the editor heuristic');
+	}
+	for (const value of ['sign', 'submit']) {
+		const opt = opProp?.options?.find((o) => o && o.value === value);
+		if (!opt?.action) {
+			failures.push(`StellarSigner Operation ${value} must declare action for Agent tools`);
+		}
+	}
+}
+
 const { PRODUCT_REFUSE_SCOPE, isIncompletePolicy } = require(
 	join(root, 'dist/nodes/StellarSigner/policyGuard.js'),
 );

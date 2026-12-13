@@ -9,9 +9,13 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { StellarTrigger } = require(
 	join(root, 'dist/nodes/StellarTrigger/StellarTrigger.node.js'),
 ) as typeof import('../nodes/StellarTrigger/StellarTrigger.node');
+const { normalizeHorizonUrl } = require(
+	join(root, 'dist/transport/index.js'),
+) as typeof import('../transport');
 const sdk = require('@stellar/stellar-sdk/base') as typeof import('@stellar/stellar-sdk/base');
 
 const G_TEST = sdk.Keypair.random().publicKey();
+const G_OTHER = sdk.Keypair.random().publicKey();
 
 function makePollCtx(opts: {
 	mode: 'manual' | 'trigger';
@@ -111,5 +115,71 @@ describe('StellarTrigger.poll', () => {
 		const out = await trigger.poll.call(ctx as never);
 		expect(out?.[0]?.[0]?.json?.paging_token).toBe('sample-2');
 		expect(staticData.paymentCursor).toBe('prod-cursor');
+	});
+
+	it('manual Fetch Test Event with a different Account ID does not wipe production cursor', async () => {
+		const httpRequest = vi.fn(async () => ({
+			_embedded: {
+				records: [
+					{
+						paging_token: 'sample-other',
+						type: 'payment',
+						to: G_OTHER,
+						amount: '2',
+					},
+				],
+			},
+		}));
+		const trigger = new StellarTrigger();
+		const horizonUrl = 'https://horizon-testnet.stellar.org';
+		const networkPassphrase = 'Test SDF Network ; September 2015';
+		const prodScope = `${G_TEST}\n${normalizeHorizonUrl(horizonUrl)}\n${networkPassphrase}`;
+		const staticData: Record<string, unknown> = {
+			paymentCursor: 'prod-cursor',
+			paymentCursorScope: prodScope,
+			paymentAccountId: G_TEST,
+		};
+		const ctx = makePollCtx({
+			mode: 'manual',
+			accountId: G_OTHER,
+			horizonUrl,
+			networkPassphrase,
+			staticData,
+			httpRequest: httpRequest as never,
+		});
+		const out = await trigger.poll.call(ctx as never);
+		expect(out?.[0]?.[0]?.json?.paging_token).toBe('sample-other');
+		expect(staticData.paymentCursor).toBe('prod-cursor');
+		expect(staticData.paymentCursorScope).toBe(prodScope);
+		expect(staticData.paymentAccountId).toBe(G_TEST);
+	});
+
+	it('scheduled poll scopes cursor with normalizeHorizonUrl (http and trailing slash)', async () => {
+		const httpRequest = vi.fn(async () => ({
+			_embedded: { records: [] },
+		}));
+		const trigger = new StellarTrigger();
+		const networkPassphrase = 'Test SDF Network ; September 2015';
+		const normalized = normalizeHorizonUrl('http://horizon-testnet.stellar.org/');
+		const staticData: Record<string, unknown> = {
+			paymentCursor: 'prod-cursor',
+			paymentCursorScope: `${G_TEST}\n${normalized}\n${networkPassphrase}`,
+		};
+		const ctx = makePollCtx({
+			mode: 'trigger',
+			accountId: G_TEST,
+			horizonUrl: 'http://horizon-testnet.stellar.org/',
+			networkPassphrase,
+			staticData,
+			httpRequest: httpRequest as never,
+		});
+		const out = await trigger.poll.call(ctx as never);
+		expect(out).toBeNull();
+		// Same normalized scope ⇒ production cursor kept (not re-bootstrapped).
+		expect(staticData.paymentCursor).toBe('prod-cursor');
+		expect(staticData.paymentCursorScope).toBe(
+			`${G_TEST}\n${normalized}\n${networkPassphrase}`,
+		);
+		expect(normalized).toBe('https://horizon-testnet.stellar.org');
 	});
 });

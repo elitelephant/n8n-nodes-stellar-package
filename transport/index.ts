@@ -15,6 +15,7 @@ export {
 	matchInvokeHostTransfer,
 	normalizeAmount,
 	normalizeHashReturnMemoInput,
+	hasCheckPaidSinceBound,
 	normalizeHorizonUrl,
 	normalizeTxHash,
 	opIsNativeAsset,

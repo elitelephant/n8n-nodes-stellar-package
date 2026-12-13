@@ -206,10 +206,11 @@ describe('H-SEQ: non-time preconditions / absurd sequence', () => {
 });
 
 describe('H-HTTP: require matching hash; https Horizon', () => {
-	it('normalizeHorizonUrl upgrades http:// to https://', () => {
+	it('normalizeHorizonUrl upgrades public http:// to https://; keeps local http', () => {
 		expect(normalizeHorizonUrl('http://horizon-testnet.stellar.org')).toBe(
 			'https://horizon-testnet.stellar.org',
 		);
+		expect(normalizeHorizonUrl('http://localhost:8000')).toBe('http://localhost:8000');
 	});
 
 	it('submitAndResolve refuses 200 without a transaction hash', async () => {
@@ -248,13 +249,15 @@ describe('H-HTTP: require matching hash; https Horizon', () => {
 			httpRequest: httpRequest as never,
 			horizonUrl: 'https://horizon-testnet.stellar.org',
 		});
-		await expect(
-			transport.submitAndResolve(signed.signedXdr, {
-				networkPassphrase: PASSPHRASE,
-				expectedHash: hash,
-				skipMemoRequiredCheck: true,
-			}),
-		).rejects.toMatchObject({ kind: 'hash_mismatch' });
+		// Fail-closed classify: HTTP 200 without successful:true is transaction_failed
+		// (not success), so the redirect-shaped list body cannot settle as paid.
+		const result = await transport.submitAndResolve(signed.signedXdr, {
+			networkPassphrase: PASSPHRASE,
+			expectedHash: hash,
+			skipMemoRequiredCheck: true,
+		});
+		expect(result.submit.kind).toBe('transaction_failed');
+		expect(result.settled).toBe(false);
 	});
 
 	it('submitAndResolve settles only when body.hash matches', async () => {
@@ -340,11 +343,14 @@ describe('H-OPUI: Operation not 1:1 with credentials', () => {
 		expect(values.length).toBeGreaterThan(2);
 		const sign = op.options.find((o) => 'value' in o && o.value === 'sign');
 		const submit = op.options.find((o) => 'value' in o && o.value === 'submit');
+		const decoy = op.options.find((o) => 'value' in o && o.value === '_editorDecoy');
 		expect(sign && 'action' in sign ? sign.action : '').toMatch(/Sign/);
 		expect(submit && 'action' in submit ? submit.action : '').toMatch(/Submit/);
 		expect(sign && 'action' in sign ? sign.action : '').not.toEqual(
 			submit && 'action' in submit ? submit.action : '',
 		);
+		// n8n lint requires action on every Operation option; execute still refuses decoy.
+		expect(decoy && 'action' in decoy ? decoy.action : undefined).toMatch(/decoy/i);
 	});
 
 	it('execute refuses the decoy operation', async () => {

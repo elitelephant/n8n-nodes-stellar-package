@@ -184,6 +184,15 @@ describe('classifySubmitResponse', () => {
 		expect(UNCERTAIN_SUBMIT_KINDS.includes(o.kind)).toBe(false);
 	});
 
+	it('maps HTTP 200 without successful:true to transaction_failed (fail closed)', () => {
+		const missing = transport.classifySubmitResponse(200, { hash: 'aa' });
+		expect(missing.kind).toBe('transaction_failed');
+		const truthyString = transport.classifySubmitResponse(200, { successful: 'true' });
+		expect(truthyString.kind).toBe('transaction_failed');
+		const ok = transport.classifySubmitResponse(200, { successful: true, hash: 'aa' });
+		expect(ok.kind).toBe('success');
+	});
+
 	it('maps tx_bad_seq to uncertain lookup kind', () => {
 		const o = transport.classifySubmitResponse(400, {
 			title: 'Transaction Failed',
@@ -595,6 +604,52 @@ describe('pollPayments bootstrap', () => {
 		expect(first.nextCursor).toBe('prev');
 	});
 
+	it('bootstrap ignores outbound tip and leaves cursor before recent inbound', async () => {
+		const httpRequest = makeHttpMock(async () => ({
+			_embedded: {
+				records: [
+					{
+						paging_token: 'out-tip',
+						type: 'payment',
+						from: G_TEST,
+						to: G_SEND,
+						created_at: new Date().toISOString(),
+					},
+					{
+						paging_token: 'in-tip',
+						type: 'payment',
+						to: G_TEST,
+						from: G_SEND,
+						created_at: new Date().toISOString(),
+					},
+					{
+						paging_token: 'older-out',
+						type: 'payment',
+						from: G_TEST,
+						to: G_SEND,
+						created_at: '2020-01-01T00:00:00Z',
+					},
+				],
+			},
+		}));
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const first = await transport.pollPayments(G_TEST, undefined, 200, {
+			bootstrapRecentMs: 60_000,
+		});
+		expect(first.bootstrapped).toBe(true);
+		expect(first.records).toEqual([]);
+		// Immediately older raw token before inbound tip (may be outbound).
+		expect(first.nextCursor).toBe('older-out');
+
+		const second = await transport.pollPayments(G_TEST, first.nextCursor, 200, {
+			maxPages: 1,
+		});
+		expect(second.records.map((r) => r.paging_token)).toEqual(['in-tip']);
+	});
+
 	it('bootstraps empty accounts with cursor 0 so later polls emit first payments', async () => {
 		const httpRequest = makeHttpMock(async () => ({
 			_embedded: { records: [] },
@@ -764,7 +819,7 @@ describe('SEP-29 from XDR', () => {
 		expect(check.destinations).toContain(destination);
 	});
 
-	it('extracts createAccount destinations for SEP-29', () => {
+	it('omits createAccount destinations from SEP-29 (account cannot exist yet)', () => {
 		const kp = sdk.Keypair.random();
 		const destination = sdk.Keypair.random().publicKey();
 		const account = new sdk.Account(kp.publicKey(), '1');
@@ -779,7 +834,8 @@ describe('SEP-29 from XDR', () => {
 			.build();
 		tx.sign(kp);
 		const check = extractMemoCheckFromXdr(tx.toXDR(), sdk.Networks.TESTNET);
-		expect(check.destinations).toContain(destination);
+		expect(check.destinations).not.toContain(destination);
+		expect(check.destinations).toEqual([]);
 	});
 
 	it('blocks submit when destination requires memo and XDR has none', async () => {
@@ -806,7 +862,7 @@ describe('SEP-29 from XDR', () => {
 		).rejects.toBeInstanceOf(MemoRequiredError);
 	});
 
-	it('continues when destination account is 404', async () => {
+	it('refuses when destination account is 404 (closes SEP-29 TOCTOU)', async () => {
 		const { xdr, destination, passphrase } = buildPaymentXdr({ withMemo: false });
 		const httpRequest = makeHttpMock(async (opts) => {
 			const url = String(opts.url);
@@ -818,28 +874,21 @@ describe('SEP-29 from XDR', () => {
 				err.statusCode = 404;
 				throw err;
 			}
-			if (url.endsWith('/transactions') && opts.method === 'POST') {
-				return {
-					statusCode: 400,
-					body: {
-						type: 'https://stellar.org/horizon-errors/transaction_malformed',
-						title: 'Transaction Malformed',
-					},
-					headers: {},
-				};
-			}
 			throw new Error(`unexpected url ${url}`);
 		});
 		const transport = new HorizonTransport({
 			httpRequest: httpRequest as never,
 			horizonUrl: 'https://horizon-testnet.stellar.org',
 		});
-		const result = await transport.submitAndResolve(xdr, {
-			networkPassphrase: passphrase,
+		await expect(
+			transport.submitAndResolve(xdr, { networkPassphrase: passphrase }),
+		).rejects.toMatchObject({
+			kind: 'destination_not_found',
+			statusCode: 404,
 		});
-		expect(result.submit.kind).toBe('transaction_malformed');
-		expect(result.settled).toBe(false);
-		expect(result.derivedHash).toBe(hashFromXdr(xdr, passphrase));
+		await expect(
+			transport.submitAndResolve(xdr, { networkPassphrase: passphrase }),
+		).rejects.toThrow(/does not exist on this Horizon|HTTP 404/);
 	});
 
 	it('refuses submit when Horizon network_passphrase mismatches credential', async () => {
@@ -882,10 +931,9 @@ describe('hash binding to XDR', () => {
 			if (url.endsWith('stellar.org/') || url.endsWith('stellar.org')) {
 				return { network_passphrase: passphrase };
 			}
+			// Account exists and does not require a memo (SEP-29 must pass before submit).
 			if (url.includes(`/accounts/${destination}`)) {
-				const err = new Error('Not Found') as Error & { statusCode: number };
-				err.statusCode = 404;
-				throw err;
+				return { id: destination, data: {}, data_attr: {} };
 			}
 			if (url.endsWith('/transactions') && opts.method === 'POST') {
 				return {

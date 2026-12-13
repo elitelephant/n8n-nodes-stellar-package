@@ -28,7 +28,7 @@ export class StellarApi implements ICredentialType {
 			default: 'https://horizon-testnet.stellar.org',
 			required: true,
 			description:
-				'Horizon base URL (https). Credential Test checks Horizon-shaped JSON and that Network Passphrase matches this host.',
+				'Horizon base URL. Cleartext http upgrades to https except localhost / 127.0.0.1 / ::1 (e.g. Raven http://localhost:8000). Credential Test checks Horizon-shaped JSON and that Network Passphrase matches this host.',
 		},
 		{
 			displayName: 'Network Passphrase',

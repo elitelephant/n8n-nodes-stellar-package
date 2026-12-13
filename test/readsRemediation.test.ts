@@ -9,6 +9,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const {
 	HorizonTransport,
 	hashReturnMemoMatches,
+	hasCheckPaidSinceBound,
 	isPagingTokenAfter,
 	normalizeHashReturnMemoInput,
 	normalizeHorizonUrl,
@@ -19,6 +20,10 @@ const {
 	isInboundToAccount,
 	matchInvokeHostTransfer,
 } = require(join(root, 'dist/transport/horizonTransport.js')) as typeof import('../transport/horizonTransport');
+const { Stellar } = require(join(
+	root,
+	'dist/nodes/Stellar/Stellar.node.js',
+)) as typeof import('../nodes/Stellar/Stellar.node');
 const { HorizonTransportError } = require(join(root, 'dist/transport/types.js')) as typeof import('../transport/types');
 const {
 	coerceToStringParam,
@@ -151,8 +156,14 @@ describe('M-SHAPE / seed / http URL', () => {
 		expect(resolveAccountRef(G_RECV).horizonAccountId).toBe(G_RECV);
 	});
 
-	it('normalizeHorizonUrl upgrades http to https', () => {
+	it('normalizeHorizonUrl upgrades public http to https; keeps local http', () => {
 		expect(normalizeHorizonUrl('http://horizon-testnet.stellar.org')).toBe(
+			'https://horizon-testnet.stellar.org',
+		);
+		expect(normalizeHorizonUrl('http://localhost:8000')).toBe('http://localhost:8000');
+		expect(normalizeHorizonUrl('http://127.0.0.1:8000/')).toBe('http://127.0.0.1:8000');
+		expect(normalizeHorizonUrl('http://[::1]:8000')).toBe('http://[::1]:8000');
+		expect(normalizeHorizonUrl('https://horizon-testnet.stellar.org/')).toBe(
 			'https://horizon-testnet.stellar.org',
 		);
 		expect(() => normalizeHorizonUrl('ftp://x')).toThrow(/http\(s\)/);
@@ -166,6 +177,26 @@ describe('M-SHAPE / seed / http URL', () => {
 		await expect(
 			transport.checkPaid({ accountId: G_RECV, amount: '1', assetCode: 'XLM' }),
 		).rejects.toMatchObject({ kind: 'invalid_horizon_response' });
+	});
+
+	it('checkPaid account payments 404 → paid:false', async () => {
+		const httpRequest = makeHttpMock(async () => {
+			const err = Object.assign(new Error('Request failed with status code 404'), {
+				statusCode: 404,
+				response: { status: 404, data: { detail: 'Not Found' } },
+			});
+			throw err;
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const result = await transport.checkPaid({
+			accountId: G_RECV,
+			amount: '1',
+			assetCode: 'XLM',
+		});
+		expect(result).toEqual({ paid: false });
 	});
 });
 
@@ -545,5 +576,142 @@ describe('assertNetworkPassphrase does not echo credential', () => {
 			expect(String(e)).not.toContain(secretLooking);
 			expect(String(e)).not.toContain(PASSPHRASE);
 		}
+	});
+});
+
+describe('Check Paid text memo trim + Match Any since bound', () => {
+	it('hasCheckPaidSinceBound requires a non-empty since* field', () => {
+		expect(hasCheckPaidSinceBound({})).toBe(false);
+		expect(hasCheckPaidSinceBound({ receivedAfter: '  ' })).toBe(false);
+		expect(hasCheckPaidSinceBound({ receivedAfter: '2026-06-01T00:00:00Z' })).toBe(true);
+		expect(hasCheckPaidSinceBound({ sinceCursor: '100' })).toBe(true);
+		expect(
+			hasCheckPaidSinceBound({
+				sinceTransactionHash: 'ab'.repeat(32),
+			}),
+		).toBe(true);
+	});
+
+	it('checkPaid text memo trims both ends when matching', async () => {
+		const httpRequest = makeHttpMock(async () => ({
+			_embedded: {
+				records: [
+					{
+						type: 'payment',
+						from: G_SEND,
+						to: G_RECV,
+						amount: '2.0000000',
+						asset_type: 'native',
+						transaction_successful: true,
+						transaction: { memo: '  order-1  ', memo_type: 'text' },
+					},
+				],
+			},
+		}));
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const hit = await transport.checkPaid({
+			accountId: G_RECV,
+			amount: '2',
+			assetCode: 'XLM',
+			memo: 'order-1',
+			memoType: 'text',
+		});
+		expect(hit.paid).toBe(true);
+		const hitSpaced = await transport.checkPaid({
+			accountId: G_RECV,
+			amount: '2',
+			assetCode: 'XLM',
+			memo: ' order-1 ',
+			memoType: 'text',
+		});
+		expect(hitSpaced.paid).toBe(true);
+	});
+
+	it('Build trims text memo ends on write', async () => {
+		const httpRequest = makeHttpMock(async (opts) => {
+			const url = String(opts.url ?? '');
+			if (url.endsWith('/') || /stellar\.org\/?$/.test(url)) {
+				return { network_passphrase: PASSPHRASE };
+			}
+			if (url.includes(`/accounts/${G_SOURCE}`)) {
+				return {
+					id: G_SOURCE,
+					account_id: G_SOURCE,
+					sequence: '10',
+					balances: [{ asset_type: 'native', balance: '100' }],
+					data: {},
+					data_attr: {},
+				};
+			}
+			if (url.includes(`/accounts/${G_DEST}`)) {
+				return {
+					id: G_DEST,
+					account_id: G_DEST,
+					sequence: '1',
+					balances: [{ asset_type: 'native', balance: '100' }],
+					data: {},
+					data_attr: {},
+				};
+			}
+			if (url.includes('fee_stats')) {
+				return { last_ledger_base_fee: 100 };
+			}
+			throw new Error(`unexpected ${url}`);
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const result = await buildPayment(transport, {
+			sourceAccount: G_SOURCE,
+			destination: G_DEST,
+			amount: '1',
+			assetCode: 'XLM',
+			memo: '  INV-42  ',
+			timeLimitSeconds: 300,
+			networkPassphrase: PASSPHRASE,
+		});
+		expect(result.memo).toBe('INV-42');
+	});
+
+	it('Match Any Memo without a since bound fails closed on the node', async () => {
+		const httpRequest = vi.fn(async () => ({ network_passphrase: PASSPHRASE }));
+		const node = new Stellar();
+		const ctx = {
+			getInputData: () => [{ json: {} }],
+			getNodeParameter: (name: string, _i: number, fallback?: unknown) => {
+				const map: Record<string, unknown> = {
+					operation: 'checkPaid',
+					accountId: G_RECV,
+					amount: '1',
+					assetCode: 'XLM',
+					assetIssuer: '',
+					memo: '',
+					matchAnyMemo: true,
+					memoType: 'text',
+					receivedAfter: '',
+					sinceTransactionHash: '',
+					sinceCursor: '',
+					searchLimit: 50,
+					searchMaxPages: 5,
+				};
+				if (name in map) return map[name];
+				if (fallback !== undefined) return fallback;
+				throw new Error(`unexpected ${name}`);
+			},
+			getCredentials: vi.fn(async () => ({
+				horizonUrl: 'https://horizon-testnet.stellar.org',
+				networkPassphrase: PASSPHRASE,
+			})),
+			getNode: () => ({ name: 'Stellar' }),
+			continueOnFail: () => false,
+			helpers: { httpRequest },
+		};
+		await expect(node.execute.call(ctx as never)).rejects.toThrow(
+			/Match Any Memo.*Received After|Since Transaction Hash|Since Cursor/,
+		);
 	});
 });

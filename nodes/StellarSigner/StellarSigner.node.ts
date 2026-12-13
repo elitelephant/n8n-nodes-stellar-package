@@ -33,6 +33,7 @@ import {
 import {
 	getExecutionFlowContext,
 	loadExecutionSpend,
+	reloadExecutionSpend,
 	saveExecutionSpend,
 	walletCredentialSpendScopeKey,
 } from './executionSpend';
@@ -137,6 +138,7 @@ export class StellarSigner implements INodeType {
 					// Third value breaks n8n's "auth field" heuristic (every option mapped 1:1 to a
 					// credential displayOptions). Without it, Operation is hidden and the newest
 					// credential silently overwrites Sign ↔ Submit.
+					// `action` is required by n8n community-node lint; execute refuses this value.
 					{
 						name: '—',
 						value: '_editorDecoy',
@@ -309,6 +311,10 @@ async function executeSign(
 		networkPassphrase: networkPassphraseEarly,
 	});
 	const spentByAsset = loadExecutionSpend(flowContext, spendScopeKey);
+	/** Sync local map from shared flow (parallel Sign branches may have committed). */
+	const reloadSpend = (): void => {
+		reloadExecutionSpend(flowContext, spendScopeKey, spentByAsset);
+	};
 	const persistSpend = (): void => {
 		saveExecutionSpend(flowContext, spendScopeKey, spentByAsset);
 	};
@@ -431,6 +437,8 @@ async function executeSign(
 		}
 
 		// 1–2: decode + policy dry (no spend mutation, Keypair.fromSecret not loaded).
+		// Reload before dry so parallel branches see commits that landed during pin/await.
+		reloadSpend();
 		const dry = dryCheckWithinPolicy({
 			unsignedXdr: transactionXdr,
 			networkPassphrase,
@@ -463,8 +471,7 @@ async function executeSign(
 		}
 
 		// 3: SEP-29 before Keypair load / sign / spend commit.
-		// 404 ⇒ account absent on this Horizon ⇒ not memo_required (TOCTOU residual if it
-		// appears later with memo_required; Build refuses missing destinations).
+		// 404 ⇒ refuse (align with Build: payment destinations must exist; closes TOCTOU).
 		try {
 			await transport.assertMemoRequirements({
 				destinations: dry.paymentDestinations,
@@ -502,7 +509,9 @@ async function executeSign(
 			);
 		}
 
-		// 4–5: commit spend + load Keypair + sign → return signedXdr.
+		// 4–5: reload spend (SEP-29 awaited) → re-check+commit+sign → persist immediately.
+		// Sync reload+commit+save (no await) so parallel branches cannot both pass the same remainder.
+		reloadSpend();
 		const signed = commitAndSign({
 			decoded: dry.decoded,
 			policyTx: dry.policyTx,

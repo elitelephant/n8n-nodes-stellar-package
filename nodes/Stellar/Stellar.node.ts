@@ -9,6 +9,7 @@ import { NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 import {
 	buildPayment,
 	enrichPaymentRecord,
+	hasCheckPaidSinceBound,
 	HorizonTransport,
 	HorizonTransportError,
 	isInboundToAccount,
@@ -317,7 +318,7 @@ export class Stellar implements INodeType {
 				type: 'string',
 				default: '',
 				description:
-					'Check Paid: required unless Match Any Memo is on; Hash/Return accept 64-hex or exact Horizon base64. Build: optional text memo (max 28 UTF-8 bytes); required when the destination publishes SEP-29 memo_required. Prefer a unique Memo per order; also set Received After / Since Transaction Hash / Since Cursor so one payment cannot mark many orders paid.',
+					'Check Paid: required unless Match Any Memo is on; Hash/Return accept 64-hex or exact Horizon base64; text memos trim ends for matching (Build also trims on write). Build: optional text memo (max 28 UTF-8 bytes); required when the destination publishes SEP-29 memo_required. Prefer a unique Memo per order; also set Received After / Since Transaction Hash / Since Cursor so one payment cannot mark many orders paid.',
 				displayOptions: {
 					show: {
 						resource: ['payment'],
@@ -331,7 +332,7 @@ export class Stellar implements INodeType {
 				type: 'boolean',
 				default: false,
 				description:
-					'Whether Check Paid should treat an empty Memo as “any memo” (no memo filter). When off, empty Memo fails instead of returning paid:true on an unrelated payment. Turn on only when you intend “any memo”.',
+					'Whether Check Paid should treat an empty Memo as “any memo” (no memo filter). When off, empty Memo fails instead of returning paid:true on an unrelated payment. When on, you must also set Received After, Since Transaction Hash, or Since Cursor — otherwise Check Paid fails closed (a sticky older payment could mark later orders paid across runs).',
 				displayOptions: {
 					show: {
 						resource: ['payment'],
@@ -393,7 +394,7 @@ export class Stellar implements INodeType {
 				type: 'string',
 				default: '',
 				description:
-					'Optional. Only count payments with created_at strictly after this time (ISO-8601 or unix seconds). Use the order created time so an older payment cannot mark a new order paid.',
+					'Optional unless Match Any Memo is on (then at least one since bound is required). Only count payments with created_at strictly after this time (ISO-8601 or unix seconds). Use the order created time so an older payment cannot mark a new order paid.',
 				displayOptions: {
 					show: {
 						resource: ['payment'],
@@ -407,7 +408,7 @@ export class Stellar implements INodeType {
 				type: 'string',
 				default: '',
 				description:
-					'Optional. Exclude this transaction and anything at or before its created_at. Pass a prior Check Paid match.transaction_hash so that payment cannot be reused.',
+					'Optional unless Match Any Memo is on (then at least one since bound is required). Exclude this transaction and anything at or before its created_at. Pass a prior Check Paid match.transaction_hash so that payment cannot be reused.',
 				displayOptions: {
 					show: {
 						resource: ['payment'],
@@ -421,7 +422,7 @@ export class Stellar implements INodeType {
 				type: 'string',
 				default: '',
 				description:
-					'Optional. Horizon payment paging_token; only match strictly newer tokens. Prefer match.paging_token from a prior Check Paid for exact “after this op” bounds.',
+					'Optional unless Match Any Memo is on (then at least one since bound is required). Horizon payment paging_token; only match strictly newer tokens. Prefer match.paging_token from a prior Check Paid for exact “after this op” bounds.',
 				displayOptions: {
 					show: {
 						resource: ['payment'],
@@ -702,6 +703,20 @@ export class Stellar implements INodeType {
 						`Since Cursor (item ${i})`,
 						{ allowEmpty: true },
 					);
+					if (
+						matchAnyMemo &&
+						!hasCheckPaidSinceBound({
+							receivedAfter,
+							sinceTransactionHash,
+							sinceCursor,
+						})
+					) {
+						throw new NodeOperationError(
+							this.getNode(),
+							`Match Any Memo is on for item ${i} but no since bound is set. Set at least one of Received After, Since Transaction Hash, or Since Cursor so the same payment cannot mark later orders paid across runs.`,
+							{ itemIndex: i },
+						);
+					}
 					const searchLimit = coercePositiveIntParam(
 						this.getNodeParameter('searchLimit', i),
 						`Search Limit (item ${i})`,

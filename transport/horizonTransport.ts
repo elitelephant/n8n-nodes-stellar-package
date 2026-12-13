@@ -83,8 +83,13 @@ export function enrichPaymentRecord(op: HorizonJson): HorizonJson {
 	return out;
 }
 
+/** Local Horizon hosts (e.g. Raven / quickstart) keep cleartext http — do not force https. */
+const LOCAL_HORIZON_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
+
 /**
- * Normalize cleartext Horizon URLs to https so POSTs are not turned into GETs by a 301.
+ * Normalize Horizon URLs: strip a trailing slash; upgrade cleartext http → https for
+ * public hosts so POSTs are not turned into GETs by a 301. Keep http for localhost /
+ * 127.0.0.1 / ::1 (local Raven Horizon such as http://localhost:8000).
  * Refuses non-http(s) schemes.
  */
 export function normalizeHorizonUrl(horizonUrl: string): string {
@@ -105,8 +110,12 @@ export function normalizeHorizonUrl(horizonUrl: string): string {
 		});
 	}
 	if (parsed.protocol === 'http:') {
-		parsed.protocol = 'https:';
-		return parsed.toString().replace(/\/$/, '');
+		// URL.hostname is bare for IPv4/names; IPv6 may appear as ::1 or [::1].
+		const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+		if (!LOCAL_HORIZON_HOSTS.has(host)) {
+			parsed.protocol = 'https:';
+		}
+		return parsed.toString().replace(/\/+$/, '');
 	}
 	if (parsed.protocol !== 'https:') {
 		throw new HorizonTransportError('Horizon URL must be http(s)', {
@@ -114,6 +123,23 @@ export function normalizeHorizonUrl(horizonUrl: string): string {
 		});
 	}
 	return raw.replace(/\/+$/, '');
+}
+
+/**
+ * True when Check Paid has at least one exclusive since bound (H-REUSE across runs).
+ * Used when Match Any Memo is on — empty memo + no bound would sticky-reuse the first hit.
+ */
+export function hasCheckPaidSinceBound(params: {
+	receivedAfter?: string;
+	sinceTransactionHash?: string;
+	sinceCursor?: string;
+}): boolean {
+	if (params.receivedAfter != null && String(params.receivedAfter).trim() !== '') return true;
+	if (params.sinceTransactionHash != null && String(params.sinceTransactionHash).trim() !== '') {
+		return true;
+	}
+	if (params.sinceCursor != null && String(params.sinceCursor).trim() !== '') return true;
+	return false;
 }
 
 /**
@@ -461,12 +487,12 @@ export function extractMemoCheckFromXdr(
 	const destinations: string[] = [];
 	for (const op of operations) {
 		const type = String(op.type ?? '');
+		// createAccount destinations cannot exist on Horizon yet — omit from SEP-29.
 		if (
 			type === 'payment' ||
 			type === 'pathPaymentStrictSend' ||
 			type === 'pathPaymentStrictReceive' ||
-			type === 'accountMerge' ||
-			type === 'createAccount'
+			type === 'accountMerge'
 		) {
 			const destination = op.destination;
 			if (typeof destination === 'string' && destination.length > 0) {
@@ -823,7 +849,7 @@ export class HorizonTransport {
 
 	/**
 	 * Horizon submit body: application/x-www-form-urlencoded `tx=<xdr>`
-	 * (SDK 17.1.0 server.js). JSON bodies get HTTP 415.
+	 * (SDK server.js). JSON bodies get HTTP 415.
 	 */
 	private async requestForm(options: {
 		path: string;
@@ -1151,7 +1177,8 @@ export class HorizonTransport {
 						} catch {
 							continue;
 						}
-					} else if (memo !== memoWanted) {
+					} else if (memo.trim() !== memoWanted.trim()) {
+						// Text memos: trim both ends for matching only (Build also trims on write).
 						continue;
 					}
 				}
@@ -1252,11 +1279,15 @@ export class HorizonTransport {
 	/**
 	 * Trigger-style poll: payments for an account since a cursor.
 	 *
-	 * Bootstrap (no cursor): stores a cursor without flooding history. When the tip
-	 * payment is recent ({@link BOOTSTRAP_RECENT_MS}), the cursor is left *before*
-	 * that tip so the next poll emits it — closing the n8n publish→first-poll gap
-	 * where a discarded publish bootstrap would otherwise skip payments that arrived
-	 * before the first committed bootstrap. Stale tips bootstrap silently to the tip.
+	 * Bootstrap (no cursor): stores a cursor without flooding history. Tip/prev are
+	 * chosen among **inbound** ops only (outbound tips must not park the cursor so a
+	 * recent deposit is skipped). When that inbound tip is recent
+	 * ({@link BOOTSTRAP_RECENT_MS}), the cursor is left at the immediately older raw
+	 * paging_token so the next poll emits the tip — closing the n8n publish→first-poll
+	 * gap where a discarded publish bootstrap would otherwise skip it. Only that tip
+	 * is recovered; older payments in the same gap stay behind the cursor by design.
+	 * Stale inbound tips bootstrap silently to the tip. If the newest page has no
+	 * inbound, bootstrap advances to the newest raw token (no history flood).
 	 *
 	 * Unfunded accounts (Horizon 404) bootstrap to cursor `"0"` so the first deposit
 	 * is not skipped. Non-Horizon JSON fails via {@link requireHorizonRecords}.
@@ -1311,20 +1342,37 @@ export class HorizonTransport {
 		}
 
 		if (!cursor) {
-			const records = await loadPage({ limit: 2, order: 'desc' }, 'pollPayments.bootstrap');
+			// Scan a full newest page so an outbound tip cannot hide a recent inbound.
+			const records = await loadPage(
+				{ limit: pageSize, order: 'desc' },
+				'pollPayments.bootstrap',
+			);
 			if (records === 'missing' || records.length === 0) {
 				return { records: [], nextCursor: '0', bootstrapped: true };
 			}
-			const tip = records[0]!;
+			let tipIdx = 0;
+			if (inboundOnly) {
+				tipIdx = records.findIndex((op) =>
+					isInboundToAccount(op, ref.horizonAccountId, ref),
+				);
+				if (tipIdx < 0) {
+					const newest = records[0]!;
+					const newestToken =
+						newest.paging_token != null ? String(newest.paging_token) : '0';
+					return { records: [], nextCursor: newestToken, bootstrapped: true };
+				}
+			}
+			const tip = records[tipIdx]!;
 			const tipToken = tip.paging_token != null ? String(tip.paging_token) : '0';
 			const recentMs = opts.bootstrapRecentMs ?? BOOTSTRAP_RECENT_MS;
 			const tipCreated = Date.parse(String(tip.created_at ?? ''));
 			const tipIsRecent =
 				Number.isFinite(tipCreated) && Date.now() - tipCreated <= recentMs;
 			if (tipIsRecent) {
-				const second = records[1];
+				// Immediately older raw op (inbound or outbound) — exclusive asc cursor.
+				const prev = records[tipIdx + 1];
 				const nextCursor =
-					second?.paging_token != null ? String(second.paging_token) : '0';
+					prev?.paging_token != null ? String(prev.paging_token) : '0';
 				return { records: [], nextCursor, bootstrapped: true };
 			}
 			return { records: [], nextCursor: tipToken, bootstrapped: true };
@@ -1380,10 +1428,17 @@ export class HorizonTransport {
 				caught = error;
 			}
 			if (caught !== undefined) {
-				// 404: account absent on this Horizon ⇒ treat as not memo_required.
-				// TOCTOU residual: the account may be created later with memo_required.
+				// 404: refuse — align with Build (payment destinations must exist).
+				// Skipping 404 previously allowed TOCTOU: create account later with memo_required.
 				if (caught instanceof HorizonTransportError && caught.statusCode === 404) {
-					continue;
+					throw new HorizonTransportError(
+						`SEP-29: destination ${destination} does not exist on this Horizon (HTTP 404); signing/submit blocked. Payment destinations must exist (same as Build) so a later memo_required account cannot skip the memo check.`,
+						{
+							statusCode: 404,
+							body: caught.body,
+							kind: 'destination_not_found',
+						},
+					);
 				}
 				if (caught instanceof HorizonTransportError) {
 					throw caught;
@@ -1423,9 +1478,9 @@ export class HorizonTransport {
 
 		let kind: SubmitOutcomeKind = 'unknown';
 		if (statusCode === 200) {
-			// Horizon success bodies set successful:true; treat explicit false as failed.
-			if (record.successful === false) kind = 'transaction_failed';
-			else kind = 'success';
+			// Require successful === true (fail closed when missing/false/other).
+			if (record.successful === true) kind = 'success';
+			else kind = 'transaction_failed';
 		} else if (statusCode === 201 || asyncStatus === 'PENDING') kind = 'pending';
 		else if (statusCode === 409 || asyncStatus === 'DUPLICATE') kind = 'duplicate';
 		else if (statusCode === 429) kind = 'rate_limited';

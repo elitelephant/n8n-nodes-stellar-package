@@ -42,7 +42,7 @@ export class StellarWalletApi implements ICredentialType {
 			default: 'https://horizon-testnet.stellar.org',
 			required: true,
 			description:
-				'Horizon endpoint for this wallet (credential reachability test and optional Sign+Submit). Read/build without a secret still uses stellarApi.',
+				'Horizon endpoint for this wallet (credential reachability test and optional Sign+Submit). Cleartext http upgrades to https except localhost / 127.0.0.1 / ::1 (e.g. Raven http://localhost:8000). Read/build without a secret still uses stellarApi.',
 		},
 		{
 			displayName: 'Network Passphrase',

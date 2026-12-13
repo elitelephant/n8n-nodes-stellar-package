@@ -6,14 +6,19 @@ import type {
 } from 'n8n-workflow';
 import { NodeApiError, NodeConnectionTypes } from 'n8n-workflow';
 
-import { HorizonTransport, HorizonTransportError } from '../../transport';
+import {
+	HorizonTransport,
+	HorizonTransportError,
+	normalizeHorizonUrl,
+} from '../../transport';
 import { bridgeHttpRequest } from '../helpers/httpRequestBridge';
 import { throwHorizonNodeApiError } from '../helpers/nodeApiError';
 
 /**
  * Polling trigger: inbound payments via HorizonTransport.pollPayments.
- * Cursor is keyed by Account ID + Horizon URL + network passphrase.
- * Manual / Fetch Test Event returns one recent inbound without moving the production cursor.
+ * Cursor is keyed by Account ID + normalized Horizon URL + network passphrase.
+ * Manual / Fetch Test Event returns one recent inbound and never touches the
+ * production cursor or its scope (even when Account ID / credential differ for the sample).
  * description.name ends with Trigger (scanner trigger-node-conventions).
  * Triggers are not usableAsTool.
  */
@@ -54,19 +59,41 @@ export class StellarTrigger implements INodeType {
 
 	async poll(this: IPollFunctions): Promise<INodeExecutionData[][] | null> {
 		const credentials = await this.getCredentials('stellarApi');
-		const horizonUrl = String(credentials.horizonUrl ?? '').trim();
 		const networkPassphrase = String(credentials.networkPassphrase ?? '').trim();
 		const accountId = String(this.getNodeParameter('accountId') ?? '').trim();
 		const staticData = this.getWorkflowStaticData('node');
 		const isManual = this.getMode() === 'manual';
 
+		let horizonUrl: string;
+		try {
+			// Same normalize as HorizonTransport (http→https, trailing slash) so scope
+			// matches the URL the poll actually uses.
+			horizonUrl = normalizeHorizonUrl(String(credentials.horizonUrl ?? ''));
+		} catch (error) {
+			if (error instanceof HorizonTransportError) {
+				throwHorizonNodeApiError(this.getNode(), error);
+			}
+			throw new NodeApiError(
+				this.getNode(),
+				{
+					message: error instanceof Error ? error.message : String(error),
+				} as never,
+				{
+					message: error instanceof Error ? error.message : String(error),
+				},
+			);
+		}
+
 		// Bind cursor to account + Horizon + network so a Testnet→Mainnet credential
-		// switch cannot replay old Mainnet history as "new".
-		const cursorScope = `${accountId}\n${horizonUrl}\n${networkPassphrase}`;
-		if (staticData.paymentCursorScope !== cursorScope) {
-			delete staticData.paymentCursor;
-			staticData.paymentCursorScope = cursorScope;
-			staticData.paymentAccountId = accountId;
+		// switch cannot replay old Mainnet history as "new". Fetch Test Event must not
+		// wipe production state when the sample uses a different Account ID / credential.
+		if (!isManual) {
+			const cursorScope = `${accountId}\n${horizonUrl}\n${networkPassphrase}`;
+			if (staticData.paymentCursorScope !== cursorScope) {
+				delete staticData.paymentCursor;
+				staticData.paymentCursorScope = cursorScope;
+				staticData.paymentAccountId = accountId;
+			}
 		}
 
 		const transport = new HorizonTransport({

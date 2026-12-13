@@ -34,7 +34,7 @@ const CLASSIFY_CASES: Case[] = [
 		name: '200 without successful field',
 		statusCode: 200,
 		body: { hash: 'aa' },
-		kind: 'success',
+		kind: 'transaction_failed',
 	},
 	{
 		name: '200 successful false',

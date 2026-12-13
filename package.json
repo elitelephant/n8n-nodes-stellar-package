@@ -65,7 +65,7 @@
   "devDependencies": {
     "@n8n/node-cli": "^1.4.2",
     "@n8n/scan-community-package": "1.5.0",
-    "@stellar/stellar-sdk": "17.1.0",
+    "@stellar/stellar-sdk": "17.5.0",
     "@types/node": "^24.0.0",
     "esbuild": "0.28.2",
     "eslint": "^9.32.0",

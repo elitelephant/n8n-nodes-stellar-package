@@ -821,6 +821,8 @@ export function assetKey(asset: StellarAsset): string {
 export function paymentDestinationsOf(transaction: PolicyTransaction): string[] {
 	const out: string[] = [];
 	for (const op of transaction.operations) {
+		// createAccount destinations cannot exist on Horizon yet — SEP-29 N/A (no TOCTOU).
+		if (op.type === 'createAccount') continue;
 		const flow = outflowOf(op);
 		if (flow === undefined) continue;
 		if (isMuxedAddress(flow.destination)) continue;

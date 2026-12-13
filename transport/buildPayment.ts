@@ -137,7 +137,9 @@ function readTextMemo(value: string | number | undefined | null): string | undef
 	} else {
 		memo = String(value);
 	}
-	if (memo.trim() === '') return undefined;
+	// Trim ends so Build and Check Paid agree (Check Paid text match also trims).
+	memo = memo.trim();
+	if (memo === '') return undefined;
 	if (Buffer.byteLength(memo, 'utf8') > MEMO_TEXT_MAX_BYTES) {
 		throw new HorizonTransportError(
 			`Memo is longer than ${MEMO_TEXT_MAX_BYTES} bytes (UTF-8)`,

@@ -6,7 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ## [Unreleased]
 
 ### Changed
-- **Behaviour:** Maximum Amounts are scoped per **workflow execution** (n8n `getContext('flow')`, keyed by wallet credential identity). Loop turns and Agent tool calls in the same run share one budget; spend is still committed only after a successful sign. A new workflow run starts fresh. Concurrent executions and other workflows using the same credential are **not** covered (each gets a full cupo). Docs, credential UI help, and refusal copy updated accordingly.
+- **Behaviour:** Maximum Amounts are scoped per **workflow execution** (n8n `getContext('flow')`, keyed by wallet credential identity). Loop turns and Agent tool calls in the same run share one budget; spend is still committed only after a successful sign. A new workflow run starts fresh. Concurrent executions and other workflows using the same credential are **not** covered (each gets a full cupo). Sign reloads spend from flow context before each dry/commit so parallel branches cannot both spend the same remainder. Docs, credential UI help, and refusal copy updated accordingly.
+- **Submit:** HTTP 200 is `success` only when body `successful === true` (missing/false → `transaction_failed`).
+- **SEP-29:** payment-destination Horizon **404** refuses Sign/Submit (aligns with Build; closes TOCTOU). `createAccount` destinations omitted from SEP-29 probes.
+- **SDK:** `@stellar/stellar-sdk` /base bumped **17.1.0 → 17.5.0** (CAP-84 / protocol 30; SOW 17.1 pin superseded). Rebundle, notices, `check:xdr`, Address smoke.
+- **Agent:** Operation `_editorDecoy` keeps the editor heuristic; execute refuses it. Hiding it from the Agent tool surface without breaking n8n Operation `action` lint remains open.
+- **Trigger:** Fetch Test Event never clears the production cursor/scope when Account ID or credential differ for the sample. Cursor scope uses the same `normalizeHorizonUrl` as transport. Bootstrap picks tip/prev among inbound ops only (outbound tip cannot hide a recent deposit). README documents the publish-gap burst residual (only the tip is recovered).
+- **Horizon URL:** `normalizeHorizonUrl` still upgrades public `http://` → `https://`, but keeps cleartext http for `localhost` / `127.0.0.1` / `::1` (Raven/quickstart `http://localhost:8000`).
+- **Check Paid:** **Match Any Memo** requires at least one of Received After / Since Transaction Hash / Since Cursor (fail closed). Text memo match trims both ends; Build trims text memos on write. Dedicated test: account payments 404 → `paid: false`.
 
 ## [0.0.5] - 2026-12-12
 
