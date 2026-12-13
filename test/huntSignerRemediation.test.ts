@@ -349,21 +349,40 @@ describe('H-OPUI: Operation not 1:1 with credentials', () => {
 		expect(sign && 'action' in sign ? sign.action : '').not.toEqual(
 			submit && 'action' in submit ? submit.action : '',
 		);
-		// n8n lint requires action on every Operation option; execute still refuses decoy.
-		expect(decoy && 'action' in decoy ? decoy.action : undefined).toMatch(/decoy/i);
+		// Scanner requires action on every Operation option (eslint-disable is ignored by scan).
+		// Wording must discourage Agent use; execute still refuses. Residual: may still be listed.
+		const decoyAction = decoy && 'action' in decoy ? decoy.action : undefined;
+		expect(decoyAction).toMatch(/do not use|placeholder|decoy/i);
+		expect(decoyAction).not.toMatch(/sign|submit|horizon|wallet|payment/i);
+		expect(decoy && 'description' in decoy ? decoy.description : '').toMatch(/not used/i);
+		// Auto Agent tool labels use Operation `action` texts; decoy must not look callable.
+		const agentActions = op.options
+			.filter((o): o is { value: string; action: string } => 'value' in o && 'action' in o && typeof o.action === 'string')
+			.map((o) => ({ value: o.value, action: o.action }));
+		expect(agentActions.map((a) => a.value).sort()).toEqual(['_editorDecoy', 'sign', 'submit']);
+		expect(agentActions.find((a) => a.value === '_editorDecoy')?.action).toMatch(/do not use/i);
 	});
 
-	it('execute refuses the decoy operation', async () => {
+	it('execute refuses the decoy before credentials or spend', async () => {
 		const node = new StellarSigner();
+		const calls: string[] = [];
 		const ctx = {
 			getInputData: () => [{ json: {} }],
 			getNodeParameter: (name: string) => {
+				calls.push(`param:${name}`);
 				if (name === 'operation') return '_editorDecoy';
 				throw new Error(name);
 			},
+			getCredentials: async (name: string) => {
+				calls.push(`cred:${name}`);
+				throw new Error(`unexpected credential ${name}`);
+			},
 			getNode: () => ({ name: 'Stellar Signer' }),
+			continueOnFail: () => false,
 		};
-		await expect(node.execute.call(ctx as never)).rejects.toThrow(/Sign or Submit/);
+		await expect(node.execute.call(ctx as never)).rejects.toThrow(/Sign or Submit|not used/i);
+		expect(calls).toEqual(['param:operation']);
+		expect(calls.some((c) => c.startsWith('cred:'))).toBe(false);
 	});
 });
 

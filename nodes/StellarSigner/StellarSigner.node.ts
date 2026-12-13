@@ -138,11 +138,13 @@ export class StellarSigner implements INodeType {
 					// Third value breaks n8n's "auth field" heuristic (every option mapped 1:1 to a
 					// credential displayOptions). Without it, Operation is hidden and the newest
 					// credential silently overwrites Sign ↔ Submit.
-					// `action` is required by n8n community-node lint; execute refuses this value.
+					// Keep `action`: community scanner ignores eslint-disable and fails without it
+					// (`npm run scan`). Execute refuses this value — not a sign/submit/spend path.
+					// Residual platform limit: Agent auto tool labels may still list this action.
 					{
 						name: '—',
 						value: '_editorDecoy',
-						action: 'Reserved editor decoy',
+						action: 'Do not use — editor placeholder only',
 						description: 'Not used. Choose Sign or Submit.',
 					},
 				],

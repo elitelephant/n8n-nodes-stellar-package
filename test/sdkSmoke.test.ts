@@ -41,24 +41,21 @@ describe('stellar-sdk /base smoke (CAP-84 / protocol 30 pin)', () => {
 		expect(bundledAddr.toString()).toBe(g);
 	});
 
-	it('StrKey validates muxed M and rejects garbage; W helper if present', () => {
+	it('StrKey exposes contract + muxed-contract (W) validators used by CAP-84 era SDK', () => {
 		const g = unbundled.Keypair.random().publicKey();
 		expect(unbundled.StrKey.isValidEd25519PublicKey(g)).toBe(true);
 		expect(unbundled.StrKey.isValidEd25519PublicKey('W' + 'X'.repeat(55))).toBe(false);
 
 		const strkey = unbundled.StrKey as Record<string, unknown>;
-		// CAP-84 / newer SDKs may expose contract-id or claimable helpers; assert softly.
-		const optionalValidators = [
-			'isValidContractId',
-			'isValidClaimableBalanceId',
-			'isValidLiquidityPoolId',
-			'isValidMed25519PublicKey',
-		];
-		for (const name of optionalValidators) {
-			if (typeof strkey[name] === 'function') {
-				expect(typeof strkey[name]).toBe('function');
-			}
-		}
+		expect(typeof strkey.isValidContract).toBe('function');
+		expect(typeof strkey.encodeContract).toBe('function');
+		expect(typeof strkey.isValidMuxedContract).toBe('function');
+		expect(typeof strkey.encodeMuxedContract).toBe('function');
 		expect(typeof bundled.StrKey.isValidEd25519PublicKey).toBe('function');
+		expect(typeof (bundled.StrKey as Record<string, unknown>).isValidMuxedContract).toBe(
+			'function',
+		);
+		expect(typeof unbundled.Address.muxedContract).toBe('function');
+		expect(typeof bundled.Address.muxedContract).toBe('function');
 	});
 });

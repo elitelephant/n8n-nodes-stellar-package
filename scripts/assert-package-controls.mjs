@@ -41,6 +41,13 @@ if (trigger.usableAsTool === true) failures.push('StellarTrigger must not set us
 	const decoy = opProp?.options?.find((o) => o && o.value === '_editorDecoy');
 	if (!decoy) {
 		failures.push('StellarSigner Operation must keep _editorDecoy for the editor heuristic');
+	} else if (!decoy.action || !/do not use|placeholder|decoy/i.test(String(decoy.action))) {
+		// Scanner requires action on every Operation option; wording must discourage Agent use.
+		failures.push(
+			'StellarSigner _editorDecoy must declare a non-callable action (community scanner)',
+		);
+	} else if (/sign|submit|horizon|payment/i.test(String(decoy.action))) {
+		failures.push('StellarSigner _editorDecoy action must not look like Sign/Submit');
 	}
 	for (const value of ['sign', 'submit']) {
 		const opt = opProp?.options?.find((o) => o && o.value === value);
