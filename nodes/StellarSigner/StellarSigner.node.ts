@@ -31,6 +31,12 @@ import {
 	POLICY_LABELS,
 } from './policyParse';
 import {
+	getExecutionFlowContext,
+	loadExecutionSpend,
+	saveExecutionSpend,
+	walletCredentialSpendScopeKey,
+} from './executionSpend';
+import {
 	commitAndSign,
 	dryCheckWithinPolicy,
 	publicKeyFromSecretSeed,
@@ -276,7 +282,8 @@ function unsettledSignSubmitMessage(
 /**
  * Sign path: tool signal → incomplete-policy refuse → parse policy → pin Horizon network →
  * dry policy → SEP-29 → commit spend + Keypair.sign → optional submit.
- * Never emit secretKey. Amount caps accumulate across items only after a valid sign.
+ * Never emit secretKey. Amount caps accumulate across Sign executes in the same workflow
+ * execution (flow context; Loop + Agent tool calls) and are debited only after a valid sign.
  * Submit failure after a valid sign still returns signedXdr (submit is not a spend gate).
  */
 async function executeSign(
@@ -288,7 +295,23 @@ async function executeSign(
 	const fields = policyFieldsFromWalletCredential(wallet);
 	const guarded = evaluatePolicyGuard({ fields, asTool });
 	const secretKey = String(wallet.secretKey ?? '');
-	const spentByAsset = new Map<string, bigint>();
+	const networkPassphraseEarly = String(wallet.networkPassphrase ?? '').trim();
+	let walletPublicKeyForSpend: string | undefined;
+	try {
+		walletPublicKeyForSpend = publicKeyFromSecretSeed(secretKey);
+	} catch {
+		walletPublicKeyForSpend = undefined;
+	}
+	const flowContext = getExecutionFlowContext(this);
+	const spendScopeKey = walletCredentialSpendScopeKey({
+		node: this.getNode(),
+		walletPublicKey: walletPublicKeyForSpend,
+		networkPassphrase: networkPassphraseEarly,
+	});
+	const spentByAsset = loadExecutionSpend(flowContext, spendScopeKey);
+	const persistSpend = (): void => {
+		saveExecutionSpend(flowContext, spendScopeKey, spentByAsset);
+	};
 	/** Hashes settled on Horizon in this execute (Stop-mode context). */
 	const paidHashes: string[] = [];
 	/** 0-based indexes refused by policy/decode (sequence-gap context). */
@@ -509,6 +532,9 @@ async function executeSign(
 				...(description ? { description } : {}),
 			});
 		}
+
+		// Persist cupo to flow context only after a successful sign (Loop / Agent re-entry).
+		persistSpend();
 
 		const json: Record<string, unknown> = {
 			signedXdr: signed.signedXdr,

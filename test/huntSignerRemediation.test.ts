@@ -361,8 +361,8 @@ describe('H-OPUI: Operation not 1:1 with credentials', () => {
 	});
 });
 
-describe('H-CAP: honest per-execute caps; no split-across-runs advice', () => {
-	it('over-total refusal does not suggest splitting across runs', () => {
+describe('H-CAP: execution-scoped caps; no split-across-runs advice', () => {
+	it('over-total refusal names workflow-execution scope and does not suggest splitting', () => {
 		const source = sdk.Keypair.random();
 		const dest = sdk.Keypair.random().publicKey();
 		const spent = new Map<string, bigint>();
@@ -387,7 +387,8 @@ describe('H-CAP: honest per-execute caps; no split-across-runs advice', () => {
 		});
 		expect(violation?.message).toMatch(/exceeds 'Maximum Amounts'/);
 		expect(violation?.description ?? '').not.toMatch(/split across runs/i);
-		expect(violation?.description ?? '').toMatch(/per execute|loop turn|tool call/i);
+		expect(violation?.description ?? '').toMatch(/workflow execution/i);
+		expect(violation?.description ?? '').toMatch(/Loop|tool call/i);
 	});
 });
 

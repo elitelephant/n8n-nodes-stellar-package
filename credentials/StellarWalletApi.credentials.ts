@@ -76,7 +76,7 @@ export class StellarWalletApi implements ICredentialType {
 			default: '',
 			placeholder: 'e.g. XLM=100',
 			description:
-				'Highest amount per asset for one Sign execute (all ops in all items of that node run), one per line: XLM=100 or CODE:ISSUER=100. XLM may also be written native. An asset without a line is refused. The cap resets on each loop turn and each Agent tool call — it does not accumulate across executes. Required (non-empty) together with Allowed Destinations and a positive Maximum Fee.',
+				'Highest amount per asset for one workflow execution (all Sign items, Loop turns, and Agent tool calls that use this wallet credential in that run), one per line: XLM=100 or CODE:ISSUER=100. XLM may also be written native. An asset without a line is refused. A new workflow run (or new Agent chat execution) starts a fresh budget. Concurrent runs and other workflows are not shared. Required (non-empty) together with Allowed Destinations and a positive Maximum Fee.',
 		},
 		{
 			displayName: 'Allowed Assets',

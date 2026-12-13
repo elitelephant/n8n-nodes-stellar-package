@@ -658,13 +658,13 @@ function applyAmountAgainstCap(args: {
 				: ['sends', 'sends'];
 		return {
 			message: `Operation ${args.operationNumber} ${sends} more than '${field}' allows`,
-			description: `${args.start} (${args.type}) ${sendsInFull} ${writeAmount(sent)} ${key}. '${field}' ${IN_CREDENTIAL} allows up to ${writeAmount(limit)} ${key} per execute (this node run / tool call). ${NOT_SIGNED} Lower the amount, or raise the limit in the credential.`,
+			description: `${args.start} (${args.type}) ${sendsInFull} ${writeAmount(sent)} ${key}. '${field}' ${IN_CREDENTIAL} allows up to ${writeAmount(limit)} ${key} per workflow execution (all Sign items, Loop turns, and Agent tool calls in this run). ${NOT_SIGNED} Lower the amount, or raise the limit in the credential.`,
 		};
 	}
 	if (total > limit) {
 		return {
 			message: `The transaction exceeds '${field}' for ${key}`,
-			description: `This Sign execute would send ${writeAmount(total)} ${key} in total (including earlier items in this same node run). '${field}' ${IN_CREDENTIAL} allows up to ${writeAmount(limit)} ${key} per execute (each loop turn and each Agent tool call starts a new execute — the cap does not carry across them). ${NOT_SIGNED} Lower the amounts in this execute, or raise the limit in the credential.`,
+			description: `This workflow execution would send ${writeAmount(total)} ${key} in total (including earlier Sign items, Loop turns, or Agent tool calls in this same run). '${field}' ${IN_CREDENTIAL} allows up to ${writeAmount(limit)} ${key} per workflow execution (Loop and tool calls share this budget; a new workflow run starts fresh). ${NOT_SIGNED} Lower the amounts, or raise the limit in the credential.`,
 		};
 	}
 	return undefined;

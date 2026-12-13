@@ -23,7 +23,7 @@ No secret seed. Credential **Test** requires Horizon-shaped JSON on `/` and that
 | Horizon URL | Horizon for the credential test and optional Sign+Submit. |
 | Network Passphrase | Public network identifier; must match that Horizon. |
 | Allowed Operations | One operation type per line: `payment`, `pathPaymentStrictSend`, `pathPaymentStrictReceive`, or `createAccount`. Empty → `payment` only. Other Stellar ops are always refused. StrictSend is signed only when send and destination assets are the same (delivery must be capped by Maximum Amounts). |
-| Maximum Amounts | Highest amount per asset for one Sign execute (all ops in all items of that node run), one per line (`XLM=100` or `CODE:ISSUER=100`). An asset without a line is refused. Resets on each loop turn and each Agent tool call — does not accumulate across executes. Required (non-empty). |
+| Maximum Amounts | Highest amount per asset for one **workflow execution** (all Sign items, Loop turns, and Agent tool calls that use this wallet credential in that run), one per line (`XLM=100` or `CODE:ISSUER=100`). An asset without a line is refused. A new workflow run starts a fresh budget; concurrent runs and other workflows are not shared. Required (non-empty). |
 | Allowed Assets | Optional allow-list (`XLM` or `CODE:ISSUER` per line). Empty → any asset (still bounded by Maximum Amounts). |
 | Allowed Destinations | G-accounts this wallet may pay, one per line. Muxed `M…` addresses are not signed. Required (non-empty). |
 | Maximum Fee | Highest transaction fee in stroops. Must be greater than 0. |

@@ -5,6 +5,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Changed
+- **Behaviour:** Maximum Amounts are scoped per **workflow execution** (n8n `getContext('flow')`, keyed by wallet credential identity). Loop turns and Agent tool calls in the same run share one budget; spend is still committed only after a successful sign. A new workflow run starts fresh. Concurrent executions and other workflows using the same credential are **not** covered (each gets a full cupo). Docs, credential UI help, and refusal copy updated accordingly.
+
 ## [0.0.5] - 2026-12-12
 
 Docs, evidence, and Signer/Build/Trigger remediation for the tip. Version **0.0.5** in `package.json`. Confirm registry with `npm view @elitelephant/n8n-nodes-stellar version`. No Mainnet claim. Tip-candidate every-ops matrix recorded (including sign-no-submit and SEP-29 / StrictSend / source / budget refuses on clean n8n 2.x + 3.x). Tip-pack Agent CoA recorded with real OpenRouter model on 2.x + 3.x (`evidence/agent/`, community node types). Portable Signer refuse executions under `evidence/signer-refuse/`.
