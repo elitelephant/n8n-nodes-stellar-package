@@ -1,6 +1,6 @@
 /**
- * Hunt residuals: Check Paid v1 compat (34), paging/memo (35), humanized reads (22),
- * submit timeout (50), SAC muxed Check Paid (49), pack scrub surface (54).
+ * Trigger / Check Paid / reads control regressions: v1 compat, paging/memo,
+ * humanized reads, submit timeout, SAC muxed Check Paid, pack surface.
  */
 import { describe, expect, it, vi } from 'vitest';
 

@@ -39,7 +39,7 @@ Sign requires all three before any use of the secret:
 2. Allowed Destinations (non-empty)
 3. Maximum Fee (positive)
 
-Illegible policy text fails closed (not treated as “no limit”). Prefer static credential fields; expressions that resolve policy values are a residual risk — the node enforces whatever the expression resolves to.
+Illegible policy text fails closed (not treated as “no limit”). Prefer static credential fields; expressions that resolve policy values are an expression risk — the node enforces whatever the expression resolves to.
 
 Sign also requires the envelope’s transaction source and each operation source (when set) to be the wallet’s G-address. Build pins Horizon’s network passphrase and sets `minTime` about 60 seconds before now; Sign refuses envelopes whose `minTime` is more than 60 seconds ahead of now.
 
@@ -50,6 +50,6 @@ Never put these in node JSON, Agent tool results, execution exports, logs, tests
 - `secretKey` / wallet seed (`S…`)
 - Raw credential dumps
 
-Sign success JSON includes at least `signedXdr`, `hash`, and `publicKey` (also `source`, `fee`, `operationCount`, `networkPassphrase`, `refused`, `asTool`, `submitted` — never `secretKey`). On incomplete-policy refuse, Horizon pin mismatch, or SEP-29 refuse (including `continueOnFail`), the run must not return `signedXdr` and must not echo the seed. After a valid sign, a Horizon submit failure still returns `signedXdr` with the submit error when `continueOnFail` is on (spend was already committed). Without `continueOnFail`, the throw carries `signedXdr`/`hash` on the `NodeApiError` body; see `COMPLIANCE.md` for the residual UI limit.
+Sign success JSON includes at least `signedXdr`, `hash`, and `publicKey` (also `source`, `fee`, `operationCount`, `networkPassphrase`, `refused`, `asTool`, `submitted` — never `secretKey`). On incomplete-policy refuse, Horizon pin mismatch, or SEP-29 refuse (including `continueOnFail`), the run must not return `signedXdr` and must not echo the seed. After a valid sign, a Horizon submit failure still returns `signedXdr` with the submit error when `continueOnFail` is on (spend was already committed). Without `continueOnFail`, the throw carries `signedXdr`/`hash` on the `NodeApiError` body; see `COMPLIANCE.md` for the editor UI limit when that body is not shown as a normal output item.
 
-See also `COMPLIANCE.md` (wallet policy and residual expression risk).
+See also `COMPLIANCE.md` (wallet policy and expression risk).

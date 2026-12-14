@@ -4,10 +4,10 @@
  * Lives in n8n `this.getContext('flow')` (runExecutionData.contextData.flow) so Loop
  * re-entries and Agent tool executes in the **same workflow execution** share one budget.
  * Prefer this over `getWorkflowStaticData`, which can persist across executions and races
- * under concurrency — not the intended cupo lifetime.
+ * under concurrency — not the intended budget lifetime.
  *
  * Keyed by credential identity **within one workflow execution** only. This is not a
- * wallet-global ceiling: concurrent executions and other workflows each get a full cupo.
+ * wallet-global ceiling: concurrent executions and other workflows each get a full budget.
  * Debit only via the caller's Map after a successful sign; callers must reload from flow
  * before each commit so parallel Sign branches cannot both spend the same remainder.
  */

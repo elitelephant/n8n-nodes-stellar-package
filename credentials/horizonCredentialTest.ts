@@ -18,11 +18,11 @@ import { whyIncompletePolicy } from '../nodes/StellarSigner/policyGuard';
  * the response, so they cannot require `network_passphrase === credential
  * networkPassphrase` or prove Horizon-shaped JSON. StellarApi therefore uses
  * this function test (literal `helpers.request`) instead of a string-split
- * dodge. See COMPLIANCE.md.
+ * workaround. See COMPLIANCE.md.
  *
  * Credential tests only expose `helpers.request` (ICredentialTestFunctions),
  * not `httpRequest` (node execute). Calling httpRequest throws
- * "is not a function" (N1). Literal `.request` may trip
+ * "is not a function". Literal `.request` may trip
  * `no-deprecated-workflow-functions`; that is intentional and documented —
  * do not obfuscate the helper name.
  */

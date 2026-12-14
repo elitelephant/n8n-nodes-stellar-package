@@ -834,7 +834,7 @@
   },
   "workflowData": {
     "id": "h1jwZ0FW2yuOiXWE",
-    "name": "Tip05 Agent CoA OpenRouter (3.x)",
+    "name": "Tip05 Agent verification OpenRouter (3.x)",
     "nodes": [
       {
         "parameters": {
@@ -1029,9 +1029,9 @@
   },
   "meta": {
     "packageEvidence": {
-      "label": "tip-candidate",
+      "label": "local-tip-verification",
       "channel": "3.x",
-      "installMethod": "spike-local-tarball-N8N_CUSTOM_EXTENSIONS",
+      "installMethod": "local-tip-tarball-custom-extensions",
       "packageVersion": "0.0.5",
       "tipSha": "f2af9b59075769fac667b5c3f74c808d7903f51c",
       "tarballSha256": "95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8",
@@ -1042,7 +1042,7 @@
       "publicKey": "GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS",
       "destination": "GDY2OKTWQNRJWOCLD2WPDJHKZCPZFMPHRKGOS2FEZGHXDJNGCAPDFTRH",
       "txHash": "5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb",
-      "note": "Sanitized reimportable Agent CoA. Full XDR kept; secrets/credential ids replaced."
+      "note": "Sanitized reimportable Agent verification. Full XDR kept; secrets/credential ids replaced."
     }
   }
 }

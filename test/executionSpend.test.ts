@@ -225,7 +225,7 @@ describe('execution-scoped Maximum Amounts across Sign executes', () => {
 		expect(description).not.toMatch(/split across runs/i);
 	});
 
-	it('without shared flow context, isolated executes each get a full cupo', async () => {
+	it('without shared flow context, isolated executes each get a full budget', async () => {
 		const source = sdk.Keypair.random();
 		const dest = sdk.Keypair.random().publicKey();
 		const first = buildPayment({ source, destination: dest, amount: '0.6', sequence: '31' });
@@ -244,7 +244,7 @@ describe('execution-scoped Maximum Amounts across Sign executes', () => {
 		);
 		expect(out1[0][0].json).toMatchObject({ refused: false });
 
-		// No getContext → each call uses an ephemeral bag (documented residual for non-n8n hosts).
+		// No getContext → each call uses an ephemeral bag (documented limit for non-n8n hosts).
 		const out2 = await node.execute.call(
 			createSignCtx({
 				wallet,
@@ -327,7 +327,7 @@ describe('execution-scoped Maximum Amounts across Sign executes', () => {
 		expect(outB[0][0].json).toMatchObject({ refused: false });
 	});
 
-	it('parallel Sign branches reload spend before commit (shared flow cupo)', async () => {
+	it('parallel Sign branches reload spend before commit (shared flow budget)', async () => {
 		const source = sdk.Keypair.random();
 		const dest = sdk.Keypair.random().publicKey();
 		const a = buildPayment({ source, destination: dest, amount: '0.6', sequence: '61' });

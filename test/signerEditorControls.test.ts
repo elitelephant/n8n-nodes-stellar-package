@@ -1,6 +1,6 @@
 /**
- * Hunt-2026-12-12 Signer/Submit/policy remediation regressions (H-SEQ, H-HTTP, H-UNSETTLED,
- * H-STOP, H-BOOL, H-OPUI, H-CAP, H-GAP, M-LEAK). Fake Horizon only — no live network.
+ * Signer / Submit / policy editor and execute control regressions.
+ * Fake Horizon only — no live network.
  */
 import { describe, expect, it, vi } from 'vitest';
 
@@ -115,8 +115,8 @@ function createSignCtx(opts: {
 	};
 }
 
-describe('H-SEQ: non-time preconditions / absurd sequence', () => {
-	it('refuses minAccountSequence brick envelope (hunt brick shape)', () => {
+describe('Non-time preconditions / absurd sequence', () => {
+	it('refuses minAccountSequence brick envelope', () => {
 		const source = sdk.Keypair.random();
 		const dest = sdk.Keypair.random().publicKey();
 		const { xdr } = buildPayment({
@@ -180,7 +180,7 @@ describe('H-SEQ: non-time preconditions / absurd sequence', () => {
 	});
 });
 
-describe('H-HTTP: require matching hash; https Horizon', () => {
+describe('Require matching hash; https Horizon', () => {
 	it('normalizeHorizonUrl upgrades public http:// to https://; keeps local http', () => {
 		expect(normalizeHorizonUrl('http://horizon-testnet.stellar.org')).toBe(
 			'https://horizon-testnet.stellar.org',
@@ -208,7 +208,7 @@ describe('H-HTTP: require matching hash; https Horizon', () => {
 				return { network_passphrase: PASSPHRASE };
 			}
 			if (url.endsWith('/transactions') && opts.method === 'POST') {
-				// Redirect-shaped list body (no hash) — hunt H-HTTP.
+				// Redirect-shaped list body (no hash).
 				return {
 					statusCode: 200,
 					body: {
@@ -269,7 +269,7 @@ describe('H-HTTP: require matching hash; https Horizon', () => {
 	});
 });
 
-describe('H-BOOL: strict Submit to Horizon parse', () => {
+describe('Strict Submit to Horizon parse', () => {
 	it('parseSubmitToHorizonFlag treats string false as false', () => {
 		const node = { name: 'Stellar Signer' } as never;
 		expect(parseSubmitToHorizonFlag('false', node, 0)).toBe(false);
@@ -302,8 +302,8 @@ describe('H-BOOL: strict Submit to Horizon parse', () => {
 	});
 });
 
-describe('H-OPUI: Operation not 1:1 with credentials (signAndSubmit replaces decoy)', () => {
-	it('Operation has Sign, Sign and Submit, Submit with distinct Agent actions (no decoy)', () => {
+describe('Operation not 1:1 with credentials (signAndSubmit keeps Operation visible)', () => {
+	it('Operation has Sign, Sign and Submit, Submit with distinct Agent actions', () => {
 		const desc = new StellarSigner().description;
 		const resource = desc.properties.find((p) => p.name === 'resource');
 		expect(resource).toBeDefined();
@@ -338,7 +338,7 @@ describe('H-OPUI: Operation not 1:1 with credentials (signAndSubmit replaces dec
 	});
 });
 
-describe('H-CAP: execution-scoped caps; no split-across-runs advice', () => {
+describe('Execution-scoped caps; no split-across-runs advice', () => {
 	it('over-total refusal names workflow-execution scope and does not suggest splitting', () => {
 		const source = sdk.Keypair.random();
 		const dest = sdk.Keypair.random().publicKey();
@@ -369,7 +369,7 @@ describe('H-CAP: execution-scoped caps; no split-across-runs advice', () => {
 	});
 });
 
-describe('H-UNSETTLED / H-STOP / H-GAP', () => {
+describe('Unsettled / stop / gap submit behaviour', () => {
 	it('Sign+Submit timeout message carries hash and do-not-rebuild', async () => {
 		const source = sdk.Keypair.random();
 		const dest = sdk.Keypair.random().publicKey();
@@ -523,7 +523,7 @@ describe('H-UNSETTLED / H-STOP / H-GAP', () => {
 	}, 20_000);
 });
 
-describe('M-LEAK: passphrase mismatch does not echo credential value', () => {
+describe('Passphrase mismatch does not echo credential value', () => {
 	it('assertNetworkPassphrase message omits the credential passphrase', async () => {
 		const secretLooking = 'S' + 'A'.repeat(55);
 		const httpRequest = vi.fn(async () => ({

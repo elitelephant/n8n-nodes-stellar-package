@@ -1,5 +1,5 @@
 /**
- * WS2 edge gates: SEP-29 order spy, multi-item cupo, path abuse, op.source,
+ * Signer edge controls: SEP-29 order spy, multi-item budget, path abuse, op.source,
  * Build pin/minTime, Sign future minTime, submit-fail keeps signedXdr.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -106,7 +106,7 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-describe('WS2: Sign order spy (SEP-29 before secret/sign)', () => {
+describe('Sign order spy (SEP-29 before secret/sign)', () => {
 	it('fails the gate if Keypair.fromSecret runs before SEP-29 HTTP', async () => {
 		const source = sdk.Keypair.random();
 		const dest = sdk.Keypair.random().publicKey();
@@ -196,8 +196,8 @@ describe('WS2: Sign order spy (SEP-29 before secret/sign)', () => {
 	});
 });
 
-describe('WS2: multi-item SEP-29 fail does not burn item1 budget', () => {
-	it('item0 SEP-29 refuse leaves full cupo for item1', async () => {
+describe('multi-item SEP-29 fail does not burn item1 budget', () => {
+	it('item0 SEP-29 refuse leaves full budget for item1', async () => {
 		const source = sdk.Keypair.random();
 		const destMemo = sdk.Keypair.random().publicKey();
 		const destOk = sdk.Keypair.random().publicKey();
@@ -252,7 +252,7 @@ describe('WS2: multi-item SEP-29 fail does not burn item1 budget', () => {
 	});
 });
 
-describe('WS2: path payment rules', () => {
+describe('path payment rules', () => {
 	it('refuses StrictSend when destAsset differs from send asset (destMin is not a cap)', () => {
 		const source = sdk.Keypair.random();
 		const dest = sdk.Keypair.random().publicKey();
@@ -359,7 +359,7 @@ describe('WS2: path payment rules', () => {
 	});
 });
 
-describe('WS2: op.source and minTime', () => {
+describe('op.source and minTime', () => {
 	it('refuses when op.source differs from envelope/wallet source', () => {
 		const source = sdk.Keypair.random();
 		const other = sdk.Keypair.random();
@@ -398,7 +398,7 @@ describe('WS2: op.source and minTime', () => {
 	});
 });
 
-describe('WS2: Build pin + minTime slack constant', () => {
+describe('Build pin + minTime slack constant', () => {
 	it('BUILD_MIN_TIME_SLACK_SECONDS is 60', () => {
 		expect(MIN_TIME_SLACK_SECONDS).toBe(60);
 		expect(BUILD_MIN_TIME_SLACK_SECONDS).toBe(MIN_TIME_SLACK_SECONDS);
@@ -432,7 +432,7 @@ describe('WS2: Build pin + minTime slack constant', () => {
 	});
 });
 
-describe('WS2: dry walletPublicKey before Keypair.fromSecret', () => {
+describe('dry walletPublicKey before Keypair.fromSecret', () => {
 	it('refuses wrong tx.source in dry without Keypair.fromSecret', async () => {
 		const wallet = sdk.Keypair.random();
 		const foreign = sdk.Keypair.random();
@@ -478,7 +478,7 @@ describe('WS2: dry walletPublicKey before Keypair.fromSecret', () => {
 	});
 });
 
-describe('WS2: submit fail still returns signedXdr', () => {
+describe('submit fail still returns signedXdr', () => {
 	it('Sign+Submit continueOnFail returns signedXdr with submit error', async () => {
 		const source = sdk.Keypair.random();
 		const dest = sdk.Keypair.random().publicKey();

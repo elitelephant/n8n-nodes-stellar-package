@@ -57,7 +57,7 @@ export class StellarTrigger implements INodeType {
 				default: '',
 				required: true,
 				description:
-					'G-account (or muxed M…) to watch. Only inbound payments are emitted (including SAC invoke_host_function transfers). Changing Account ID, Horizon URL, or network passphrase resets the cursor. Unfunded accounts wait at cursor 0 until the first deposit. On first poll, inbound ops with created_at inside a ~5 minute catch-up window may emit once (N6 publish gap — not XDR TTL); older history does not. A page cap can still drop older in-window history (incompleteBootstrap / F21). Prefer a poll interval ≤ 5 minutes. Each poll pins Horizon network_passphrase to the credential.',
+					'G-account (or muxed M…) to watch. Only inbound payments are emitted (including SAC invoke_host_function transfers). Changing Account ID, Horizon URL, or network passphrase resets the cursor. Unfunded accounts wait at cursor 0 until the first deposit. On first poll, inbound ops with created_at inside a ~5 minute catch-up window may emit once (not XDR TTL); older history does not. A page cap can still drop older in-window history (incompleteBootstrap). Prefer a poll interval ≤ 5 minutes. Each poll pins Horizon network_passphrase to the credential.',
 			},
 		],
 	};
@@ -134,7 +134,7 @@ export class StellarTrigger implements INodeType {
 			  }
 			| undefined;
 		try {
-			// Pin Horizon network_passphrase like Build/Sign/credential Test (F11) so a
+			// Pin Horizon network_passphrase like Build/Sign/credential Test so a
 			// Testnet↔Mainnet credential mismatch cannot silently poll the wrong ledger.
 			await transport.assertNetworkPassphrase(networkPassphrase);
 			if (isManual) {

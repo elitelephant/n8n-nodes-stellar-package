@@ -1,11 +1,11 @@
-# Every-ops matrix — tip-candidate 0.0.5
+# Every-ops matrix — pre-release local tip 0.0.5
 
-- **Label:** tip-candidate (NOT npm-registry PASS)
+- **Label:** local-tip-verification (NOT npm-registry PASS)
 - **Package:** `@elitelephant/n8n-nodes-stellar@0.0.5`
 - **Tip pack SHA:** `f2af9b59075769fac667b5c3f74c808d7903f51c`
 - **Tarball sha256:** `95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8`
-- **Docs HEAD (Agent CoA record):** `ade58c07a85a7a85b7011c58788295605be43c60` (later docs-only commits may advance HEAD without re-packing)
-- **Install:** `spike-local-tarball-N8N_CUSTOM_EXTENSIONS` (local tip pack; not community-packages registry)
+- **Docs note:** Agent verification recorded at `ade58c07a85a7a85b7011c58788295605be43c60`; later docs-only commits may advance HEAD without re-packing. Evidence frozen at tip pack SHA above.
+- **Install:** `local-tip-tarball-custom-extensions` (local tip pack; not community-packages registry)
 - **Public key:** `GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS`
 - **Date:** 2026-12-12
 
@@ -48,12 +48,12 @@ Portable public proof: tip pack SHA + tarball sha256 + explorer hashes below (an
 
 ## Honesty
 
-- Do **not** treat this file as registry CoA for published npm.
-- Agent tip-candidate CoA: **PASS** both channels with real OpenRouter model `openai/gpt-4o-mini` — public in-repo `evidence/agent/{2.x,3.x}/`. Stub Agent history is demoted in `EVIDENCE.md`.
+- Do **not** treat this file as registry Agent verification for published npm.
+- Agent local tip verification: **PASS** both channels with real OpenRouter model `openai/gpt-4o-mini` — public in-repo `evidence/agent/{2.x,3.x}/`. Stub Agent history is prior-registry only in `EVIDENCE.md`.
 - Mainnet still **Not done**.
-- Optional refuses (SEP-29 / path / source / budget) **PASS** on tip-candidate (2.x + 3.x). Portable executions: `evidence/signer-refuse/`.
+- Optional refuses (SEP-29 / path / source / budget) **PASS** on local tip verification (2.x + 3.x). Portable executions: `evidence/signer-refuse/`.
 - **sign-no-submit** **PASS** both channels (Sign within policy, submit off; on-chain hash is the signed envelope hash from the tip exercise).
-- Matrix tip pack SHA tracks the refuse-pack / Agent exercise (`f2af9b5…`); earlier every-ops rows still cite `a5b21b2…`. Docs HEAD at Agent CoA record: `ade58c0…`.
+- Matrix tip pack SHA tracks the refuse-pack / Agent exercise (`f2af9b5…`); earlier every-ops rows still cite `a5b21b2…`. Docs note at Agent verification record: `ade58c0…`.
 
 ## Optional refuse fixtures (2026-12-12)
 
@@ -61,4 +61,4 @@ Portable public proof: tip pack SHA + tarball sha256 + explorer hashes below (an
 - path issuer G (fixture only): `GBXX7OKXW3WXZ7LM3KNKSVWLHW5D2NQFR66345IWUAFHAXYDEDECWRPB`
 - foreign op.source G (fixture only): `GBXZ2THQNBBB5AIU6RMGPCODI55F7RLY3JMRTTV6IGGTAPCYWDEX6F53`
 - Tip pack SHA for refuse rows: `f2af9b59075769fac667b5c3f74c808d7903f51c` / tarball sha256 `95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8`
-- Earlier every-ops rows keep tip SHA `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` from the prior tip-candidate pack exercise.
+- Earlier every-ops rows keep tip SHA `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` from the prior local tip pack exercise.

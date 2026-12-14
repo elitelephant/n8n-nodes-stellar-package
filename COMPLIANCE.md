@@ -2,7 +2,7 @@
 
 This package ships a build-time bundle of `@stellar/stellar-sdk/base` **17.5.0** so runtime `dependencies` can stay empty for the n8n community scanner. Network I/O uses n8n's `this.helpers.httpRequest` via `HorizonTransport`, not the SDK Horizon client.
 
-### Cloud eligibility (N4) — `strict` + default ESLint
+### Cloud eligibility — `strict` + default ESLint
 
 - `package.json` → `n8n.strict` is **`true`** (matches SOW PDF §3 / working copy §4).
 - `eslint.config.mjs` is the exact `@n8n/node-cli` default template (`import { config } from '@n8n/node-cli/eslint'; export default config;`) — no custom ignores, no folder-wide eslint-disable.
@@ -47,7 +47,7 @@ Runtime value is unchanged. The rule only flags static string literals, so the p
 
 ## Transport
 
-`transport/horizonTransport.ts` replaces Horizon HTTP with `httpRequest`. Delays use `sleep` from `n8n-workflow`, not the timer global `setTimeout`. SEP-29 memo checks run before submit on already-signed Submit (`config.memo_required` / `MQ==`). On SEP-29 Horizon account lookup for payment destinations, HTTP **404** **refuses** signing/submit (same as Build requiring an existing G account), so a later `memo_required` account cannot skip the memo check (TOCTOU closed for that path). `createAccount` destinations are omitted from SEP-29 probes (they cannot exist on Horizon yet). Submit HTTP 200 is success only when `successful === true` (fail closed otherwise). Signer **Sign** pins Horizon `network_passphrase` first, then dry-checks policy (no spend commit), then runs SEP-29 **before** loading Keypair or committing spend (empty memo payloads do not count; muxed M destinations are refused by policy). Before each dry/commit, Sign reloads spend from `getContext('flow')` so parallel branches cannot both pass the same remaining budget. Build uses the same Horizon passphrase pin and sets `minTime` about 60 seconds before now. Trigger poll pins the same passphrase before each poll (F11).
+`transport/horizonTransport.ts` replaces Horizon HTTP with `httpRequest`. Delays use `sleep` from `n8n-workflow`, not the timer global `setTimeout`. SEP-29 memo checks run before submit on already-signed Submit (`config.memo_required` / `MQ==`). On SEP-29 Horizon account lookup for payment destinations, HTTP **404** **refuses** signing/submit (same as Build requiring an existing G account), so a later `memo_required` account cannot skip the memo check (TOCTOU closed for that path). `createAccount` destinations are omitted from SEP-29 probes (they cannot exist on Horizon yet). Submit HTTP 200 is success only when `successful === true` (fail closed otherwise). Signer **Sign** pins Horizon `network_passphrase` first, then dry-checks policy (no spend commit), then runs SEP-29 **before** loading Keypair or committing spend (empty memo payloads do not count; muxed M destinations are refused by policy). Before each dry/commit, Sign reloads spend from `getContext('flow')` so parallel branches cannot both pass the same remaining budget. Build uses the same Horizon passphrase pin and sets `minTime` about 60 seconds before now. Trigger poll pins the same passphrase before each poll.
 
 ### Check Paid decision table (memo-less / 404)
 
@@ -60,35 +60,35 @@ Runtime value is unchanged. The rule only flags static string literals, so the p
 | Non-Horizon HTTP 200 | Error (not `paid: false`) |
 | Window exhausted, no match | `paid: false` + `searchExhausted: true` |
 
-### Build uniqueness salt (F09) vs payment identity (F08)
+### Build uniqueness salt vs payment identity
 
-Build may add 0…`saltMax` seconds to `maxTime` where `saltMax = min(31, max(0, 3600 − timeLimitSeconds))`. Time Limit 3600 ⇒ salt 0 (deterministic). That salt diversifies envelope hashes only; it is **not** payment idempotency. Same economic intent / same-second retries can still collide. Finding-26 Fixed does not close F08.
+Build may add 0…`saltMax` seconds to `maxTime` where `saltMax = min(31, max(0, 3600 − timeLimitSeconds))`. Time Limit 3600 ⇒ salt 0 (deterministic). That salt diversifies envelope hashes only; it is **not** payment idempotency. Same economic intent / same-second retries can still collide.
 
-### Trigger bootstrap (N6 vs F21)
+### Trigger bootstrap — catch-up window vs page cap
 
-`BOOTSTRAP_CATCHUP_MS` is **5 minutes** of `created_at` catch-up on first poll — not XDR TTL. Separately, a ~20×200 page cap can stop catch-up early; `incompleteBootstrap: true` marks that case (F21). Do not widen the 5-minute window to compensate for page-cap loss.
+`BOOTSTRAP_CATCHUP_MS` is **5 minutes** of `created_at` catch-up on first poll — not XDR TTL. Separately, a ~20×200 page cap can stop catch-up early; `incompleteBootstrap: true` marks that case. Do not widen the 5-minute window to compensate for page-cap loss.
 
-## Credential Test and `helpers.request` (P3 / N1)
+## Credential Test and `helpers.request`
 
-n8n credential Test helpers expose **`helpers.request` only** (`ICredentialTestFunctions`), not `httpRequest`. Using `httpRequest` in a credential test throws `is not a function` (N1).
+n8n credential Test helpers expose **`helpers.request` only** (`ICredentialTestFunctions`), not `httpRequest`. Using `httpRequest` in a credential test throws `is not a function`.
 
 **StellarApi** cannot use a pure declarative `ICredentialTestRequest` for the product check: `rules` only support `responseCode` (HTTP error codes) and `responseSuccessBody` (fail when `body[key] ===` a **static** value — meant for error payloads on 2xx). Rules do **not** compare Horizon’s `network_passphrase` to the credential’s Network Passphrase, so passphrase match and Horizon-shaped JSON stay in a function test.
 
 **StellarWalletApi** uses the same Horizon GET via literal `this.helpers.request(...)`, plus StrKey secret checksum (G-address / bad checksum / missing are distinct) and incomplete-policy refuse using the same WHY strings as Sign (`policyGuard`).
 
-The community scanner rule `no-deprecated-workflow-functions` flags literal `.request`. That is a **false positive for this credential-test-only path**: there is no `httpRequest` on the credential helper surface. Do **not** obfuscate the helper name (no `['re','quest'].join('')`). Leave the literal call; treat a scanner hit as documented evidence here, not as a reason to hide the call. Package `npm run lint` allows this line via an adjacent `eslint-disable-next-line` with the N1 rationale; local `scan-community-package` may still report it (and the compiled `dist/` copy) — that is expected for N4/Phase 1b, not a reason to change the helper.
+The community scanner rule `no-deprecated-workflow-functions` flags literal `.request`. That is a **false positive for this credential-test-only path**: there is no `httpRequest` on the credential helper surface. Do **not** obfuscate the helper name (no `['re','quest'].join('')`). Leave the literal call; treat a scanner hit as documented evidence here, not as a reason to hide the call. Package `npm run lint` allows this line via an adjacent `eslint-disable-next-line` with that rationale; local `scan-community-package` may still report it (and the compiled `dist/` copy) — that is expected under Cloud eligibility, not a reason to change the helper.
 
-## Dual credentials on Signer (F27 / N4 scan)
+## Dual credentials on Signer
 
-`StellarSigner` lists **both** `stellarApi` and `stellarWalletApi` without operation `displayOptions` (F27: operation-gating hid Operation in the editor). Execute paths enforce which credential is required. Package lint uses `eslint-disable-next-line @n8n/community-nodes/single-credential-per-node` on that `credentials` array. Local community **scan** may still flag `single-credential-per-node` — do **not** re-add operation `displayOptions` on credentials to silence the scanner.
+`StellarSigner` lists **both** `stellarApi` and `stellarWalletApi` without operation `displayOptions` (operation-gating hid Operation in the editor). Execute paths enforce which credential is required. Package lint uses `eslint-disable-next-line @n8n/community-nodes/single-credential-per-node` on that `credentials` array. Local community **scan** may still flag `single-credential-per-node` — do **not** re-add operation `displayOptions` on credentials to silence the scanner.
 
-## Wallet credential and residual expression risk
+## Wallet credential and expression risk
 
 - `stellarApi` holds Horizon URL + network passphrase only (read/build). It must not store a secret seed.
 - `stellarWalletApi` holds the secret seed, Horizon URL + network passphrase (credential reachability / future submit), and signing policy fields (Allowed Operations, Maximum Amounts, Allowed Assets, Allowed Destinations, Maximum Fee, Allow Message Signing). Its credential `test` checks StrKey secret validity, incomplete policy (Amounts / Destinations / positive Maximum Fee), then Horizon root + passphrase match, and must not surface `secretKey`.
 - Store the secret only in the credential password field. Never paste it into node parameters, workflow JSON, tests outputs, or docs.
 - Policy parsing is fail-closed: an illegible policy field invalidates the whole policy (it is never treated as “no limit”). Parser error text names the field and how to fix it; it must not echo the entered value.
-- A credential policy is enforced only by node code on the paths that run it — not by Stellar or by n8n itself. n8n expressions that resolve credential field values are a residual risk: whatever the expression resolves to is what the node reads. Prefer static credential fields for policy bounds.
+- A credential policy is enforced only by node code on the paths that run it — not by Stellar or by n8n itself. n8n expressions that resolve credential field values are an expression risk: whatever the expression resolves to is what the node reads. Prefer static credential fields for policy bounds.
 - Signer **Sign** refuses before any signing use of `secretKey` when Maximum Amounts, Allowed Destinations, or a positive Maximum Fee is missing, on every execute path. Refuse errors use stable English *why* strings and must not echo the seed (`continueOnFail` paths call `assertNoSecretLeak` and do not return `signedXdr` on pin/SEP-29 refuse). A composite tool-execution signal is recorded for “as a tool” checks; under refuse-always it does not gate refuse. After the policy minimum passes, the node pins Horizon to the wallet network, dry-checks within-policy rules fail-closed (`checkPolicy` also requires Amounts+Destinations; empty Allowed Operations → `payment` only; no fee-bump; no muxed M; transaction and operation sources must be the wallet G — dry derives G from the seed without `Keypair.fromSecret`; StrictSend only when send and destination assets match; cumulative amounts per workflow execution (flow context; Loop + Agent tool calls share that credential’s **per-execution** budget — not wallet-global) / fee / `maxTime` within 3600s; non-time preconditions and absurd sequences refused), runs SEP-29, then loads `Keypair.fromSecret` and commits spend only after SEP-29 passes, and signs with bundled `/base`. Optional Sign+Submit reuses the pinned Horizon URL; unsettled outcomes name the hash and say not to rebuild; Stop-mode errors after a settled item name those hashes. A submit failure after a valid sign still returns `signedXdr` on the error item when `continueOnFail` is on. Network-passphrase mismatch errors must not echo the credential value. When `continueOnFail` is off, n8n throws `NodeApiError` with `signedXdr`/`hash` on `errorResponse.body` (and a `signedXdr in error body` note in `description`) — that is the attach point under n8n’s throw model; the editor may not show that body as a normal output item. Prefer `continueOnFail` when the workflow must keep the XDR as item JSON. Execution JSON must never include `secretKey` or the seed string.
 
 ## What this package runs (from 0.0.3)

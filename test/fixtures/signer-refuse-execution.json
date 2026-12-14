@@ -1,5 +1,5 @@
 {
-	"$comment": "CI shape only: sanitized incomplete-policy refuse from n8n 2.50.9 + npm @elitelephant/n8n-nodes-stellar@0.0.4 (Agent tool path). Outer execution.status may read success while the Signer tool run is error/refuse — that is refuse evidence, not Sign success theater. Not tip-candidate every-ops; not Agent CoA for tip 0.0.5. Portable tip proof: evidence/every-ops-matrix.md + explorer hashes in EVIDENCE.md. No secrets, no Mainnet. 2026-12-12.",
+	"$comment": "CI shape only: sanitized incomplete-policy refuse from n8n 2.50.9 + npm @elitelephant/n8n-nodes-stellar@0.0.4 (Agent tool path). Outer execution.status may read success while the Signer tool run is error/refuse — that is refuse evidence, not Sign success theater. Not local-tip-verification every-ops; not Agent verification for tip 0.0.5. Portable tip proof: evidence/every-ops-matrix.md + explorer hashes in EVIDENCE.md. No secrets, no Mainnet. 2026-12-12.",
 	"workflow": {
 		"name": "Signer refuse as tool (sanitized; registry 0.0.4 incomplete-policy)",
 		"nodes": [
@@ -82,7 +82,7 @@
 			"installMethod": "npm-registry",
 			"channel": "2.x",
 			"exportedAt": "2026-12-12",
-			"note": "Sanitized registry 0.0.4 shape only — not portable tip proof. Tip every-ops: evidence/every-ops-matrix.md. Tip Agent CoA: evidence/agent/{2.x,3.x}/."
+			"note": "Sanitized registry 0.0.4 shape only — not portable tip proof. Tip every-ops: evidence/every-ops-matrix.md. Tip Agent verification: evidence/agent/{2.x,3.x}/."
 		}
 	}
 }

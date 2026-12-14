@@ -6,71 +6,67 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ## [Unreleased]
 
 ### Fixed
-- **Search description (42):** Trigger node type renamed `stellarTrigger` → `stellarInboundTrigger` so n8n Node Creator does not pair it with `stellar` (strip-`Trigger` merge) and overwrite the Stellar action row description with the poll blurb. Display name stays **Stellar Trigger**. Existing workflows that pin the old type string need a one-line type update.
+- **Search description:** Trigger node type renamed `stellarTrigger` → `stellarInboundTrigger` so n8n Node Creator does not pair it with `stellar` (strip-`Trigger` merge) and overwrite the Stellar action row description with the poll blurb. Display name stays **Stellar Trigger**. Existing workflows that pin the old type string need a one-line type update.
+- **Credential Test:** Horizon credential test uses n8n `helpers.request` (what credential tests expose), not `httpRequest`, so good Wallet/API credentials go green and bad URL/passphrase/seed stay distinct reds.
+- **Build fee vs Maximum Fee:** Empty Fee is capped at the Wallet Maximum Fee default (1000 stroops) after Horizon `suggestFee`, so default Build→Sign no longer refuses on quiet/skewed `fee_charged.p50`.
+- **Example:** `examples/build-sign-basic.json` uses `sourceAccount` (Build’s parameter name).
+- **Fee validation:** Build refuses Fee &lt; 100 and non-numeric Fee text with clear English errors.
+- **Check Paid v1 upgrade:** typeVersion 1 keeps a flat Operation list (no Resource gate) so 0.0.2 Check Paid workflows still resolve Amount/Memo; v2 keeps Resource › Payment.
+- **Check Paid dual ops:** per-execute reuse excludes by Horizon **operation id**, not only transaction hash, so two equal payments in one tx can each mark an order paid.
+- **Get Account / Get Transaction errors:** humanized English messages (and status parsed from n8n’s “status code NNN” text); generic Horizon “resource at the url” detail is not preferred.
+- **Submit timeout:** form POST submit uses the same ~30s default timeout as reads.
+- **Pack surface:** COMPLIANCE drops personal attribution while staying honest about SOW pin/`strict`; evidence meta keys use product labels; `assert-package-controls` fails closed on banned strings in packed docs/evidence.
 
 ### Changed
-- **Cloud eligibility (N4):** `n8n.strict` is `true`; `eslint.config.mjs` is the exact `@n8n/node-cli` default template (no custom ignores). Tests rewritten off banned Node builtins (`node:fs` / `path` / `url` / `module`) to source + JSON imports so default Cloud lint stays green. SDK remains **17.5.0** (CAP-84) vs SOW **17.1.0** — documented in `COMPLIANCE.md`.
-
-### Fixed
-- **Credential Test (N1):** Horizon credential test uses n8n `helpers.request` (what credential tests expose), not `httpRequest`, so good Wallet/API credentials go green and bad URL/passphrase/seed stay distinct reds.
-- **Build fee vs Maximum Fee (N2B):** Empty Fee is capped at the Wallet Maximum Fee default (1000 stroops) after Horizon `suggestFee`, so default Build→Sign no longer refuses on quiet/skewed `fee_charged.p50`.
-- **Example (N3):** `examples/build-sign-basic.json` uses `sourceAccount` (Build’s parameter name).
-- **Fee validation (N7):** Build refuses Fee &lt; 100 and non-numeric Fee text with clear English errors.
-- **Check Paid v1 upgrade (34):** typeVersion 1 keeps a flat Operation list (no Resource gate) so 0.0.2 Check Paid workflows still resolve Amount/Memo; v2 keeps Resource › Payment.
-- **Check Paid dual ops (N9):** per-execute reuse excludes by Horizon **operation id**, not only transaction hash, so two equal payments in one tx can each mark an order paid.
-- **Get Account / Get Transaction errors (22):** humanized English messages (and status parsed from n8n’s “status code NNN” text); generic Horizon “resource at the url” detail is not preferred.
-- **Submit timeout (50):** form POST submit uses the same ~30s default timeout as reads.
-- **Pack scrub (54):** COMPLIANCE drops personal attribution while staying honest about SOW pin/`strict`; evidence meta key renamed off the lab codeword; `assert-package-controls` fails closed on banned strings in packed docs/evidence.
-
-### Changed
-- **Behaviour:** Maximum Amounts are scoped per **workflow execution** (n8n `getContext('flow')`, keyed by wallet credential identity). Loop turns and Agent tool calls in the same run share one budget; spend is still committed only after a successful sign. A new workflow run starts fresh. Concurrent executions and other workflows using the same credential are **not** covered (each gets a full cupo). Sign reloads spend from flow context before each dry/commit so parallel branches cannot both spend the same remainder. Docs, credential UI help, and refusal copy updated accordingly.
+- **Cloud eligibility:** `n8n.strict` is `true`; `eslint.config.mjs` is the exact `@n8n/node-cli` default template (no custom ignores). Tests rewritten off banned Node builtins (`node:fs` / `path` / `url` / `module`) to source + JSON imports so default Cloud lint stays green. SDK remains **17.5.0** (CAP-84) vs SOW **17.1.0** — documented in `COMPLIANCE.md`.
+- **Behaviour:** Maximum Amounts are scoped per **workflow execution** (n8n `getContext('flow')`, keyed by wallet credential identity). Loop turns and Agent tool calls in the same run share one budget; spend is still committed only after a successful sign. A new workflow run starts fresh. Concurrent executions and other workflows using the same credential are **not** covered (each gets a full budget). Sign reloads spend from flow context before each dry/commit so parallel branches cannot both spend the same remainder. Docs, credential UI help, and refusal copy updated accordingly.
 - **Submit:** HTTP 200 is `success` only when body `successful === true` (missing/false → `transaction_failed`).
 - **SEP-29:** payment-destination Horizon **404** refuses Sign/Submit (aligns with Build; closes TOCTOU). `createAccount` destinations omitted from SEP-29 probes.
 - **SDK:** `@stellar/stellar-sdk` /base bumped **17.1.0 → 17.5.0** (CAP-84 / protocol 30; SOW 17.1 pin superseded). Rebundle, notices, `check:xdr`, Address smoke.
-- **Agent / Operation (N10, 29):** Replaced the `_editorDecoy` placeholder with Operation **Sign and Submit**. Wallet credential maps to both Sign and Sign and Submit (breaks n8n’s 1:1 Operation↔credential hide heuristic). Agent auto tool `action` texts are distinct for Sign (no submit), Sign and Submit (pays), and Submit (already-signed).
-- **Signer batch (7):** After a refused item while submitting, later items abort without sign/submit (sequence gap). Messages no longer mix “may have been paid” with “rebuild”.
-- **Submit errors (21):** User-visible reject messages include Horizon `extras.result_codes` (e.g. `op_underfunded`) and the hash; definitive rejects say nothing was paid.
-- **Build/Sign races (26):** Build salts `maxTime` so same-second equal Builds get distinct hashes; submit pre-looks up the hash and fail-closes duplicates already on ledger (not a second success).
-- **Long batches (27):** Build hard-refuses when Time Limit cannot cover the multi-item batch; Sign+submit refuses before sign when the remaining window is too small and aborts the rest.
-- **Trigger (N5 / 14 / N6 / 18 / 52):** Migrate 0.0.4 `paymentCursor` without `paymentCursorScope` when Account ID matches (no wipe/re-bootstrap). Bootstrap catch-up is ~5 minutes (emit inbound in-window on first poll, park at tip) instead of a ~26h leave-before-tip lookback — reduces pre-publish noise and recovers multi-payment publish gaps inside the window. SAC `invoke_host_function` inbound emits with `amount`/`from`/`to`; `account_merge` gets explicit `amount: null` plus `from`/`to`. Fetch Test Event still never clears production cursor/scope.
+- **Agent / Operation:** Replaced the `_editorDecoy` placeholder with Operation **Sign and Submit**. Wallet credential maps to both Sign and Sign and Submit (breaks n8n’s 1:1 Operation↔credential hide heuristic). Agent auto tool `action` texts are distinct for Sign (no submit), Sign and Submit (pays), and Submit (already-signed).
+- **Signer batch:** After a refused item while submitting, later items abort without sign/submit (sequence gap). Messages no longer mix “may have been paid” with “rebuild”.
+- **Submit errors:** User-visible reject messages include Horizon `extras.result_codes` (e.g. `op_underfunded`) and the hash; definitive rejects say nothing was paid.
+- **Build/Sign races:** Build salts `maxTime` so same-second equal Builds get distinct hashes; submit pre-looks up the hash and fail-closes duplicates already on ledger (not a second success).
+- **Long batches:** Build hard-refuses when Time Limit cannot cover the multi-item batch; Sign+submit refuses before sign when the remaining window is too small and aborts the rest.
+- **Trigger:** Migrate 0.0.4 `paymentCursor` without `paymentCursorScope` when Account ID matches (no wipe/re-bootstrap). Bootstrap catch-up is ~5 minutes (emit inbound in-window on first poll, park at tip) instead of a ~26h leave-before-tip lookback — reduces pre-publish noise and recovers multi-payment publish gaps inside the window. SAC `invoke_host_function` inbound emits with `amount`/`from`/`to`; `account_merge` gets explicit `amount: null` plus `from`/`to`. Fetch Test Event still never clears production cursor/scope.
 - **Horizon URL:** `normalizeHorizonUrl` still upgrades public `http://` → `https://`, but keeps cleartext http for `localhost` / `127.0.0.1` / `::1` (Raven/quickstart `http://localhost:8000`).
 - **Check Paid:** **Match Any Memo** requires at least one of Received After / Since Transaction Hash / Since Cursor (fail closed). Text memo match trims both ends; Build trims text memos on write. Dedicated test: account payments 404 → `paid: false`.
-- **Docs (N8 / N11 / 37 / 42):** Upgrade notes cover 0.0.4 empty-Memo refuse and 0.0.2 v1 compat; localhost-only `http://` exception documented without weakening HTTPS success rules; Trigger/node search description is product-facing (no transport/httpRequest lab copy). README Docker install (`cd ~/.n8n/nodes && npm install … --legacy-peer-deps`) verified on `n8nio/n8n:2.50.9`.
-- **Tests (35 / 49):** Check Paid paging, text memo mismatch, SAC muxed `destination_muxed_id`, pairedItem item index, submit timeout default, and v1 displayOptions covered in CI.
+- **Docs:** Upgrade notes cover 0.0.4 empty-Memo refuse and 0.0.2 v1 compat; localhost-only `http://` exception documented without weakening HTTPS success rules; Trigger/node search description is product-facing. README Docker install (`cd ~/.n8n/nodes && npm install … --legacy-peer-deps`) verified on `n8nio/n8n:2.50.9`.
+- **Tests:** Check Paid paging, text memo mismatch, SAC muxed `destination_muxed_id`, pairedItem item index, submit timeout default, and v1 displayOptions covered in CI.
 
 ## [0.0.5] - 2026-12-12
 
-Docs, evidence, and Signer/Build/Trigger remediation for the tip. Version **0.0.5** in `package.json`. Confirm registry with `npm view @elitelephant/n8n-nodes-stellar version`. No Mainnet claim. Tip-candidate every-ops matrix recorded (including sign-no-submit and SEP-29 / StrictSend / source / budget refuses on clean n8n 2.x + 3.x). Tip-pack Agent CoA recorded with real OpenRouter model on 2.x + 3.x (`evidence/agent/`, community node types). Portable Signer refuse executions under `evidence/signer-refuse/`.
+Docs, evidence, and Signer/Build/Trigger controls for the tip. Version **0.0.5** in `package.json`. Confirm registry with `npm view @elitelephant/n8n-nodes-stellar version`. No Mainnet claim. Pre-release local tip every-ops matrix recorded (including sign-no-submit and SEP-29 / StrictSend / source / budget refuses on clean n8n 2.x + 3.x). Tip-pack Agent verification recorded with real OpenRouter model on 2.x + 3.x (`evidence/agent/`, community node types). Portable Signer refuse executions under `evidence/signer-refuse/`.
 
 ### Added
 - `CREDENTIALS.md` — `stellarApi` / `stellarWalletApi`, policy minimum, StrictSend same-asset note, wallet source / Build pin / `minTime`, and what must not appear in outputs.
 - Package `AGENTS.md` — Stellar / Signer as AI Agent tools; refuse without a complete policy and stable English *why* (refuse on every path); Sign order dry → SEP-29 → commit+sign.
 - `docs/next-steps.md` — short later-work note (RPC move, n8n approval, more operations). Get Payments stays listed as already in the package.
-- Signer remediation suite: dry-before-SEP-29 order spy, multi-item cupo, StrictSend refuse, StrictReceive dest cap, op.source, Build pin/`minTime`, Sign future `minTime`, submit-fail keeps `signedXdr`.
-- `evidence/every-ops-matrix.md` — tip-candidate (not registry) every-ops PASS summary for local tip pack on n8n 2.x + 3.x, including sign-no-submit, SEP-29 memo_required, StrictSend cross-asset, source-mismatch, and over-budget refuses.
-- `evidence/agent/{2.x,3.x}/` — tip-candidate Agent CoA (OpenRouter `openai/gpt-4o-mini`, reimportable workflow + execution with community `@elitelephant/n8n-nodes-stellar.*` types and `REPLACE_*`).
+- Signer control suite: dry-before-SEP-29 order spy, multi-item budget, StrictSend refuse, StrictReceive dest cap, op.source, Build pin/`minTime`, Sign future `minTime`, submit-fail keeps `signedXdr`.
+- `evidence/every-ops-matrix.md` — local tip verification (not registry) every-ops PASS summary for local tip pack on n8n 2.x + 3.x, including sign-no-submit, SEP-29 memo_required, StrictSend cross-asset, source-mismatch, and over-budget refuses.
+- `evidence/agent/{2.x,3.x}/` — local tip Agent verification (OpenRouter `openai/gpt-4o-mini`, reimportable workflow + execution with community `@elitelephant/n8n-nodes-stellar.*` types and `REPLACE_*`).
 
 - `examples/build-sign-basic.json` — importable Build → Sign (no submit) workflow with `REPLACE_*` credential ids.
 - Trigger poll: Fetch Test Event sample, network-scoped cursor, publish-gap bootstrap, multi-page drain, unfunded 404 → cursor `0`, SAC inbound emit, memo join.
-- `evidence/signer-refuse/` — sanitized tip-candidate refuse executions (incomplete policy, SEP-29, path, source, budget) on 2.x + 3.x.
+- `evidence/signer-refuse/` — sanitized local tip refuse executions (incomplete policy, SEP-29, path, source, budget) on 2.x + 3.x.
 
 ### Changed
-- Check Paid: **Match Any Memo** (empty Memo no longer silently matches any payment); Hash/Return accept 64-hex or exact Horizon base64; pin Horizon network; refuse non-Horizon 200 bodies; 404 unfunded → `paid: false`; SAC muxed via `destination_muxed_id`; **Received After** / **Since Transaction Hash** / **Since Cursor** plus per-execute used-hash exclusion (H-REUSE).
+- Check Paid: **Match Any Memo** (empty Memo no longer silently matches any payment); Hash/Return accept 64-hex or exact Horizon base64; pin Horizon network; refuse non-Horizon 200 bodies; 404 unfunded → `paid: false`; SAC muxed via `destination_muxed_id`; **Received After** / **Since Transaction Hash** / **Since Cursor** plus per-execute used-hash exclusion.
 - Build / Check Paid: coerce numeric Amount/Memo; refuse blank Asset Code; Time Limit accepts numeric text (`"30"`); optional **Fee (Stroops)**; `suggestFee` uses `fee_charged.p50` under congestion; `http://` Horizon URLs normalize to `https://`.
 - Get Payments: one item per payment, Limit 1–200, `join=transactions`, muxed filter, **Simplify** (also Get Account). Search Limit capped at 200 with a clear error.
 - Continue (error output): failed items use only `error`/`details` so n8n routes to the Error branch (Stellar + Signer).
-- Signer **Sign**: decode → dry policy (no spend commit; wallet G source guard before `Keypair.fromSecret`) → SEP-29 → commit spend + Keypair.sign; keep `signedXdr` when optional Horizon submit fails after a valid sign (`continueOnFail` item JSON, or `NodeApiError` body when throwing). Invalid XDR / already-signed envelopes set `refused: true`; Resource+Operation so Agent tool `action` texts differ; Operation decoy keeps the field visible.
+- Signer **Sign**: decode → dry policy (no spend commit; wallet G source guard before `Keypair.fromSecret`) → SEP-29 → commit spend + Keypair.sign; keep `signedXdr` when optional Horizon submit fails after a valid sign (`continueOnFail` item JSON, or `NodeApiError` body when throwing). Invalid XDR / already-signed envelopes set `refused: true`; Resource+Operation so Agent tool `action` texts differ; Operation **Sign and Submit** keeps the field visible without a placeholder option.
 - Build/Sign share `MIN_TIME_SLACK_SECONDS` (`transport/minTimeSlack.ts`) for the ±60s clock window.
 - Path payments: StrictReceive caps destination vs send; StrictSend refused when destination asset differs from send (delivery not capped by `destMin`).
 - Source guard: transaction source and each operation source must be the wallet G. Build pins Horizon passphrase (same helper as Sign/Submit) and sets `minTime` ≈ now − 60s; Sign refuses `minTime` more than 60s ahead.
 - README / COMPLIANCE / AGENTS / CREDENTIALS: Sign order, StrictSend, source, Build pin, and `minTime` aligned with that code; Submit toggle copy prefers plain Testnet/Public wording; Agent empty-tool note for older Agent versions; batch / identical-hash / fee congestion honesty.
 - README Testnet table: four Horizon payments from clean n8n with npm `@elitelephant/n8n-nodes-stellar@0.0.4` (n8n 2.50.9 and 3.5.5), with stellar.expert links. Earlier local-tarball exploratory hashes are not listed here.
-- `EVIDENCE.md`: tip remediation candidate vs npm `0.0.4`; tip-candidate every-ops PASS table with explorer hashes and refuse-why rows; tip-candidate Agent CoA (OpenRouter real model) PASS both channels; prior registry Agent rows demoted (stub history only); Mainnet not done; workspace QA trees are not portable public proof.
-- Fixture `test/fixtures/signer-refuse-execution.json`: CI shape from registry `0.0.4` incomplete-policy refuse; comments clarify refuse (not Sign success theater) and that it is not tip CoA.
-- `package.json` `files` includes `EVIDENCE.md`, `CREDENTIALS.md`, `AGENTS.md`, `docs/next-steps.md`, and `evidence/**` so the next npm pack can ship them. Tip vs npm status stays in `EVIDENCE.md` only. (Later Unreleased: `n8n.strict` raised to `true` with default CLI eslint — see N4 above.)
+- `EVIDENCE.md`: tip vs npm `0.0.4`; local tip every-ops PASS table with explorer hashes and refuse-why rows; local tip Agent verification (OpenRouter real model) PASS both channels; prior registry Agent rows as stub history only; Mainnet not done; workspace QA trees are not portable public proof.
+- Fixture `test/fixtures/signer-refuse-execution.json`: CI shape from registry `0.0.4` incomplete-policy refuse; comments clarify refuse (not Sign success theater) and that it is not tip Agent verification.
+- `package.json` `files` includes `EVIDENCE.md`, `CREDENTIALS.md`, `AGENTS.md`, `docs/next-steps.md`, and `evidence/**` so the next npm pack can ship them. Tip vs npm status stays in `EVIDENCE.md` only. (Later Unreleased: `n8n.strict` raised to `true` with default CLI eslint — see Cloud eligibility above.)
 - README Install: n8n 3.x `N8N_UNVERIFIED_PACKAGES_ENABLED`, Docker `--legacy-peer-deps`, 0.0.2 → Resource Payment upgrade note; Trigger section documents bootstrap/manual/cursor/SAC.
 - Credential Test: Horizon-shaped `/` + matching `network_passphrase`; wallet also checks `S…` secret format (no seed echo).
-- EVIDENCE honesty: no packed “not published yet”; build-payment hashes labeled unsigned; internal lab labels scrubbed from packed evidence docs.
+- EVIDENCE honesty: no packed “not published yet”; build-payment hashes labeled unsigned; internal process labels scrubbed from packed evidence docs.
 
 ## [0.0.4] - 2026-12-12
 

@@ -10,7 +10,7 @@ import { testStellarWalletCredential } from './horizonCredentialTest';
 /**
  * Wallet credential: secret key + signing policy + Horizon reachability fields.
  * `stellarApi` stays secret-free for Stellar read/build. Never paste the secret into
- * workflow parameters; expressions that resolve policy fields are a residual risk
+ * workflow parameters; expressions that resolve policy fields are an expression risk
  * (see COMPLIANCE.md). Secret-seed format is checked in the suite (never echoed).
  */
 export class StellarWalletApi implements ICredentialType {

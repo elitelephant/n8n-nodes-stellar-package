@@ -47,7 +47,7 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
  * This is **not** XDR/transaction TTL and **not** the F21 page-cap
  * (`incompleteBootstrap`). Do not widen this constant to compensate for page-cap loss.
  *
- * Residual: if the first successful poll is delayed beyond this window, older gap
+ * Note: if the first successful poll is delayed beyond this window, older gap
  * payments are skipped. n8n may also discard an activate-time staticData write before
  * the first poll (platform) — the catch-up runs on that first committed poll instead.
  */

@@ -83,11 +83,11 @@ export class StellarSigner implements INodeType {
 		outputs: [NodeConnectionTypes.Main],
 		usableAsTool: true,
 		// Both slots always listed (no operation displayOptions): gating by operation hid
-		// Operation in the editor and made "newest" credential rewrite the form (#3 / F27).
-		// Execute paths enforce which credential is required; never re-add _editorDecoy (N10).
+		// Operation in the editor and made "newest" credential rewrite the form.
+		// Execute paths enforce which credential is required; never re-add _editorDecoy.
 		// Dual credentials are intentional (API for Submit, Wallet for Sign / Sign+Submit) —
-		// mutually exclusive displayOptions would reintroduce F27. Rule docs allow this disable.
-		// eslint-disable-next-line @n8n/community-nodes/single-credential-per-node -- Signer needs API + Wallet concurrently; operation-gating broke the editor (F27).
+		// mutually exclusive displayOptions would hide Operation again. Rule docs allow this disable.
+		// eslint-disable-next-line @n8n/community-nodes/single-credential-per-node -- Signer needs API + Wallet concurrently; operation-gating broke the editor.
 		credentials: [
 			{
 				name: 'stellarApi',
@@ -141,7 +141,7 @@ export class StellarSigner implements INodeType {
 						description:
 							'Submit an already-signed envelope via Horizon (no wallet secret). Does not sign.',
 					},
-					// No decoy (N10): three real ops; community scanner gets `action` on each.
+					// Three real ops; community scanner gets `action` on each.
 					// Do not re-add _editorDecoy. Credential↔operation gating lives in execute.
 				],
 				default: 'submit',
@@ -657,7 +657,7 @@ async function executeSign(
 			});
 		}
 
-		// Persist cupo to flow context only after a successful sign (Loop / Agent re-entry).
+		// Persist budget to flow context only after a successful sign (Loop / Agent re-entry).
 		persistSpend();
 
 		const json: Record<string, unknown> = {
