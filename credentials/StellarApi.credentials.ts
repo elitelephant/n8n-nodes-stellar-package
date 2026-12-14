@@ -4,12 +4,16 @@ import type {
 	ICredentialTestFunction,
 } from 'n8n-workflow';
 
-import { testHorizonCredential } from './horizonCredentialTest';
+import { testStellarApiCredential } from './horizonCredentialTest';
 
 /**
  * Horizon URL + network passphrase for transport (read/build).
  * No wallet secret — signing secrets live only on `stellarWalletApi`.
  * Network passphrase is a public network identifier, not a secret key.
+ *
+ * Credential Test is a function (not declarative `ICredentialTestRequest`):
+ * n8n rules cannot compare Horizon `network_passphrase` to this credential’s
+ * Network Passphrase field (see `horizonCredentialTest.ts` header / COMPLIANCE.md).
  */
 export class StellarApi implements ICredentialType {
 	name = 'stellarApi';
@@ -48,5 +52,5 @@ export class StellarApi implements ICredentialType {
 	 * Horizon-shaped root + passphrase match. Sign/Build/Submit still pin again
 	 * before money moves.
 	 */
-	test: ICredentialTestFunction = testHorizonCredential;
+	test: ICredentialTestFunction = testStellarApiCredential;
 }

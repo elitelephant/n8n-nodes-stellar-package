@@ -1,21 +1,15 @@
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-
-const require = createRequire(import.meta.url);
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-
-const {
+import {
 	KNOWN_OPERATION_TYPES,
 	POLICY_LABELS,
 	formatPolicyProblem,
 	parsePolicyFields,
 	parseSecretKeyFormat,
 	parseWalletCredentialFields,
-} = require(join(root, 'dist/nodes/StellarSigner/policyParse.js')) as typeof import('../nodes/StellarSigner/policyParse');
-
-const sdk = require('@stellar/stellar-sdk/base') as typeof import('@stellar/stellar-sdk/base');
+} from '../nodes/StellarSigner/policyParse';
+import * as sdk from '@stellar/stellar-sdk/base';
+import { StellarApi } from '../credentials/StellarApi.credentials';
+import { StellarWalletApi } from '../credentials/StellarWalletApi.credentials';
 
 /** Runtime-only fixture secret — never hardcode a seed string in source. */
 function fixtureWallet() {
@@ -215,10 +209,6 @@ describe('parseWalletCredentialFields', () => {
 
 describe('stellarApi stays secret-free (credential shape)', () => {
 	it('StellarApi properties do not declare secretKey', () => {
-		const { StellarApi } = require(join(
-			root,
-			'dist/credentials/StellarApi.credentials.js',
-		)) as typeof import('../credentials/StellarApi.credentials');
 		const api = new StellarApi();
 		const names = api.properties.map((p) => p.name);
 		expect(names).toEqual(['horizonUrl', 'networkPassphrase']);
@@ -226,10 +216,6 @@ describe('stellarApi stays secret-free (credential shape)', () => {
 	});
 
 	it('StellarWalletApi declares secretKey + full policy fields', () => {
-		const { StellarWalletApi } = require(join(
-			root,
-			'dist/credentials/StellarWalletApi.credentials.js',
-		)) as typeof import('../credentials/StellarWalletApi.credentials');
 		const wallet = new StellarWalletApi();
 		expect(wallet.name).toBe('stellarWalletApi');
 		const names = wallet.properties.map((p) => p.name);

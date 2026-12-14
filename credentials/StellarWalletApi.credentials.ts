@@ -5,7 +5,7 @@ import type {
 } from 'n8n-workflow';
 
 import { DEFAULT_WALLET_MAX_FEE_STROOPS } from '../transport/feeDefaults';
-import { testHorizonCredential } from './horizonCredentialTest';
+import { testStellarWalletCredential } from './horizonCredentialTest';
 
 /**
  * Wallet credential: secret key + signing policy + Horizon reachability fields.
@@ -126,10 +126,9 @@ export class StellarWalletApi implements ICredentialType {
 	];
 
 	/**
-	 * Horizon-shaped root + passphrase match + Secret Key format (S…).
-	 * Does not echo secretKey. Policy completeness is still enforced at Sign time.
+	 * Secret Key checksum (StrKey) + incomplete-policy refuse (same WHY family as
+	 * Sign) + Horizon-shaped root + passphrase match. Does not echo secretKey.
+	 * Uses literal `helpers.request` (credential-test surface; see COMPLIANCE.md).
 	 */
-	test: ICredentialTestFunction = async function (credential) {
-		return await testHorizonCredential.call(this, credential, { requireSecretKey: true });
-	};
+	test: ICredentialTestFunction = testStellarWalletCredential;
 }
