@@ -39,21 +39,30 @@ if (trigger.usableAsTool === true) failures.push('StellarTrigger must not set us
 {
 	const opProp = signer.properties?.find((p) => p.name === 'operation');
 	const decoy = opProp?.options?.find((o) => o && o.value === '_editorDecoy');
-	if (!decoy) {
-		failures.push('StellarSigner Operation must keep _editorDecoy for the editor heuristic');
-	} else if (!decoy.action || !/do not use|placeholder|decoy/i.test(String(decoy.action))) {
-		// Scanner requires action on every Operation option; wording must discourage Agent use.
+	const signAndSubmit = opProp?.options?.find((o) => o && o.value === 'signAndSubmit');
+	// Editor heuristic: either a non-callable decoy, or a third real wallet op
+	// (signAndSubmit) so Operation stays visible without a placeholder (N10).
+	if (decoy) {
+		if (!decoy.action || !/do not use|placeholder|decoy/i.test(String(decoy.action))) {
+			failures.push(
+				'StellarSigner _editorDecoy must declare a non-callable action (community scanner)',
+			);
+		} else if (/sign|submit|horizon|payment/i.test(String(decoy.action))) {
+			failures.push('StellarSigner _editorDecoy action must not look like Sign/Submit');
+		}
+	} else if (!signAndSubmit?.action) {
 		failures.push(
-			'StellarSigner _editorDecoy must declare a non-callable action (community scanner)',
+			'StellarSigner Operation must keep _editorDecoy or expose signAndSubmit with an action',
 		);
-	} else if (/sign|submit|horizon|payment/i.test(String(decoy.action))) {
-		failures.push('StellarSigner _editorDecoy action must not look like Sign/Submit');
 	}
 	for (const value of ['sign', 'submit']) {
 		const opt = opProp?.options?.find((o) => o && o.value === value);
 		if (!opt?.action) {
 			failures.push(`StellarSigner Operation ${value} must declare action for Agent tools`);
 		}
+	}
+	if (signAndSubmit && !signAndSubmit.action) {
+		failures.push('StellarSigner Operation signAndSubmit must declare action for Agent tools');
 	}
 }
 
@@ -90,6 +99,59 @@ for (const k of UNCERTAIN_SUBMIT_KINDS) {
 for (const k of ALL_SUBMIT_OUTCOME_KINDS) {
 	if (!final.has(k) && !uncertain.has(k)) {
 		failures.push(`ALL kind not in FINAL∪UNCERTAIN: ${k}`);
+	}
+}
+
+// Pack scrub (finding 54): published docs/evidence must not ship lab owner names
+// or the workspace codeword. Root cause is package.json "files" — keep COMPLIANCE
+// honest about SOW pins without personal attribution.
+{
+	const { execSync } = require('node:child_process');
+	try {
+		const listing = execSync('npm pack --dry-run --json', {
+			cwd: root,
+			encoding: 'utf8',
+			stdio: ['ignore', 'pipe', 'pipe'],
+		});
+		const parsed = JSON.parse(listing);
+		const files = Array.isArray(parsed)
+			? (parsed[0]?.files ?? [])
+			: (parsed.files ?? []);
+		const paths = files
+			.map((f) => (typeof f === 'string' ? f : f && f.path))
+			.filter(Boolean)
+			.map((p) => String(p).replace(/^package\//, ''));
+		const banned = [/Santiago/i, /\binstaward\b/i];
+		const scrubRoots = new Set([
+			'COMPLIANCE.md',
+			'EVIDENCE.md',
+			'CREDENTIALS.md',
+			'AGENTS.md',
+			'README.md',
+			'docs/next-steps.md',
+		]);
+		for (const rel of paths) {
+			const scrub =
+				scrubRoots.has(rel) ||
+				(rel.startsWith('evidence/') && /\.(md|json)$/i.test(rel));
+			if (!scrub) continue;
+			let text;
+			try {
+				text = readFileSync(join(root, rel), 'utf8');
+			} catch {
+				failures.push(`packed path listed but missing on disk: ${rel}`);
+				continue;
+			}
+			for (const re of banned) {
+				if (re.test(text)) {
+					failures.push(`packed path ${rel} matches ${re} (scrub before publish)`);
+				}
+			}
+		}
+	} catch (error) {
+		failures.push(
+			`npm pack --dry-run scrub check failed: ${error instanceof Error ? error.message : String(error)}`,
+		);
 	}
 }
 

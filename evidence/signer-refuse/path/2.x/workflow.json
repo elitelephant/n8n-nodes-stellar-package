@@ -56,7 +56,7 @@
   "nodeGroups": [],
   "active": false,
   "meta": {
-    "instaward": {
+    "packageEvidence": {
       "label": "tip-candidate",
       "op": "path",
       "channel": "2.x",

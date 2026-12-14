@@ -40,7 +40,7 @@ Credential: `stellarApi` only. Submits already-signed XDR. No wallet secret on t
 
 1. Create `stellarApi` and (for Sign) `stellarWalletApi` with a complete policy.
 2. Pass the credential test (Horizon reachability + network passphrase match; wallet also checks secret format).
-3. Build unsigned XDR with Stellar, then Sign within policy. Prefer separate tools for Sign (optional submit) and Submit — each Operation has its own tool `action` text. Signer also keeps a non-callable `_editorDecoy` Operation option so the editor still shows Operation (n8n credential heuristic); community scan requires that option to declare `action`, so Agent tool lists may still show “Do not use — editor placeholder only”. Invoking it refuses before any credential or spend.
+3. Build unsigned XDR with Stellar, then use separate tools: **Sign** (does not submit), **Sign and Submit** (pays), and **Submit** (already-signed). Each Operation has its own tool `action` text. Prefer **Sign and Submit** when the agent must pay; do not rely on the Sign toggle alone.
 4. If Sign refuses, read the English message, fix the credential or the XDR, and retry — do not paste the secret into the workflow.
 5. On AI Agent **v1.7–v2.2**, a tool failure may return an **empty** tool result to the model (n8n behaviour; core nodes do the same). Prefer Agent **v3+**, or set On Error = Continue so the refusal text reaches the model.
 6. Get Payments defaults to **Simplify** so the tool result stays small; raise Limit only as needed (max 200).

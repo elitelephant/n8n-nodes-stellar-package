@@ -26,7 +26,7 @@ No secret seed. Credential **Test** requires Horizon-shaped JSON on `/` and that
 | Maximum Amounts | Highest amount per asset for one **workflow execution** (all Sign items, Loop turns, and Agent tool calls that use this wallet credential in that run), one per line (`XLM=100` or `CODE:ISSUER=100`). An asset without a line is refused. A new workflow run starts a fresh budget; concurrent runs and other workflows are not shared. Required (non-empty). |
 | Allowed Assets | Optional allow-list (`XLM` or `CODE:ISSUER` per line). Empty → any asset (still bounded by Maximum Amounts). |
 | Allowed Destinations | G-accounts this wallet may pay, one per line. Muxed `M…` addresses are not signed. Required (non-empty). |
-| Maximum Fee | Highest transaction fee in stroops. Must be greater than 0. |
+| Maximum Fee | Highest transaction fee in stroops. Must be greater than 0. Default **1000**. Build caps a blank Fee at that default so default Build→Sign works; raise this and set Fee under congestion. |
 | Allow Message Signing | Reserved. Sign Message is not implemented — leave off. |
 
 Credential **Test** requires Horizon-shaped JSON, matching Network Passphrase, and a Secret Key that looks like an `S…` seed (not a G-address). It does **not** prove policy completeness (Sign still refuses an incomplete policy). It must not surface `secretKey`.

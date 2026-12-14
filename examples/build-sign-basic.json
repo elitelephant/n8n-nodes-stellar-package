@@ -13,7 +13,7 @@
 			"parameters": {
 				"resource": "payment",
 				"operation": "buildPayment",
-				"accountId": "={{ $env.STELLAR_SOURCE_G }}",
+				"sourceAccount": "={{ $env.STELLAR_SOURCE_G }}",
 				"destination": "={{ $env.STELLAR_DEST_G }}",
 				"amount": "0.1",
 				"assetCode": "XLM"

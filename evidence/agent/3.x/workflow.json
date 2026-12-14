@@ -183,7 +183,7 @@
     "executionOrder": "v1"
   },
   "meta": {
-    "instaward": {
+    "packageEvidence": {
       "label": "tip-candidate",
       "channel": "3.x",
       "installMethod": "spike-local-tarball-N8N_CUSTOM_EXTENSIONS",

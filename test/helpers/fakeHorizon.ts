@@ -79,25 +79,33 @@ export function fakeHorizonHttp(opts: FakeHorizonOpts) {
 			};
 		}
 
-		if (method === 'GET' && opts.lookupByHash) {
-			for (const [hash, spec] of Object.entries(opts.lookupByHash)) {
-				if (url.includes(`/transactions/${hash}`)) {
-					const resolved = typeof spec === 'function' ? spec() : spec;
-					if (resolved.statusCode >= 400) {
-						const err = new Error('lookup failed') as Error & {
-							statusCode?: number;
-							response?: { statusCode?: number; body?: unknown };
-						};
-						err.statusCode = resolved.statusCode;
-						err.response = {
+		if (method === 'GET' && /\/transactions\/[0-9a-fA-F]+/.test(url)) {
+			if (opts.lookupByHash) {
+				for (const [hash, spec] of Object.entries(opts.lookupByHash)) {
+					if (url.includes(`/transactions/${hash}`)) {
+						const resolved = typeof spec === 'function' ? spec() : spec;
+						if (resolved.statusCode >= 400) {
+							const err = new Error('lookup failed') as Error & {
+								statusCode?: number;
+								response?: { statusCode?: number; body?: unknown };
+							};
+							err.statusCode = resolved.statusCode;
+							err.response = {
+								statusCode: resolved.statusCode,
+								body: resolved.body,
+							};
+							throw err;
+						}
+						return {
 							statusCode: resolved.statusCode,
 							body: resolved.body,
+							headers: {},
 						};
-						throw err;
 					}
-					return resolved.body;
 				}
 			}
+			// Default: not on ledger yet (pre-submit idempotency lookup).
+			return { statusCode: 404, body: { status: 404 }, headers: {} };
 		}
 
 		if (opts.onOther) {

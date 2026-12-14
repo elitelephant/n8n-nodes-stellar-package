@@ -31,7 +31,7 @@ export class StellarTrigger implements INodeType {
 		version: 1,
 		subtitle: '={{$parameter["accountId"]}}',
 		description:
-			'Poll Horizon for new inbound payments to an account (outbound sends are ignored)',
+			'Watch a Stellar account for new inbound payments (including contract transfers)',
 		defaults: {
 			name: 'Stellar Trigger',
 		},
@@ -52,7 +52,7 @@ export class StellarTrigger implements INodeType {
 				default: '',
 				required: true,
 				description:
-					'G-account (or muxed M…) to watch. Only inbound payments are emitted. Changing Account ID, Horizon URL, or network passphrase resets the cursor. Unfunded accounts wait at cursor 0 until the first deposit.',
+					'G-account (or muxed M…) to watch. Only inbound payments are emitted (including SAC invoke_host_function transfers). Changing Account ID, Horizon URL, or network passphrase resets the cursor. Unfunded accounts wait at cursor 0 until the first deposit. On first poll, inbound ops from about the last 5 minutes may emit once (publish gap); older history does not. Prefer a poll interval ≤ 5 minutes.',
 			},
 		],
 	};
@@ -87,10 +87,26 @@ export class StellarTrigger implements INodeType {
 		// Bind cursor to account + Horizon + network so a Testnet→Mainnet credential
 		// switch cannot replay old Mainnet history as "new". Fetch Test Event must not
 		// wipe production state when the sample uses a different Account ID / credential.
+		// 0.0.4 had paymentCursor without paymentCursorScope — migrate in place when the
+		// account is unchanged so an upgrade does not re-bootstrap and replay/lose.
 		if (!isManual) {
 			const cursorScope = `${accountId}\n${horizonUrl}\n${networkPassphrase}`;
 			if (staticData.paymentCursorScope !== cursorScope) {
-				delete staticData.paymentCursor;
+				const legacyCursor =
+					typeof staticData.paymentCursor === 'string'
+						? staticData.paymentCursor
+						: undefined;
+				const legacyAccount =
+					typeof staticData.paymentAccountId === 'string'
+						? staticData.paymentAccountId
+						: undefined;
+				const migrate004 =
+					staticData.paymentCursorScope == null &&
+					legacyCursor != null &&
+					(legacyAccount == null || legacyAccount === accountId);
+				if (!migrate004) {
+					delete staticData.paymentCursor;
+				}
 				staticData.paymentCursorScope = cursorScope;
 				staticData.paymentAccountId = accountId;
 			}

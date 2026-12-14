@@ -121,7 +121,7 @@
   "nodeGroups": [],
   "active": false,
   "meta": {
-    "instaward": {
+    "packageEvidence": {
       "label": "tip-candidate",
       "op": "incomplete-policy",
       "channel": "2.x",

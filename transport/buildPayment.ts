@@ -8,6 +8,11 @@ import {
 	type StellarAccount,
 	type StellarAsset,
 } from '../bundled/stellarBase';
+import { buildUniquenessSaltSeconds } from './batchTiming';
+import {
+	DEFAULT_WALLET_MAX_FEE_STROOPS,
+	MIN_FEE_STROOPS,
+} from './feeDefaults';
 import { amountToStroops, HorizonTransport } from './horizonTransport';
 import { MIN_TIME_SLACK_SECONDS } from './minTimeSlack';
 import { HorizonTransportError, type HorizonJson } from './types';
@@ -29,8 +34,16 @@ export interface BuildPaymentParams {
 	/** Seconds the network accepts the tx after build (default 300). */
 	timeLimitSeconds?: number;
 	networkPassphrase: string;
-	/** Inclusive fee in stroops; default from HorizonTransport.suggestFee(1). */
+	/**
+	 * Inclusive fee in stroops. When blank/omitted, Build uses suggestFee capped at
+	 * {@link maxFee} (default {@link DEFAULT_WALLET_MAX_FEE_STROOPS}).
+	 */
 	fee?: string;
+	/**
+	 * Cap for empty-Fee suggestFee (stroops). Defaults to the Wallet Maximum Fee
+	 * default so default Build→Sign works without raising the policy ceiling.
+	 */
+	maxFee?: number;
 }
 
 export interface BuildPaymentResult {
@@ -159,6 +172,44 @@ function normalizePaymentAmount(amount: string): string {
 	const whole = stroops / 10_000_000n;
 	const frac = (stroops % 10_000_000n).toString().padStart(7, '0').replace(/0+$/, '');
 	return frac.length > 0 ? `${whole.toString()}.${frac}` : whole.toString();
+}
+
+/**
+ * Resolve inclusive Build fee: blank → capped suggestFee; set → whole stroops ≥ 100.
+ */
+async function resolveBuildFee(
+	transport: HorizonTransport,
+	feeRaw: string | undefined,
+	maxFeeCap: number | undefined,
+): Promise<string> {
+	const trimmed = feeRaw?.trim() ?? '';
+	if (trimmed === '') {
+		const cap =
+			maxFeeCap !== undefined && Number.isFinite(maxFeeCap) && maxFeeCap > 0
+				? Math.floor(maxFeeCap)
+				: DEFAULT_WALLET_MAX_FEE_STROOPS;
+		return transport.suggestFee(1, { maxFee: cap });
+	}
+	if (!/^\d+$/.test(trimmed)) {
+		throw new HorizonTransportError(
+			'Fee (Stroops) must be a whole number of stroops (for example 100). Non-numeric values are not accepted.',
+			{ kind: 'invalid_fee' },
+		);
+	}
+	const n = Number(trimmed);
+	if (!Number.isSafeInteger(n)) {
+		throw new HorizonTransportError(
+			'Fee (Stroops) is too large to use safely. Enter a whole number of stroops.',
+			{ kind: 'invalid_fee' },
+		);
+	}
+	if (n < MIN_FEE_STROOPS) {
+		throw new HorizonTransportError(
+			`Fee (Stroops) must be at least ${MIN_FEE_STROOPS} (Stellar network minimum). Got ${n}.`,
+			{ kind: 'invalid_fee' },
+		);
+	}
+	return String(n);
 }
 
 function accountRequiresMemo(account: HorizonJson): boolean {
@@ -290,12 +341,16 @@ export async function buildPayment(
 		);
 	}
 
-	const fee = params.fee?.trim() || (await transport.suggestFee(1));
+	const fee = await resolveBuildFee(transport, params.fee, params.maxFee);
 	const now = Math.floor(Date.now() / 1000);
+	// Salt maxTime so two Builds in the same wall-clock second (same amount/memo/seq)
+	// still produce distinct hashes — concurrent equal runs then hit tx_bad_seq on the
+	// loser instead of both reporting success for one payment (finding 26).
+	const uniquenessSalt = buildUniquenessSaltSeconds();
 	// minTime = now - slack so minor clock skew does not yield tx_too_early.
 	const timebounds = transport.makeTimeBounds(
 		now - MIN_TIME_SLACK_SECONDS,
-		now + timeLimit,
+		now + timeLimit + uniquenessSalt,
 	);
 
 	const builder = new TransactionBuilder(sourceSdkAccount, {

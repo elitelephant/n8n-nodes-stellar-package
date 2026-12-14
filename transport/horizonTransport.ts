@@ -37,10 +37,23 @@ const DEFAULT_POLL_MAX_PAGES = 20;
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 
 /**
- * Bootstrap treats a tip payment as "recent" within this window so the cursor is left
- * before the tip (next poll emits it). Covers every-minute / hourly / daily publish gaps.
+ * Bootstrap catch-up window for the first poll with no cursor.
+ *
+ * Pattern (n8n Outlook Trigger + Horizon paging): do not replay ancient history; emit
+ * only inbound ops whose `created_at` falls inside this window, then park the cursor at
+ * the newest raw tip. Covers the common publish→first-poll gap when the first scheduled
+ * poll runs soon after activate. Prefer a poll interval ≤ this window.
+ *
+ * Residual: if the first successful poll is delayed beyond this window, older gap
+ * payments are skipped. n8n may also discard an activate-time staticData write before
+ * the first poll (platform) — the catch-up runs on that first committed poll instead.
  */
-export const BOOTSTRAP_RECENT_MS = 26 * 60 * 60 * 1000;
+export const BOOTSTRAP_CATCHUP_MS = 5 * 60 * 1000;
+
+/**
+ * @deprecated Alias of {@link BOOTSTRAP_CATCHUP_MS} (formerly a 26h tip lookback).
+ */
+export const BOOTSTRAP_RECENT_MS = BOOTSTRAP_CATCHUP_MS;
 
 export type PollPaymentsOptions = {
 	inboundOnly?: boolean;
@@ -48,13 +61,17 @@ export type PollPaymentsOptions = {
 	sampleOnly?: boolean;
 	maxPages?: number;
 	pageSize?: number;
-	/** Override {@link BOOTSTRAP_RECENT_MS} (tests). */
+	/** Override {@link BOOTSTRAP_CATCHUP_MS} (tests). */
+	bootstrapCatchupMs?: number;
+	/** @deprecated Use {@link PollPaymentsOptions.bootstrapCatchupMs}. */
 	bootstrapRecentMs?: number;
 };
 
 /**
  * Stable amount/from/to aliases for trigger consumers; keeps Horizon fields.
  * Memo comes from `join=transactions` when Horizon includes it on the payment row.
+ * `account_merge`: Horizon never carries an amount — set `amount: null` explicitly so
+ * consumers see a consistent shape (`from`/`to` from `account`/`into`).
  */
 export function enrichPaymentRecord(op: HorizonJson): HorizonJson {
 	const out: HorizonJson = { ...op };
@@ -64,8 +81,11 @@ export function enrichPaymentRecord(op: HorizonJson): HorizonJson {
 		if (out.to == null && op.account != null) out.to = op.account;
 		if (out.from == null && op.funder != null) out.from = op.funder;
 	} else if (type === 'account_merge') {
-		if (out.to == null && op.into != null) out.to = op.into;
-		if (out.from == null && op.account != null) out.from = op.account;
+		// Horizon merge rows have account/into only — normalize aliases + explicit null amount.
+		out.to = out.to ?? op.into ?? null;
+		out.from = out.from ?? op.account ?? null;
+		if (!('amount' in out) || out.amount === undefined) out.amount = null;
+		if (out.asset_type == null) out.asset_type = 'native';
 	} else if (type === 'invoke_host_function') {
 		const changes = op.asset_balance_changes;
 		if (Array.isArray(changes)) {
@@ -76,6 +96,11 @@ export function enrichPaymentRecord(op: HorizonJson): HorizonJson {
 				if (out.amount == null && ch.amount != null) out.amount = ch.amount;
 				if (out.to == null && ch.to != null) out.to = ch.to;
 				if (out.from == null && ch.from != null) out.from = ch.from;
+				if (out.asset_type == null && ch.asset_type != null) out.asset_type = ch.asset_type;
+				if (out.asset_code == null && ch.asset_code != null) out.asset_code = ch.asset_code;
+				if (out.asset_issuer == null && ch.asset_issuer != null) {
+					out.asset_issuer = ch.asset_issuer;
+				}
 				break;
 			}
 		}
@@ -259,6 +284,13 @@ export function extractHttpStatus(error: unknown): number | undefined {
 		if (typeof c === 'number' && Number.isFinite(c)) return c;
 		if (typeof c === 'string' && c.trim() !== '' && Number.isFinite(Number(c))) return Number(c);
 	}
+	// n8n often only puts the code in the message ("Request failed with status code 404").
+	const message = typeof err.message === 'string' ? err.message : '';
+	const fromMessage = /status code\s+(\d{3})\b/i.exec(message);
+	if (fromMessage) {
+		const n = Number(fromMessage[1]);
+		if (Number.isFinite(n)) return n;
+	}
 	return undefined;
 }
 
@@ -290,6 +322,32 @@ function transactionResultCode(body: unknown): string {
 	const extras = asRecord(record.extras);
 	const codes = asRecord(extras.result_codes);
 	return String(codes.transaction ?? '');
+}
+
+/**
+ * Compact Horizon `extras.result_codes` for user-visible errors (tx + operations).
+ * Example: `tx_failed; op_underfunded`.
+ */
+export function formatResultCodes(body: unknown): string {
+	const record = asRecord(body);
+	const extras = asRecord(record.extras);
+	const codes = asRecord(extras.result_codes);
+	const tx = codes.transaction != null ? String(codes.transaction).trim() : '';
+	const opsRaw = codes.operations;
+	const ops: string[] = [];
+	if (Array.isArray(opsRaw)) {
+		for (const op of opsRaw) {
+			const s = String(op ?? '').trim();
+			if (s) ops.push(s);
+		}
+	} else if (opsRaw != null && String(opsRaw).trim() !== '') {
+		ops.push(String(opsRaw).trim());
+	}
+	const parts: string[] = [];
+	if (tx) parts.push(tx);
+	if (ops.length === 1) parts.push(ops[0]!);
+	else if (ops.length > 1) parts.push(`operations:[${ops.join(',')}]`);
+	return parts.join('; ');
 }
 
 /**
@@ -632,23 +690,45 @@ export function matchInvokeHostTransfer(
 	return inbound - clawed === wantStroops && wantStroops > 0n;
 }
 
+/** Horizon often returns opaque "resource at the url … was not found" — prefer our copy. */
+function isGenericHorizonDetail(detail: string): boolean {
+	const d = detail.trim().toLowerCase();
+	if (!d) return true;
+	if (d === 'not found' || d === 'resource missing') return true;
+	if (d.includes('resource at the url')) return true;
+	if (/^request failed with status code\s+\d{3}\b/.test(d)) return true;
+	return false;
+}
+
+/**
+ * Humanize Horizon HTTP failures for Get Account / Get Transaction / reads
+ * (same spirit as Build’s English refuse messages). Prefer Horizon detail when
+ * it names the fix (e.g. Account ID must start with G); otherwise use ours.
+ */
 function formatHorizonHttpError(
 	statusCode: number | undefined,
 	body: unknown,
 	fallback: string,
+	opts: { resource?: 'account' | 'transaction' | 'generic' } = {},
 ): { message: string; kind: string } {
 	const record = asRecord(body);
-	const detail =
+	const rawDetail =
 		typeof record.detail === 'string' && record.detail
 			? record.detail
 			: typeof record.title === 'string' && record.title
 				? record.title
 				: '';
+	const detail = rawDetail && !isGenericHorizonDetail(rawDetail) ? rawDetail : '';
+	const resource = opts.resource ?? 'generic';
 	if (statusCode === 404) {
+		const byResource =
+			resource === 'account'
+				? 'This account does not exist on this Horizon network yet (HTTP 404). Check Account ID and network (Testnet vs Public), or fund the account.'
+				: resource === 'transaction'
+					? 'No transaction with this hash on this Horizon (HTTP 404). Check the hash and network.'
+					: 'This account or resource does not exist on this Horizon network yet (HTTP 404)';
 		return {
-			message:
-				detail ||
-				'This account or resource does not exist on this Horizon network yet (HTTP 404)',
+			message: detail || byResource,
 			kind: 'not_found',
 		};
 	}
@@ -690,6 +770,11 @@ export type CheckPaidSinceBound = {
 	afterPagingToken?: string;
 	/** Never match these transaction hashes (normalized lowercase hex). */
 	excludeHashes: Set<string>;
+	/**
+	 * Never match these Horizon operation ids (N9: two equal payments in one tx
+	 * must be distinguishable; hash-only exclusion collapses them).
+	 */
+	excludeOperationIds: Set<string>;
 };
 
 /**
@@ -741,6 +826,10 @@ export function isPagingTokenAfter(candidate: string, since: string): boolean {
  * Does not by itself decide early-stop; see {@link isAtOrBeforeCheckPaidSinceBound}.
  */
 export function paymentPassesCheckPaidSince(op: HorizonJson, bound: CheckPaidSinceBound): boolean {
+	const opId = op.id != null ? String(op.id).trim() : '';
+	if (opId && bound.excludeOperationIds.has(opId)) {
+		return false;
+	}
 	const hashRaw = op.transaction_hash != null ? String(op.transaction_hash) : '';
 	if (hashRaw) {
 		const hash = normalizeTxHash(hashRaw);
@@ -873,17 +962,25 @@ export class HorizonTransport {
 				},
 				returnFullResponse: options.returnFullResponse,
 				ignoreHttpStatusErrors: options.ignoreHttpStatusErrors,
-				timeout: options.timeout,
+				// Same ~30s default as reads so a stuck Horizon cannot hold Sign/Submit for 5 minutes.
+				timeout: options.timeout ?? DEFAULT_REQUEST_TIMEOUT_MS,
 			});
 		} catch (error) {
 			caught = error;
 		}
 		if (caught !== undefined) {
+			const statusCode = extractHttpStatus(caught);
+			const body = extractHttpBody(caught);
 			const err = caught as { message?: string };
-			throw new HorizonTransportError(err.message ?? 'Horizon submit failed', {
-				statusCode: extractHttpStatus(caught),
-				body: extractHttpBody(caught),
-				kind: 'network_error',
+			const formatted = formatHorizonHttpError(
+				statusCode,
+				body,
+				err.message ?? 'Horizon submit failed',
+			);
+			throw new HorizonTransportError(formatted.message, {
+				statusCode,
+				body,
+				kind: formatted.kind,
 			});
 		}
 		throw new HorizonTransportError('Horizon submit failed', { kind: 'network_error' });
@@ -892,9 +989,35 @@ export class HorizonTransport {
 	/** GET /accounts/{id} (muxed M… decoded to underlying G). */
 	async getAccount(accountId: string): Promise<HorizonJson> {
 		const ref = resolveAccountRef(accountId);
-		const body = await this.request({
-			path: `accounts/${encodeURIComponent(ref.horizonAccountId)}`,
-		});
+		let body: unknown;
+		let caught: unknown;
+		try {
+			body = await this.request({
+				path: `accounts/${encodeURIComponent(ref.horizonAccountId)}`,
+			});
+		} catch (error) {
+			caught = error;
+		}
+		// Remap outside catch (eslint require-node-api-error).
+		if (caught !== undefined) {
+			if (caught instanceof HorizonTransportError && caught.statusCode === 404) {
+				throw new HorizonTransportError(
+					'This account does not exist on this Horizon network yet (HTTP 404). Check Account ID and network (Testnet vs Public), or fund the account.',
+					{ kind: 'not_found', statusCode: 404, body: caught.body },
+				);
+			}
+			if (caught instanceof HorizonTransportError) {
+				throw caught;
+			}
+			throw new HorizonTransportError(
+				caught instanceof Error ? caught.message : 'Horizon account request failed',
+				{
+					statusCode: extractHttpStatus(caught),
+					body: extractHttpBody(caught),
+					kind: 'network_error',
+				},
+			);
+		}
 		if (!body || typeof body !== 'object' || Array.isArray(body)) {
 			throw new HorizonTransportError(
 				'This address did not answer like Horizon (account: expected a JSON account object)',
@@ -936,9 +1059,35 @@ export class HorizonTransport {
 	/** GET /transactions/{hash} (normalized lowercase hex, no 0x). */
 	async getTransaction(hash: string): Promise<HorizonJson> {
 		const normalized = assertTxHash(hash);
-		const body = await this.request({
-			path: `transactions/${encodeURIComponent(normalized)}`,
-		});
+		let body: unknown;
+		let caught: unknown;
+		try {
+			body = await this.request({
+				path: `transactions/${encodeURIComponent(normalized)}`,
+			});
+		} catch (error) {
+			caught = error;
+		}
+		// Remap outside catch (eslint require-node-api-error).
+		if (caught !== undefined) {
+			if (caught instanceof HorizonTransportError && caught.statusCode === 404) {
+				throw new HorizonTransportError(
+					'No transaction with this hash on this Horizon (HTTP 404). Check the hash and network.',
+					{ kind: 'not_found', statusCode: 404, body: caught.body },
+				);
+			}
+			if (caught instanceof HorizonTransportError) {
+				throw caught;
+			}
+			throw new HorizonTransportError(
+				caught instanceof Error ? caught.message : 'Horizon transaction request failed',
+				{
+					statusCode: extractHttpStatus(caught),
+					body: extractHttpBody(caught),
+					kind: 'network_error',
+				},
+			);
+		}
 		return asRecord(body);
 	}
 
@@ -952,8 +1101,16 @@ export class HorizonTransport {
 	 * Suggested inclusive fee (stroops) from fee_stats.
 	 * Uses max(last_ledger_base_fee, fee_charged.p50) so congestion is not ignored,
 	 * floored at 100 stroops per operation.
+	 *
+	 * Optional `maxFee` caps the result (Build passes the Wallet Maximum Fee default
+	 * so empty Fee + default Sign policy succeed together). Cap is applied after the
+	 * floor; a cap below 100 can yield a sub-minimum fee (callers that own the cap
+	 * should keep it ≥ 100).
 	 */
-	async suggestFee(operations = 1): Promise<string> {
+	async suggestFee(
+		operations = 1,
+		opts: { maxFee?: number } = {},
+	): Promise<string> {
 		const stats = await this.getFeeStats();
 		const last = stats.last_ledger_base_fee;
 		const baseRaw =
@@ -968,7 +1125,12 @@ export class HorizonTransport {
 					? Number(p50Raw)
 					: NaN;
 		const perOp = Math.max(100, base, Number.isFinite(p50) ? Math.floor(p50) : 0);
-		return String(perOp * Math.max(1, operations));
+		let total = perOp * Math.max(1, operations);
+		const cap = opts.maxFee;
+		if (cap !== undefined && Number.isFinite(cap) && cap > 0) {
+			total = Math.min(total, Math.floor(cap));
+		}
+		return String(total);
 	}
 
 	/**
@@ -1016,8 +1178,14 @@ export class HorizonTransport {
 		sinceTransactionHash?: string;
 		/** Horizon payment paging_token; only match strictly newer tokens. */
 		sinceCursor?: string;
-		/** Extra hashes never to match (e.g. already paid in this execute). */
+		/**
+		 * Extra transaction hashes never to match (Since Transaction Hash semantics /
+		 * whole-tx exclusion). Prefer {@link excludeOperationIds} for per-execute reuse
+		 * so two equal payments in one transaction can each mark an order paid (N9).
+		 */
 		excludeTransactionHashes?: string[];
+		/** Extra Horizon operation ids never to match (per-execute reuse; N9). */
+		excludeOperationIds?: string[];
 	}): Promise<{ paid: boolean; match?: HorizonJson; searchExhausted?: boolean }> {
 		const pageSize = params.limit ?? 50;
 		const maxPages = params.maxPages ?? 5;
@@ -1209,11 +1377,17 @@ export class HorizonTransport {
 		sinceTransactionHash?: string;
 		sinceCursor?: string;
 		excludeTransactionHashes?: string[];
+		excludeOperationIds?: string[];
 	}): Promise<CheckPaidSinceBound> {
 		const excludeHashes = new Set<string>();
 		for (const raw of params.excludeTransactionHashes ?? []) {
 			if (raw == null || String(raw).trim() === '') continue;
 			excludeHashes.add(assertTxHash(String(raw)));
+		}
+		const excludeOperationIds = new Set<string>();
+		for (const raw of params.excludeOperationIds ?? []) {
+			if (raw == null || String(raw).trim() === '') continue;
+			excludeOperationIds.add(String(raw).trim());
 		}
 
 		let afterCreatedAtMs: number | undefined;
@@ -1273,24 +1447,24 @@ export class HorizonTransport {
 				afterCreatedAtMs == null ? txCreated : Math.max(afterCreatedAtMs, txCreated);
 		}
 
-		return { afterCreatedAtMs, afterPagingToken, excludeHashes };
+		return {
+			afterCreatedAtMs,
+			afterPagingToken,
+			excludeHashes,
+			excludeOperationIds,
+		};
 	}
 
 	/**
 	 * Trigger-style poll: payments for an account since a cursor.
 	 *
-	 * Bootstrap (no cursor): stores a cursor without flooding history. Tip/prev are
-	 * chosen among **inbound** ops only (outbound tips must not park the cursor so a
-	 * recent deposit is skipped). When that inbound tip is recent
-	 * ({@link BOOTSTRAP_RECENT_MS}), the cursor is left at the immediately older raw
-	 * paging_token so the next poll emits the tip — closing the n8n publish→first-poll
-	 * gap where a discarded publish bootstrap would otherwise skip it. Only that tip
-	 * is recovered; older payments in the same gap stay behind the cursor by design.
-	 * Stale inbound tips bootstrap silently to the tip. If the newest page has no
-	 * inbound, bootstrap advances to the newest raw token (no history flood).
-	 *
-	 * Unfunded accounts (Horizon 404) bootstrap to cursor `"0"` so the first deposit
-	 * is not skipped. Non-Horizon JSON fails via {@link requireHorizonRecords}.
+	 * Bootstrap (no cursor): park at the newest raw `paging_token` without replaying
+	 * history. Inbound ops with `created_at` inside {@link BOOTSTRAP_CATCHUP_MS} are
+	 * emitted on that first poll (oldest→newest) so a short publish→first-poll gap can
+	 * deliver multiple deposits — not only the tip. Older tips are skipped (no 26h
+	 * pre-publish flood). Pages desc until an op is older than the catch-up cutoff or
+	 * `maxPages` is hit. Unfunded accounts (Horizon 404) bootstrap to cursor `"0"`.
+	 * Non-Horizon JSON fails via {@link requireHorizonRecords}.
 	 *
 	 * `sampleOnly`: one recent inbound for Fetch Test Event; omit persisting nextCursor.
 	 */
@@ -1342,40 +1516,59 @@ export class HorizonTransport {
 		}
 
 		if (!cursor) {
-			// Scan a full newest page so an outbound tip cannot hide a recent inbound.
-			const records = await loadPage(
-				{ limit: pageSize, order: 'desc' },
-				'pollPayments.bootstrap',
-			);
-			if (records === 'missing' || records.length === 0) {
-				return { records: [], nextCursor: '0', bootstrapped: true };
-			}
-			let tipIdx = 0;
-			if (inboundOnly) {
-				tipIdx = records.findIndex((op) =>
-					isInboundToAccount(op, ref.horizonAccountId, ref),
-				);
-				if (tipIdx < 0) {
-					const newest = records[0]!;
-					const newestToken =
-						newest.paging_token != null ? String(newest.paging_token) : '0';
-					return { records: [], nextCursor: newestToken, bootstrapped: true };
+			const catchupMs =
+				opts.bootstrapCatchupMs ?? opts.bootstrapRecentMs ?? BOOTSTRAP_CATCHUP_MS;
+			const cutoffMs = Date.now() - catchupMs;
+			const catchupDesc: HorizonJson[] = [];
+			let tipToken = '0';
+			let pageCursor: string | undefined;
+			let pastCutoff = false;
+
+			for (let pageNum = 0; pageNum < maxPages && !pastCutoff; pageNum++) {
+				const qs: Record<string, string | number | boolean | undefined> = {
+					limit: pageSize,
+					order: 'desc',
+				};
+				if (pageCursor) qs.cursor = pageCursor;
+				const records = await loadPage(qs, 'pollPayments.bootstrap');
+				if (records === 'missing' || records.length === 0) {
+					if (pageNum === 0) {
+						return { records: [], nextCursor: '0', bootstrapped: true };
+					}
+					break;
 				}
+				if (pageNum === 0) {
+					const newest = records[0]!;
+					tipToken =
+						newest.paging_token != null ? String(newest.paging_token) : '0';
+				}
+				for (const op of records) {
+					const created = Date.parse(String(op.created_at ?? ''));
+					if (!Number.isFinite(created) || created < cutoffMs) {
+						pastCutoff = true;
+						break;
+					}
+					if (
+						!inboundOnly ||
+						isInboundToAccount(op, ref.horizonAccountId, ref)
+					) {
+						catchupDesc.push(op);
+					}
+				}
+				if (pastCutoff || records.length < pageSize) break;
+				const last = records[records.length - 1]!;
+				const next =
+					last.paging_token != null ? String(last.paging_token) : undefined;
+				if (!next || next === pageCursor) break;
+				pageCursor = next;
 			}
-			const tip = records[tipIdx]!;
-			const tipToken = tip.paging_token != null ? String(tip.paging_token) : '0';
-			const recentMs = opts.bootstrapRecentMs ?? BOOTSTRAP_RECENT_MS;
-			const tipCreated = Date.parse(String(tip.created_at ?? ''));
-			const tipIsRecent =
-				Number.isFinite(tipCreated) && Date.now() - tipCreated <= recentMs;
-			if (tipIsRecent) {
-				// Immediately older raw op (inbound or outbound) — exclusive asc cursor.
-				const prev = records[tipIdx + 1];
-				const nextCursor =
-					prev?.paging_token != null ? String(prev.paging_token) : '0';
-				return { records: [], nextCursor, bootstrapped: true };
-			}
-			return { records: [], nextCursor: tipToken, bootstrapped: true };
+
+			// Emit oldest→newest; park exclusive asc cursor at the newest raw tip.
+			const emitted = catchupDesc
+				.slice()
+				.reverse()
+				.map((op) => enrichPaymentRecord(op));
+			return { records: emitted, nextCursor: tipToken, bootstrapped: true };
 		}
 
 		let currentCursor = cursor;
@@ -1730,6 +1923,8 @@ export class HorizonTransport {
 		derivedHash: string;
 		envelopeHash: string;
 		settled?: boolean;
+		/** True when this hash was already successful on ledger — not a new payment. */
+		alreadyOnLedger?: boolean;
 	}> {
 		if (!opts.skipNetworkPassphraseCheck) {
 			await this.assertNetworkPassphrase(opts.networkPassphrase);
@@ -1756,6 +1951,25 @@ export class HorizonTransport {
 				hasMemo: fromXdr.hasMemo,
 				skipMemoRequiredCheck: false,
 			});
+		}
+
+		// Fail-closed idempotency (finding 26): if this hash is already successful on
+		// ledger, do not POST again and do not report a fresh settled payment.
+		const prior = await this.lookupByHash(lookupHash);
+		if (prior.found && prior.successful === true) {
+			return {
+				submit: {
+					kind: 'duplicate',
+					message: `Hash ${normalizeTxHash(lookupHash)} is already on ledger (duplicate submit; not a new payment)`,
+					statusCode: prior.statusCode,
+					body: prior.transaction,
+				},
+				lookup: prior,
+				derivedHash: lookupHash,
+				envelopeHash,
+				settled: false,
+				alreadyOnLedger: true,
+			};
 		}
 
 		const submit = await this.submitTransactionXdr(xdrBase64, {
@@ -1794,12 +2008,16 @@ export class HorizonTransport {
 		}
 
 		const lookup = await this.lookupByHashWithRetry(lookupHash);
+		// 409/DUPLICATE that resolves to a successful ledger entry is not a new payment.
+		const alreadyOnLedger =
+			submit.kind === 'duplicate' && lookup.found === true && lookup.successful === true;
 		return {
 			submit,
 			lookup,
 			derivedHash: lookupHash,
 			envelopeHash,
-			settled: lookup.found ? lookup.successful === true : false,
+			settled: alreadyOnLedger ? false : lookup.found ? lookup.successful === true : false,
+			alreadyOnLedger: alreadyOnLedger || undefined,
 		};
 	}
 }

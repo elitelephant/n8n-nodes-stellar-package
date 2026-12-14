@@ -5,15 +5,32 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Fixed
+- **Credential Test (N1):** Horizon credential test uses n8n `helpers.request` (what credential tests expose), not `httpRequest`, so good Wallet/API credentials go green and bad URL/passphrase/seed stay distinct reds.
+- **Build fee vs Maximum Fee (N2B):** Empty Fee is capped at the Wallet Maximum Fee default (1000 stroops) after Horizon `suggestFee`, so default Build→Sign no longer refuses on quiet/skewed `fee_charged.p50`.
+- **Example (N3):** `examples/build-sign-basic.json` uses `sourceAccount` (Build’s parameter name).
+- **Fee validation (N7):** Build refuses Fee &lt; 100 and non-numeric Fee text with clear English errors.
+- **Check Paid v1 upgrade (34):** typeVersion 1 keeps a flat Operation list (no Resource gate) so 0.0.2 Check Paid workflows still resolve Amount/Memo; v2 keeps Resource › Payment.
+- **Check Paid dual ops (N9):** per-execute reuse excludes by Horizon **operation id**, not only transaction hash, so two equal payments in one tx can each mark an order paid.
+- **Get Account / Get Transaction errors (22):** humanized English messages (and status parsed from n8n’s “status code NNN” text); generic Horizon “resource at the url” detail is not preferred.
+- **Submit timeout (50):** form POST submit uses the same ~30s default timeout as reads.
+- **Pack scrub (54):** COMPLIANCE drops personal attribution while staying honest about SOW pin/`strict`; evidence meta key renamed off the lab codeword; `assert-package-controls` fails closed on banned strings in packed docs/evidence.
+
 ### Changed
 - **Behaviour:** Maximum Amounts are scoped per **workflow execution** (n8n `getContext('flow')`, keyed by wallet credential identity). Loop turns and Agent tool calls in the same run share one budget; spend is still committed only after a successful sign. A new workflow run starts fresh. Concurrent executions and other workflows using the same credential are **not** covered (each gets a full cupo). Sign reloads spend from flow context before each dry/commit so parallel branches cannot both spend the same remainder. Docs, credential UI help, and refusal copy updated accordingly.
 - **Submit:** HTTP 200 is `success` only when body `successful === true` (missing/false → `transaction_failed`).
 - **SEP-29:** payment-destination Horizon **404** refuses Sign/Submit (aligns with Build; closes TOCTOU). `createAccount` destinations omitted from SEP-29 probes.
 - **SDK:** `@stellar/stellar-sdk` /base bumped **17.1.0 → 17.5.0** (CAP-84 / protocol 30; SOW 17.1 pin superseded). Rebundle, notices, `check:xdr`, Address smoke.
-- **Agent:** Operation `_editorDecoy` keeps the editor heuristic. Community scanner requires `action` on every Operation option (inline eslint-disable does not pass `npm run scan`), so the decoy keeps a non-callable “Do not use — editor placeholder only” action; `execute` refuses before credentials/spend. Residual platform limit: Agent auto tool labels may still list that action.
-- **Trigger:** Fetch Test Event never clears the production cursor/scope when Account ID or credential differ for the sample. Cursor scope uses the same `normalizeHorizonUrl` as transport. Bootstrap picks tip/prev among inbound ops only (outbound tip cannot hide a recent deposit). README documents the publish-gap burst residual (only the tip is recovered).
+- **Agent / Operation (N10, 29):** Replaced the `_editorDecoy` placeholder with Operation **Sign and Submit**. Wallet credential maps to both Sign and Sign and Submit (breaks n8n’s 1:1 Operation↔credential hide heuristic). Agent auto tool `action` texts are distinct for Sign (no submit), Sign and Submit (pays), and Submit (already-signed).
+- **Signer batch (7):** After a refused item while submitting, later items abort without sign/submit (sequence gap). Messages no longer mix “may have been paid” with “rebuild”.
+- **Submit errors (21):** User-visible reject messages include Horizon `extras.result_codes` (e.g. `op_underfunded`) and the hash; definitive rejects say nothing was paid.
+- **Build/Sign races (26):** Build salts `maxTime` so same-second equal Builds get distinct hashes; submit pre-looks up the hash and fail-closes duplicates already on ledger (not a second success).
+- **Long batches (27):** Build hard-refuses when Time Limit cannot cover the multi-item batch; Sign+submit refuses before sign when the remaining window is too small and aborts the rest.
+- **Trigger (N5 / 14 / N6 / 18 / 52):** Migrate 0.0.4 `paymentCursor` without `paymentCursorScope` when Account ID matches (no wipe/re-bootstrap). Bootstrap catch-up is ~5 minutes (emit inbound in-window on first poll, park at tip) instead of a ~26h leave-before-tip lookback — reduces pre-publish noise and recovers multi-payment publish gaps inside the window. SAC `invoke_host_function` inbound emits with `amount`/`from`/`to`; `account_merge` gets explicit `amount: null` plus `from`/`to`. Fetch Test Event still never clears production cursor/scope.
 - **Horizon URL:** `normalizeHorizonUrl` still upgrades public `http://` → `https://`, but keeps cleartext http for `localhost` / `127.0.0.1` / `::1` (Raven/quickstart `http://localhost:8000`).
 - **Check Paid:** **Match Any Memo** requires at least one of Received After / Since Transaction Hash / Since Cursor (fail closed). Text memo match trims both ends; Build trims text memos on write. Dedicated test: account payments 404 → `paid: false`.
+- **Docs (N8 / N11 / 37 / 42):** Upgrade notes cover 0.0.4 empty-Memo refuse and 0.0.2 v1 compat; localhost-only `http://` exception documented without weakening HTTPS success rules; Trigger/node search description is product-facing (no transport/httpRequest lab copy). README Docker install (`cd ~/.n8n/nodes && npm install … --legacy-peer-deps`) verified on `n8nio/n8n:2.50.9`.
+- **Tests (35 / 49):** Check Paid paging, text memo mismatch, SAC muxed `destination_muxed_id`, pairedItem item index, submit timeout default, and v1 displayOptions covered in CI.
 
 ## [0.0.5] - 2026-12-12
 

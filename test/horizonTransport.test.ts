@@ -10,6 +10,7 @@ const {
 	HorizonTransport,
 	amountToStroops,
 	assertTxHash,
+	enrichPaymentRecord,
 	extractMemoCheckFromXdr,
 	hashFromXdr,
 	hashesFromXdr,
@@ -573,7 +574,8 @@ describe('pollPayments bootstrap', () => {
 		expect(first.nextCursor).toBe('cursor-9');
 	});
 
-	it('leaves recent tip for next poll (publish-gap bootstrap)', async () => {
+	it('emits catch-up inbound on bootstrap and parks cursor at tip (not pre-publish)', async () => {
+		const recent = new Date().toISOString();
 		const httpRequest = makeHttpMock(async () => ({
 			_embedded: {
 				records: [
@@ -581,52 +583,24 @@ describe('pollPayments bootstrap', () => {
 						paging_token: 'tip',
 						type: 'payment',
 						to: G_TEST,
-						created_at: new Date().toISOString(),
+						from: G_SEND,
+						amount: '2',
+						created_at: recent,
 					},
 					{
-						paging_token: 'prev',
-						type: 'payment',
-						to: G_TEST,
-						created_at: '2020-01-01T00:00:00Z',
-					},
-				],
-			},
-		}));
-		const transport = new HorizonTransport({
-			httpRequest: httpRequest as never,
-			horizonUrl: 'https://horizon-testnet.stellar.org',
-		});
-		const first = await transport.pollPayments(G_TEST, undefined, 200, {
-			bootstrapRecentMs: 60_000,
-		});
-		expect(first.bootstrapped).toBe(true);
-		expect(first.records).toEqual([]);
-		expect(first.nextCursor).toBe('prev');
-	});
-
-	it('bootstrap ignores outbound tip and leaves cursor before recent inbound', async () => {
-		const httpRequest = makeHttpMock(async () => ({
-			_embedded: {
-				records: [
-					{
-						paging_token: 'out-tip',
-						type: 'payment',
-						from: G_TEST,
-						to: G_SEND,
-						created_at: new Date().toISOString(),
-					},
-					{
-						paging_token: 'in-tip',
+						paging_token: 'gap-older',
 						type: 'payment',
 						to: G_TEST,
 						from: G_SEND,
-						created_at: new Date().toISOString(),
+						amount: '1',
+						created_at: new Date(Date.now() - 30_000).toISOString(),
 					},
 					{
-						paging_token: 'older-out',
+						paging_token: 'ancient',
 						type: 'payment',
-						from: G_TEST,
-						to: G_SEND,
+						to: G_TEST,
+						from: G_SEND,
+						amount: '9',
 						created_at: '2020-01-01T00:00:00Z',
 					},
 				],
@@ -637,17 +611,125 @@ describe('pollPayments bootstrap', () => {
 			horizonUrl: 'https://horizon-testnet.stellar.org',
 		});
 		const first = await transport.pollPayments(G_TEST, undefined, 200, {
-			bootstrapRecentMs: 60_000,
+			bootstrapCatchupMs: 60_000,
 		});
 		expect(first.bootstrapped).toBe(true);
-		expect(first.records).toEqual([]);
-		// Immediately older raw token before inbound tip (may be outbound).
-		expect(first.nextCursor).toBe('older-out');
+		// Both gap payments emit; ancient pre-publish does not.
+		expect(first.records.map((r) => r.paging_token)).toEqual(['gap-older', 'tip']);
+		expect(first.nextCursor).toBe('tip');
+	});
+
+	it('bootstrap skips outbound in catch-up and still parks at newest raw tip', async () => {
+		const recent = new Date().toISOString();
+		const page = [
+			{
+				paging_token: 'out-tip',
+				type: 'payment',
+				from: G_TEST,
+				to: G_SEND,
+				created_at: recent,
+			},
+			{
+				paging_token: 'in-tip',
+				type: 'payment',
+				to: G_TEST,
+				from: G_SEND,
+				amount: '1',
+				created_at: recent,
+			},
+			{
+				paging_token: 'older-out',
+				type: 'payment',
+				from: G_TEST,
+				to: G_SEND,
+				created_at: '2020-01-01T00:00:00Z',
+			},
+		];
+		// Horizon cursor is exclusive: asc from tip returns nothing when already parked there.
+		const httpRequest = makeHttpMock(async (opts) => {
+			const cursor = opts.qs && typeof opts.qs === 'object' ? opts.qs.cursor : undefined;
+			if (cursor != null && String(cursor) !== '') {
+				return { _embedded: { records: [] } };
+			}
+			return { _embedded: { records: page } };
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const first = await transport.pollPayments(G_TEST, undefined, 200, {
+			bootstrapCatchupMs: 60_000,
+		});
+		expect(first.bootstrapped).toBe(true);
+		expect(first.records.map((r) => r.paging_token)).toEqual(['in-tip']);
+		expect(first.nextCursor).toBe('out-tip');
 
 		const second = await transport.pollPayments(G_TEST, first.nextCursor, 200, {
 			maxPages: 1,
 		});
-		expect(second.records.map((r) => r.paging_token)).toEqual(['in-tip']);
+		// Cursor already at tip — no re-emit.
+		expect(second.records).toEqual([]);
+	});
+
+	it('emits inbound SAC invoke_host_function and advances cursor', async () => {
+		const sacOp = {
+			paging_token: 'sac-1',
+			type: 'invoke_host_function',
+			transaction_successful: true,
+			created_at: new Date().toISOString(),
+			asset_balance_changes: [
+				{
+					type: 'transfer',
+					from: G_SEND,
+					to: G_TEST,
+					amount: '4.2000000',
+					asset_type: 'native',
+				},
+			],
+		};
+		const httpRequest = makeHttpMock(async (opts) => {
+			const qs = (opts.qs ?? {}) as Record<string, unknown>;
+			if (qs.cursor != null) {
+				return { _embedded: { records: [sacOp] } };
+			}
+			return {
+				_embedded: {
+					records: [
+						{ ...sacOp, created_at: '2020-01-01T00:00:00Z' },
+					],
+				},
+			};
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const boot = await transport.pollPayments(G_TEST, undefined, 200, {
+			bootstrapCatchupMs: 1,
+		});
+		expect(boot.records).toEqual([]);
+		expect(boot.nextCursor).toBe('sac-1');
+
+		const page = await transport.pollPayments(G_TEST, '0', 200, { maxPages: 1 });
+		expect(page.records).toHaveLength(1);
+		expect(page.records[0]?.type).toBe('invoke_host_function');
+		expect(page.records[0]?.amount).toBe('4.2000000');
+		expect(page.records[0]?.from).toBe(G_SEND);
+		expect(page.records[0]?.to).toBe(G_TEST);
+		expect(page.nextCursor).toBe('sac-1');
+	});
+
+	it('enrichPaymentRecord normalizes account_merge with explicit null amount', () => {
+		const enriched = enrichPaymentRecord({
+			type: 'account_merge',
+			account: G_OLD,
+			into: G_TEST,
+			paging_token: 'm1',
+		});
+		expect(enriched.from).toBe(G_OLD);
+		expect(enriched.to).toBe(G_TEST);
+		expect(enriched.amount).toBeNull();
+		expect(enriched.asset_type).toBe('native');
 	});
 
 	it('bootstraps empty accounts with cursor 0 so later polls emit first payments', async () => {
@@ -926,6 +1008,7 @@ describe('hash binding to XDR', () => {
 		const derived = hashFromXdr(xdr, passphrase);
 		expect(derived).toBe(hash);
 
+		let posted = false;
 		const httpRequest = makeHttpMock(async (opts) => {
 			const url = String(opts.url);
 			if (url.endsWith('stellar.org/') || url.endsWith('stellar.org')) {
@@ -936,6 +1019,7 @@ describe('hash binding to XDR', () => {
 				return { id: destination, data: {}, data_attr: {} };
 			}
 			if (url.endsWith('/transactions') && opts.method === 'POST') {
+				posted = true;
 				return {
 					statusCode: 504,
 					body: { title: 'Timeout' },
@@ -943,6 +1027,10 @@ describe('hash binding to XDR', () => {
 				};
 			}
 			if (url.includes(`/transactions/${derived}`)) {
+				// Pre-submit idempotency lookup 404s until POST (finding 26).
+				if (!posted) {
+					return { statusCode: 404, body: {}, headers: {} };
+				}
 				return {
 					statusCode: 200,
 					body: { successful: true, hash: derived },

@@ -555,8 +555,59 @@ describe('H-REUSE Check Paid since filters', () => {
 		expect(
 			paymentPassesCheckPaidSince(paymentOp(), {
 				excludeHashes: new Set([OLD_HASH]),
+				excludeOperationIds: new Set(),
 			}),
 		).toBe(false);
+	});
+
+	it('N9: two equal payments in one tx are distinguished by operation id', async () => {
+		const TX = 'a'.repeat(64);
+		const httpRequest = makeHttpMock(async () => ({
+			_embedded: {
+				records: [
+					paymentOp({
+						id: 'op-2',
+						paging_token: '200',
+						created_at: '2026-06-01T12:00:01Z',
+						transaction_hash: TX,
+						amount: '3.0000000',
+					}),
+					paymentOp({
+						id: 'op-1',
+						paging_token: '100',
+						created_at: '2026-06-01T12:00:00Z',
+						transaction_hash: TX,
+						amount: '3.0000000',
+					}),
+				],
+			},
+		}));
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const first = await transport.checkPaid({
+			accountId: G_RECV,
+			amount: '3',
+			assetCode: 'XLM',
+		});
+		expect(first.paid).toBe(true);
+		expect(first.match?.id).toBe('op-2');
+		const second = await transport.checkPaid({
+			accountId: G_RECV,
+			amount: '3',
+			assetCode: 'XLM',
+			excludeOperationIds: [String(first.match?.id)],
+		});
+		expect(second.paid).toBe(true);
+		expect(second.match?.id).toBe('op-1');
+		const third = await transport.checkPaid({
+			accountId: G_RECV,
+			amount: '3',
+			assetCode: 'XLM',
+			excludeOperationIds: [String(first.match?.id), String(second.match?.id)],
+		});
+		expect(third.paid).toBe(false);
 	});
 });
 

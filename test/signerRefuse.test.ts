@@ -336,18 +336,18 @@ describe('sanitized execution fixture (SOW §6)', () => {
 });
 
 describe('Signer description (wire surface)', () => {
-	it('exposes Sign + Submit and wallet credential on Sign only', () => {
+	it('exposes Sign, Sign and Submit, Submit; wallet on Sign paths only', () => {
 		const node = new StellarSigner();
 		const ops = node.description.properties.find((p) => p.name === 'operation');
-		expect(ops?.options?.map((o: { value: string }) => o.value).sort()).toEqual([
-			'_editorDecoy',
+		expect(ops?.options?.map((o: { value: string }) => o.value)).toEqual([
 			'sign',
+			'signAndSubmit',
 			'submit',
 		]);
 		const creds = node.description.credentials ?? [];
 		const wallet = creds.find((c) => c.name === 'stellarWalletApi');
 		const api = creds.find((c) => c.name === 'stellarApi');
-		expect(wallet?.displayOptions?.show?.operation).toEqual(['sign']);
+		expect(wallet?.displayOptions?.show?.operation).toEqual(['sign', 'signAndSubmit']);
 		expect(api?.displayOptions?.show?.operation).toEqual(['submit']);
 		expect(node.description.usableAsTool).toBe(true);
 	});

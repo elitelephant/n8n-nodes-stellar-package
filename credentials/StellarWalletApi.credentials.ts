@@ -4,6 +4,7 @@ import type {
 	ICredentialTestFunction,
 } from 'n8n-workflow';
 
+import { DEFAULT_WALLET_MAX_FEE_STROOPS } from '../transport/feeDefaults';
 import { testHorizonCredential } from './horizonCredentialTest';
 
 /**
@@ -110,9 +111,9 @@ export class StellarWalletApi implements ICredentialType {
 				minValue: 1,
 				numberPrecision: 0,
 			},
-			default: 1000,
+			default: DEFAULT_WALLET_MAX_FEE_STROOPS,
 			description:
-				'Highest transaction fee in stroops (1 XLM = 10,000,000 stroops). Required and must be greater than 0. Required together with Maximum Amounts and Allowed Destinations.',
+				'Highest transaction fee in stroops (1 XLM = 10,000,000 stroops). Required and must be greater than 0. Required together with Maximum Amounts and Allowed Destinations. Build caps a blank Fee (Stroops) at this default (1000) so default Build→Sign works; raise this and set Fee explicitly under congestion.',
 		},
 		{
 			displayName: 'Allow Message Signing',

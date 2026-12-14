@@ -7,6 +7,7 @@ import type {
 import { NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
 import {
+	assertTimeLimitCoversBatch,
 	buildPayment,
 	enrichPaymentRecord,
 	hasCheckPaidSinceBound,
@@ -91,7 +92,7 @@ export class Stellar implements INodeType {
 		defaultVersion: 2,
 		subtitle: '={{$parameter["operation"]}}',
 		description:
-			'Read Stellar accounts and payments, and build unsigned payment transactions',
+			'Read accounts and payments, Check Paid, and build unsigned Stellar payments',
 		defaults: {
 			name: 'Stellar',
 		},
@@ -110,6 +111,13 @@ export class Stellar implements INodeType {
 				name: 'resource',
 				type: 'options',
 				noDataExpression: true,
+				// v2 only — 0.0.2 workflows are typeVersion 1 without Resource; hiding it
+				// keeps Check Paid / reads parameters visible (finding 34).
+				displayOptions: {
+					show: {
+						'@version': [2],
+					},
+				},
 				options: [
 					{ name: 'Account', value: 'account' },
 					{ name: 'Network', value: 'network' },
@@ -118,6 +126,7 @@ export class Stellar implements INodeType {
 				],
 				default: 'account',
 			},
+			// v1 (0.0.2 shape): flat Operation list — no Resource gate.
 			{
 				displayName: 'Operation',
 				name: 'operation',
@@ -125,6 +134,52 @@ export class Stellar implements INodeType {
 				noDataExpression: true,
 				displayOptions: {
 					show: {
+						'@version': [1],
+					},
+				},
+				options: [
+					{
+						name: 'Check Paid',
+						value: 'checkPaid',
+						action: 'Check whether account ID received a matching payment',
+						description: 'See whether an account received a matching inbound payment',
+					},
+					{
+						name: 'Get Account',
+						value: 'getAccount',
+						action: 'Get an account',
+						description: 'Retrieve account balances and sequence from Horizon',
+					},
+					{
+						name: 'Get Fee Stats',
+						value: 'getFeeStats',
+						action: 'Get fee stats',
+						description: 'Retrieve recent fee statistics from Horizon',
+					},
+					{
+						name: 'Get Payments',
+						value: 'getPayments',
+						action: 'Get payments for an account',
+						description:
+							'One output item per recent payment (Limit 1–200). Includes memo when Horizon provides it. Muxed M-addresses keep only that customer’s inbound rows. Use Simplify for shorter Agent tool results.',
+					},
+					{
+						name: 'Get Transaction',
+						value: 'getTransaction',
+						action: 'Get a transaction by hash',
+						description: 'Retrieve a transaction by its hash from Horizon',
+					},
+				],
+				default: 'getAccount',
+			},
+			{
+				displayName: 'Operation',
+				name: 'operation',
+				type: 'options',
+				noDataExpression: true,
+				displayOptions: {
+					show: {
+						'@version': [2],
 						resource: ['account'],
 					},
 				},
@@ -152,6 +207,7 @@ export class Stellar implements INodeType {
 				noDataExpression: true,
 				displayOptions: {
 					show: {
+						'@version': [2],
 						resource: ['payment'],
 					},
 				},
@@ -179,6 +235,7 @@ export class Stellar implements INodeType {
 				noDataExpression: true,
 				displayOptions: {
 					show: {
+						'@version': [2],
 						resource: ['transaction'],
 					},
 				},
@@ -199,6 +256,7 @@ export class Stellar implements INodeType {
 				noDataExpression: true,
 				displayOptions: {
 					show: {
+						'@version': [2],
 						resource: ['network'],
 					},
 				},
@@ -218,10 +276,14 @@ export class Stellar implements INodeType {
 				type: 'string',
 				default: '',
 				required: true,
+				// v1: operation alone. v2: hide when Resource is Network/Transaction.
 				displayOptions: {
 					show: {
-						resource: ['account', 'payment'],
 						operation: ['getAccount', 'getPayments', 'checkPaid'],
+					},
+					hide: {
+						'@version': [2],
+						resource: ['network', 'transaction'],
 					},
 				},
 			},
@@ -236,8 +298,11 @@ export class Stellar implements INodeType {
 					'G-address that pays. Sequence comes from Horizon; Signer will use the matching secret later.',
 				displayOptions: {
 					show: {
-						resource: ['payment'],
 						operation: ['buildPayment'],
+					},
+					hide: {
+						'@version': [2],
+						resource: ['account', 'network', 'transaction'],
 					},
 				},
 			},
@@ -252,8 +317,11 @@ export class Stellar implements INodeType {
 					'G-address that receives the payment. Must already exist. Muxed M-addresses are not supported here.',
 				displayOptions: {
 					show: {
-						resource: ['payment'],
 						operation: ['buildPayment'],
+					},
+					hide: {
+						'@version': [2],
+						resource: ['account', 'network', 'transaction'],
 					},
 				},
 			},
@@ -265,8 +333,11 @@ export class Stellar implements INodeType {
 				required: true,
 				displayOptions: {
 					show: {
-						resource: ['transaction'],
 						operation: ['getTransaction'],
+					},
+					hide: {
+						'@version': [2],
+						resource: ['account', 'network', 'payment'],
 					},
 				},
 			},
@@ -280,8 +351,11 @@ export class Stellar implements INodeType {
 					'For Check Paid: exact amount received (stroop-precise). For Build: how much to send (up to 7 decimals).',
 				displayOptions: {
 					show: {
-						resource: ['payment'],
 						operation: ['checkPaid', 'buildPayment'],
+					},
+					hide: {
+						'@version': [2],
+						resource: ['account', 'network', 'transaction'],
 					},
 				},
 			},
@@ -294,8 +368,11 @@ export class Stellar implements INodeType {
 					'Use XLM or native for lumens; otherwise the credit asset code. Blank/empty is refused (does not mean XLM).',
 				displayOptions: {
 					show: {
-						resource: ['payment'],
 						operation: ['checkPaid', 'buildPayment'],
+					},
+					hide: {
+						'@version': [2],
+						resource: ['account', 'network', 'transaction'],
 					},
 				},
 			},
@@ -307,8 +384,11 @@ export class Stellar implements INodeType {
 				description: 'Required when Asset Code is not XLM/native',
 				displayOptions: {
 					show: {
-						resource: ['payment'],
 						operation: ['checkPaid', 'buildPayment'],
+					},
+					hide: {
+						'@version': [2],
+						resource: ['account', 'network', 'transaction'],
 					},
 				},
 			},
@@ -321,8 +401,11 @@ export class Stellar implements INodeType {
 					'Check Paid: required unless Match Any Memo is on; Hash/Return accept 64-hex or exact Horizon base64; text memos trim ends for matching (Build also trims on write). Build: optional text memo (max 28 UTF-8 bytes); required when the destination publishes SEP-29 memo_required. Prefer a unique Memo per order; also set Received After / Since Transaction Hash / Since Cursor so one payment cannot mark many orders paid.',
 				displayOptions: {
 					show: {
-						resource: ['payment'],
 						operation: ['checkPaid', 'buildPayment'],
+					},
+					hide: {
+						'@version': [2],
+						resource: ['account', 'network', 'transaction'],
 					},
 				},
 			},
@@ -335,8 +418,11 @@ export class Stellar implements INodeType {
 					'Whether Check Paid should treat an empty Memo as “any memo” (no memo filter). When off, empty Memo fails instead of returning paid:true on an unrelated payment. When on, you must also set Received After, Since Transaction Hash, or Since Cursor — otherwise Check Paid fails closed (a sticky older payment could mark later orders paid across runs).',
 				displayOptions: {
 					show: {
-						resource: ['payment'],
 						operation: ['checkPaid'],
+					},
+					hide: {
+						'@version': [2],
+						resource: ['account', 'network', 'transaction'],
 					},
 				},
 			},
@@ -355,8 +441,11 @@ export class Stellar implements INodeType {
 					'Required when Memo is non-empty. Must match Horizon memo_type. Hash/Return: 64 hex or exact base64.',
 				displayOptions: {
 					show: {
-						resource: ['payment'],
 						operation: ['checkPaid'],
+					},
+					hide: {
+						'@version': [2],
+						resource: ['account', 'network', 'transaction'],
 					},
 				},
 			},
@@ -369,8 +458,11 @@ export class Stellar implements INodeType {
 					'How long after build the network accepts the transaction (maxTime). Build also sets minTime about 60 seconds before now. Sign and submit before the limit, or build again. Large batches need a higher limit (payments are signed one after another); or use Loop Over Items.',
 				displayOptions: {
 					show: {
-						resource: ['payment'],
 						operation: ['buildPayment'],
+					},
+					hide: {
+						'@version': [2],
+						resource: ['account', 'network', 'transaction'],
 					},
 				},
 			},
@@ -380,11 +472,14 @@ export class Stellar implements INodeType {
 				type: 'string',
 				default: '',
 				description:
-					'Optional inclusive fee in stroops. When blank, Build uses Horizon fee_stats (max of last_ledger_base_fee and fee_charged.p50, floored at 100). Raise this under congestion when payments expire or are delayed.',
+					'Optional inclusive fee in stroops (≥ 100). When blank, Build uses Horizon fee_stats (max of last_ledger_base_fee and fee_charged.p50, floored at 100) capped at the Wallet Maximum Fee default (1000) so default Build→Sign works. Under congestion, set this explicitly and raise Maximum Fee in the wallet credential.',
 				displayOptions: {
 					show: {
-						resource: ['payment'],
 						operation: ['buildPayment'],
+					},
+					hide: {
+						'@version': [2],
+						resource: ['account', 'network', 'transaction'],
 					},
 				},
 			},
@@ -397,8 +492,11 @@ export class Stellar implements INodeType {
 					'Optional unless Match Any Memo is on (then at least one since bound is required). Only count payments with created_at strictly after this time (ISO-8601 or unix seconds). Use the order created time so an older payment cannot mark a new order paid.',
 				displayOptions: {
 					show: {
-						resource: ['payment'],
 						operation: ['checkPaid'],
+					},
+					hide: {
+						'@version': [2],
+						resource: ['account', 'network', 'transaction'],
 					},
 				},
 			},
@@ -411,8 +509,11 @@ export class Stellar implements INodeType {
 					'Optional unless Match Any Memo is on (then at least one since bound is required). Exclude this transaction and anything at or before its created_at. Pass a prior Check Paid match.transaction_hash so that payment cannot be reused.',
 				displayOptions: {
 					show: {
-						resource: ['payment'],
 						operation: ['checkPaid'],
+					},
+					hide: {
+						'@version': [2],
+						resource: ['account', 'network', 'transaction'],
 					},
 				},
 			},
@@ -425,8 +526,11 @@ export class Stellar implements INodeType {
 					'Optional unless Match Any Memo is on (then at least one since bound is required). Horizon payment paging_token; only match strictly newer tokens. Prefer match.paging_token from a prior Check Paid for exact “after this op” bounds.',
 				displayOptions: {
 					show: {
-						resource: ['payment'],
 						operation: ['checkPaid'],
+					},
+					hide: {
+						'@version': [2],
+						resource: ['account', 'network', 'transaction'],
 					},
 				},
 			},
@@ -443,8 +547,11 @@ export class Stellar implements INodeType {
 				},
 				displayOptions: {
 					show: {
-						resource: ['payment'],
 						operation: ['checkPaid'],
+					},
+					hide: {
+						'@version': [2],
+						resource: ['account', 'network', 'transaction'],
 					},
 				},
 			},
@@ -457,8 +564,11 @@ export class Stellar implements INodeType {
 					'Pages to scan newest-first. If exhausted without a match, the result includes searchExhausted: true (not a hard node error).',
 				displayOptions: {
 					show: {
-						resource: ['payment'],
 						operation: ['checkPaid'],
+					},
+					hide: {
+						'@version': [2],
+						resource: ['account', 'network', 'transaction'],
 					},
 				},
 			},
@@ -474,8 +584,11 @@ export class Stellar implements INodeType {
 				},
 				displayOptions: {
 					show: {
-						resource: ['account'],
 						operation: ['getPayments'],
+					},
+					hide: {
+						'@version': [2],
+						resource: ['network', 'payment', 'transaction'],
 					},
 				},
 			},
@@ -488,8 +601,11 @@ export class Stellar implements INodeType {
 					'Whether to return a shorter field set (recommended for AI Agent tools and large responses). Turn off for the full Horizon record.',
 				displayOptions: {
 					show: {
-						resource: ['account'],
 						operation: ['getAccount', 'getPayments'],
+					},
+					hide: {
+						'@version': [2],
+						resource: ['network', 'payment', 'transaction'],
 					},
 				},
 			},
@@ -510,8 +626,17 @@ export class Stellar implements INodeType {
 		const sourceCache: SourceAccountCache = new Map();
 		// Pin reads (including Check Paid) to the credential network once per execute.
 		await transport.assertNetworkPassphrase(networkPassphrase);
-		// Within one execute, a transaction hash already returned as paid cannot pay a later item.
-		const checkPaidUsedHashes: string[] = [];
+		// Within one execute, an operation id already returned as paid cannot pay a later item
+		// (N9: two equal payments in one tx have distinct op ids).
+		const checkPaidUsedOpIds: string[] = [];
+		// Finding 27: multi-item Build must have a Time Limit that covers sequential Sign+submit.
+		const buildPaymentBatchSize = items.reduce((n, _row, idx) => {
+			try {
+				return this.getNodeParameter('operation', idx) === 'buildPayment' ? n + 1 : n;
+			} catch {
+				return n;
+			}
+		}, 0);
 
 		for (let i = 0; i < items.length; i++) {
 			const operation = this.getNodeParameter('operation', i) as string;
@@ -608,6 +733,7 @@ export class Stellar implements INodeType {
 						this.getNodeParameter('timeLimit', i),
 						`Time Limit (Seconds) (item ${i})`,
 					);
+					assertTimeLimitCoversBatch(timeLimitSeconds, buildPaymentBatchSize);
 					const fee = coerceToStringParam(
 						this.getNodeParameter('fee', i, ''),
 						`Fee (Stroops) (item ${i})`,
@@ -747,12 +873,15 @@ export class Stellar implements INodeType {
 						receivedAfter: receivedAfter || undefined,
 						sinceTransactionHash: sinceTransactionHash || undefined,
 						sinceCursor: sinceCursor || undefined,
-						excludeTransactionHashes: checkPaidUsedHashes.slice(),
+						excludeOperationIds: checkPaidUsedOpIds.slice(),
 					});
-					const paidResult = json as { paid?: boolean; match?: { transaction_hash?: unknown } };
-					if (paidResult.paid === true && paidResult.match?.transaction_hash != null) {
-						const used = String(paidResult.match.transaction_hash).trim();
-						if (used) checkPaidUsedHashes.push(used);
+					const paidResult = json as {
+						paid?: boolean;
+						match?: { id?: unknown; transaction_hash?: unknown };
+					};
+					if (paidResult.paid === true && paidResult.match?.id != null) {
+						const used = String(paidResult.match.id).trim();
+						if (used) checkPaidUsedOpIds.push(used);
 					}
 				} else {
 					throw new NodeOperationError(this.getNode(), `Unknown operation: ${operation}`, {

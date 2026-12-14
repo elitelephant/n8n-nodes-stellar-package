@@ -260,7 +260,7 @@
     },
     "nodeGroups": [],
     "meta": {
-      "instaward": {
+      "packageEvidence": {
         "label": "tip-candidate",
         "op": "sep29",
         "channel": "3.x",

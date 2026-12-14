@@ -1,4 +1,5 @@
 export {
+	BOOTSTRAP_CATCHUP_MS,
 	BOOTSTRAP_RECENT_MS,
 	HorizonTransport,
 	amountToStroops,
@@ -6,6 +7,7 @@ export {
 	enrichPaymentRecord,
 	extractHttpStatus,
 	extractMemoCheckFromXdr,
+	formatResultCodes,
 	hashFromXdr,
 	hashReturnMemoMatches,
 	hashesFromXdr,
@@ -32,6 +34,13 @@ export type {
 	PollPaymentsOptions,
 } from './horizonTransport';
 export {
+	assertTimeLimitCoversBatch,
+	buildUniquenessSaltSeconds,
+	BUILD_UNIQUENESS_MAX_EXTRA_SECONDS,
+	MIN_REMAINING_SUBMIT_SECONDS,
+	MIN_SECONDS_PER_BATCH_ITEM,
+} from './batchTiming';
+export {
 	coercePositiveIntParam,
 	coerceTimeLimitSeconds,
 	coerceToStringParam,
@@ -44,6 +53,10 @@ export type {
 	BuildPaymentResult,
 	SourceAccountCache,
 } from './buildPayment';
+export {
+	DEFAULT_WALLET_MAX_FEE_STROOPS,
+	MIN_FEE_STROOPS,
+} from './feeDefaults';
 export {
 	ALL_SUBMIT_OUTCOME_KINDS,
 	FINAL_SUBMIT_KINDS,

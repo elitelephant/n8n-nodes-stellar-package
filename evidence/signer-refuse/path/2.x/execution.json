@@ -14,7 +14,7 @@
         "name": "NodeOperationError",
         "level": "warning",
         "shouldReport": true,
-        "description": "Operation 1 of the transaction delivers a different asset than it sends. destMin is a minimum floor, not a maximum — this Signer cannot bound delivery with Maximum Amounts. This item was not signed. Use pathPaymentStrictReceive, a same-asset path, or a plain payment.",
+        "description": "Operation 1 of the transaction delivers a different asset than it sends. destMin is a minimum floor, not a maximum \u2014 this Signer cannot bound delivery with Maximum Amounts. This item was not signed. Use pathPaymentStrictReceive, a same-asset path, or a plain payment.",
         "tags": {},
         "timestamp": 1797117423097,
         "context": {
@@ -87,7 +87,7 @@
               "name": "NodeOperationError",
               "level": "warning",
               "shouldReport": true,
-              "description": "Operation 1 of the transaction delivers a different asset than it sends. destMin is a minimum floor, not a maximum — this Signer cannot bound delivery with Maximum Amounts. This item was not signed. Use pathPaymentStrictReceive, a same-asset path, or a plain payment.",
+              "description": "Operation 1 of the transaction delivers a different asset than it sends. destMin is a minimum floor, not a maximum \u2014 this Signer cannot bound delivery with Maximum Amounts. This item was not signed. Use pathPaymentStrictReceive, a same-asset path, or a plain payment.",
               "tags": {},
               "timestamp": 1797117423097,
               "context": {
@@ -244,7 +244,7 @@
     },
     "nodeGroups": [],
     "meta": {
-      "instaward": {
+      "packageEvidence": {
         "label": "tip-candidate",
         "op": "path",
         "channel": "2.x",

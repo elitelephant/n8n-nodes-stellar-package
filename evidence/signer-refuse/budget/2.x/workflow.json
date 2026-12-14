@@ -53,7 +53,7 @@
   },
   "active": false,
   "meta": {
-    "instaward": {
+    "packageEvidence": {
       "label": "tip-candidate",
       "op": "budget",
       "channel": "2.x",

@@ -308,12 +308,15 @@ describe('uncertain outcomes trigger hash lookup; final do not', () => {
 			const lookupHash = hashFromXdr(xdr, passphrase);
 			expect(lookupHash).toBe(hash);
 
+			// Pre-submit idempotency lookup must 404 until POST (finding 26).
+			let posted = false;
 			const httpRequest = vi.fn(async (opts: Record<string, unknown>) => {
 				const url = String(opts.url);
 				if (url.endsWith('stellar.org/') || url.endsWith('stellar.org')) {
 					return { network_passphrase: passphrase };
 				}
 				if (url.endsWith('/transactions') && opts.method === 'POST') {
+					posted = true;
 					const body =
 						c.kind === 'success'
 							? { successful: true, hash: lookupHash }
@@ -321,6 +324,9 @@ describe('uncertain outcomes trigger hash lookup; final do not', () => {
 					return { statusCode: c.statusCode, body, headers: {} };
 				}
 				if (url.includes(`/transactions/${lookupHash}`)) {
+					if (!posted) {
+						return { statusCode: 404, body: {}, headers: {} };
+					}
 					return {
 						statusCode: 200,
 						body: { successful: true, hash: lookupHash },
@@ -344,30 +350,43 @@ describe('uncertain outcomes trigger hash lookup; final do not', () => {
 			const lookupCalls = httpRequest.mock.calls.filter((call) =>
 				String(call[0].url).includes(`/transactions/${lookupHash}`),
 			);
+			// Always one pre-submit idempotency GET (finding 26). Uncertain kinds add retry GETs.
 			if (c.expectLookup) {
-				expect(lookupCalls.length).toBeGreaterThanOrEqual(1);
+				expect(lookupCalls.length).toBeGreaterThanOrEqual(2);
 				expect(result.lookup?.found).toBe(true);
-				expect(result.settled).toBe(true);
+				if (c.kind === 'duplicate') {
+					// Fail-closed: already on ledger is not a fresh settled payment.
+					expect(result.alreadyOnLedger).toBe(true);
+					expect(result.settled).toBe(false);
+				} else {
+					expect(result.settled).toBe(true);
+				}
 			} else {
-				expect(lookupCalls.length).toBe(0);
+				expect(lookupCalls.length).toBe(1);
 				expect(result.lookup).toBeUndefined();
 				expect(result.settled).toBe(c.kind === 'success');
+				expect(result.alreadyOnLedger).toBeFalsy();
 			}
 		});
 	}
 
 	it('network_error on submit is uncertain and looks up', async () => {
 		const { xdr, hash, passphrase } = buildSignedPaymentXdr();
+		let posted = false;
 		const httpRequest = vi.fn(async (opts: Record<string, unknown>) => {
 			const url = String(opts.url);
 			if (url.endsWith('stellar.org/') || url.endsWith('stellar.org')) {
 				return { network_passphrase: passphrase };
 			}
 			if (url.endsWith('/transactions') && opts.method === 'POST') {
+				posted = true;
 				const err = new Error('socket hang up') as Error & { statusCode?: number };
 				throw err;
 			}
 			if (url.includes(`/transactions/${hash}`)) {
+				if (!posted) {
+					return { statusCode: 404, body: {}, headers: {} };
+				}
 				return { statusCode: 200, body: { successful: true, hash }, headers: {} };
 			}
 			throw new Error(`unexpected url ${url}`);
@@ -425,6 +444,20 @@ describe('suggestFee / makeTimeBounds (transport fee + time bounds)', () => {
 		});
 		expect(await transport.suggestFee(1)).toBe('5000');
 		expect(await transport.suggestFee(2)).toBe('10000');
+	});
+
+	it('suggestFee caps at maxFee when provided (N2B / wallet Maximum Fee)', async () => {
+		const httpRequest = vi.fn(async () => ({
+			last_ledger_base_fee: 100,
+			fee_charged: { p50: '5838', p90: '20000' },
+		}));
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		expect(await transport.suggestFee(1, { maxFee: 1000 })).toBe('1000');
+		expect(await transport.suggestFee(1, { maxFee: 10_000 })).toBe('5838');
+		expect(await transport.suggestFee(2, { maxFee: 1000 })).toBe('1000');
 	});
 
 	it('makeTimeBounds refuses open-ended maxTime=0 unless allowOpenEnded', () => {

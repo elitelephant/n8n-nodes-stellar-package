@@ -461,4 +461,140 @@ describe('buildPayment matrix (fake Horizon)', () => {
 		expect(minTime).toBeGreaterThanOrEqual(before - 60 - 1);
 		expect(minTime).toBeLessThanOrEqual(after - 60 + 1);
 	});
+
+	it('caps empty Fee at Wallet Maximum Fee default when p50 is high (N2B)', async () => {
+		const httpRequest = fakeHorizon((path) => {
+			if (path === `accounts/${SOURCE}`) {
+				return accountBody({ id: SOURCE, sequence: '1' });
+			}
+			if (path === `accounts/${DEST}`) {
+				return accountBody({ id: DEST });
+			}
+			if (path === 'fee_stats') {
+				return {
+					last_ledger_base_fee: 100,
+					fee_charged: { p50: '11961', p90: '50000' },
+				};
+			}
+			throw new Error(`unexpected path ${path}`);
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const result = await buildPayment(transport, {
+			sourceAccount: SOURCE,
+			destination: DEST,
+			amount: '0.1',
+			assetCode: 'XLM',
+			networkPassphrase: PASSPHRASE,
+		});
+		expect(result.fee).toBe('1000');
+	});
+
+	it('refuses Fee below 100 and non-numeric Fee text (N7)', async () => {
+		const httpRequest = fakeHorizon((path) => {
+			if (path === `accounts/${SOURCE}`) {
+				return accountBody({ id: SOURCE, sequence: '1' });
+			}
+			if (path === `accounts/${DEST}`) {
+				return accountBody({ id: DEST });
+			}
+			if (path === 'fee_stats') {
+				return { last_ledger_base_fee: 100 };
+			}
+			throw new Error(`unexpected path ${path}`);
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const base = {
+			sourceAccount: SOURCE,
+			destination: DEST,
+			amount: '1',
+			assetCode: 'XLM',
+			networkPassphrase: PASSPHRASE,
+		};
+		await expect(buildPayment(transport, { ...base, fee: '99' })).rejects.toMatchObject({
+			kind: 'invalid_fee',
+			message: expect.stringMatching(/at least 100/),
+		});
+		await expect(buildPayment(transport, { ...base, fee: '0' })).rejects.toMatchObject({
+			kind: 'invalid_fee',
+		});
+		await expect(buildPayment(transport, { ...base, fee: 'abc' })).rejects.toMatchObject({
+			kind: 'invalid_fee',
+			message: expect.stringMatching(/whole number/),
+		});
+		await expect(buildPayment(transport, { ...base, fee: '-5' })).rejects.toMatchObject({
+			kind: 'invalid_fee',
+			message: expect.stringMatching(/whole number|Non-numeric/),
+		});
+		const ok = await buildPayment(transport, { ...base, fee: '100' });
+		expect(ok.fee).toBe('100');
+	});
+
+	it('same-second equal Builds get distinct hashes (maxTime uniqueness salt)', async () => {
+		const httpRequest = fakeHorizon((path) => {
+			if (path === `accounts/${SOURCE}`) {
+				return accountBody({ id: SOURCE, sequence: '50' });
+			}
+			if (path === `accounts/${DEST}`) {
+				return accountBody({ id: DEST });
+			}
+			if (path === 'fee_stats') {
+				return { last_ledger_base_fee: 100 };
+			}
+			throw new Error(`unexpected path ${path}`);
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const params = {
+			sourceAccount: SOURCE,
+			destination: DEST,
+			amount: '1',
+			assetCode: 'XLM',
+			networkPassphrase: PASSPHRASE,
+			timeLimitSeconds: 300,
+			memo: 'same-memo',
+			fee: '100',
+		};
+		// Separate caches so both read the same sequence (concurrent-run shape).
+		// Retry a few times in case the 0..31 salt collides.
+		let a = await buildPayment(transport, params, new Map());
+		let b = await buildPayment(transport, params, new Map());
+		for (let attempt = 0; attempt < 8 && a.hash === b.hash; attempt++) {
+			a = await buildPayment(transport, params, new Map());
+			b = await buildPayment(transport, params, new Map());
+		}
+		expect(a.sequence).toBe(b.sequence);
+		expect(a.hash).not.toBe(b.hash);
+		const decoded = sdk.TransactionBuilder.fromXDR(
+			a.transactionXdr,
+			PASSPHRASE,
+		) as { timeBounds?: { maxTime?: string } };
+		const maxTime = Number(decoded.timeBounds?.maxTime ?? 0);
+		const now = Math.floor(Date.now() / 1000);
+		expect(maxTime).toBeGreaterThanOrEqual(now + 300 - 2);
+		expect(maxTime).toBeLessThanOrEqual(now + 300 + 31 + 2);
+	});
+});
+
+describe('assertTimeLimitCoversBatch (finding 27)', () => {
+	const { assertTimeLimitCoversBatch, MIN_SECONDS_PER_BATCH_ITEM } = require(join(
+		root,
+		'dist/transport/batchTiming.js',
+	)) as typeof import('../transport/batchTiming');
+
+	it('allows single-item and sufficient multi-item windows', () => {
+		expect(() => assertTimeLimitCoversBatch(300, 1)).not.toThrow();
+		expect(() => assertTimeLimitCoversBatch(64 * MIN_SECONDS_PER_BATCH_ITEM, 64)).not.toThrow();
+	});
+
+	it('hard-refuses default 300s for 64-item batches', () => {
+		expect(() => assertTimeLimitCoversBatch(300, 64)).toThrow(/Time Limit.*64 items/i);
+	});
 });

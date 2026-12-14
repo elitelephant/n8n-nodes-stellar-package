@@ -1055,7 +1055,7 @@
     "nodeGroups": []
   },
   "meta": {
-    "instaward": {
+    "packageEvidence": {
       "label": "tip-candidate",
       "channel": "2.x",
       "installMethod": "spike-local-tarball-N8N_CUSTOM_EXTENSIONS",

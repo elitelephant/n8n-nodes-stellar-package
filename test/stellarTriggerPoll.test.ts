@@ -182,4 +182,94 @@ describe('StellarTrigger.poll', () => {
 		);
 		expect(normalized).toBe('https://horizon-testnet.stellar.org');
 	});
+
+	it('migrates 0.0.4 staticData without paymentCursorScope when account matches', async () => {
+		const waiting = {
+			paging_token: 'waiting-2',
+			type: 'payment',
+			to: G_TEST,
+			from: G_OTHER,
+			amount: '3',
+			created_at: new Date().toISOString(),
+		};
+		const httpRequest = vi.fn(async (opts: Record<string, unknown>) => {
+			const qs = (opts.qs ?? {}) as Record<string, unknown>;
+			if (qs.cursor === 'legacy-004') {
+				return {
+					_embedded: {
+						records: [
+							{
+								paging_token: 'waiting-1',
+								type: 'payment',
+								to: G_TEST,
+								from: G_OTHER,
+								amount: '1',
+								created_at: new Date().toISOString(),
+							},
+							waiting,
+						],
+					},
+				};
+			}
+			return { _embedded: { records: [] } };
+		});
+		const trigger = new StellarTrigger();
+		const horizonUrl = 'https://horizon-testnet.stellar.org';
+		const networkPassphrase = 'Test SDF Network ; September 2015';
+		// 0.0.4 shape: cursor present, scope missing.
+		const staticData: Record<string, unknown> = {
+			paymentCursor: 'legacy-004',
+			paymentAccountId: G_TEST,
+		};
+		const ctx = makePollCtx({
+			mode: 'trigger',
+			accountId: G_TEST,
+			horizonUrl,
+			networkPassphrase,
+			staticData,
+			httpRequest: httpRequest as never,
+		});
+		const out = await trigger.poll.call(ctx as never);
+		expect(staticData.paymentCursorScope).toBe(
+			`${G_TEST}\n${horizonUrl}\n${networkPassphrase}`,
+		);
+		// Cursor preserved through migration — waiting set emitted, no re-bootstrap replay.
+		expect(out?.[0]?.map((i) => i.json.paging_token)).toEqual(['waiting-1', 'waiting-2']);
+		expect(staticData.paymentCursor).toBe('waiting-2');
+	});
+
+	it('wipes cursor on 0.0.4 migration when paymentAccountId differs', async () => {
+		const httpRequest = vi.fn(async () => ({
+			_embedded: {
+				records: [
+					{
+						paging_token: 'foreign-tip',
+						type: 'payment',
+						to: G_TEST,
+						created_at: '2020-01-01T00:00:00Z',
+					},
+				],
+			},
+		}));
+		const trigger = new StellarTrigger();
+		const horizonUrl = 'https://horizon-testnet.stellar.org';
+		const networkPassphrase = 'Test SDF Network ; September 2015';
+		const staticData: Record<string, unknown> = {
+			paymentCursor: 'legacy-other-account',
+			paymentAccountId: G_OTHER,
+		};
+		const ctx = makePollCtx({
+			mode: 'trigger',
+			accountId: G_TEST,
+			horizonUrl,
+			networkPassphrase,
+			staticData,
+			httpRequest: httpRequest as never,
+		});
+		const out = await trigger.poll.call(ctx as never);
+		expect(out).toBeNull();
+		expect(staticData.paymentCursor).toBe('foreign-tip');
+		expect(staticData.paymentCursorScope).toContain(G_TEST);
+		expect(staticData.paymentAccountId).toBe(G_TEST);
+	});
 });

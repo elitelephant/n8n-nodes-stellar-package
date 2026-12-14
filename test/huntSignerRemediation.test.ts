@@ -327,8 +327,8 @@ describe('H-BOOL: strict Submit to Horizon parse', () => {
 	});
 });
 
-describe('H-OPUI: Operation not 1:1 with credentials', () => {
-	it('Operation options include a decoy so n8n does not hide the field', () => {
+describe('H-OPUI: Operation not 1:1 with credentials (signAndSubmit replaces decoy)', () => {
+	it('Operation has Sign, Sign and Submit, Submit with distinct Agent actions (no decoy)', () => {
 		const desc = new StellarSigner().description;
 		const resource = desc.properties.find((p) => p.name === 'resource');
 		expect(resource).toBeDefined();
@@ -337,52 +337,21 @@ describe('H-OPUI: Operation not 1:1 with credentials', () => {
 		if (!op || op.type !== 'options' || !op.options) throw new Error('operation');
 		expect(op.displayOptions?.show?.resource).toEqual(['transaction']);
 		const values = op.options.map((o) => ('value' in o ? o.value : undefined));
-		expect(values).toContain('sign');
-		expect(values).toContain('submit');
-		expect(values).toContain('_editorDecoy');
-		expect(values.length).toBeGreaterThan(2);
+		expect(values).toEqual(['sign', 'signAndSubmit', 'submit']);
+		expect(values).not.toContain('_editorDecoy');
 		const sign = op.options.find((o) => 'value' in o && o.value === 'sign');
+		const signSubmit = op.options.find((o) => 'value' in o && o.value === 'signAndSubmit');
 		const submit = op.options.find((o) => 'value' in o && o.value === 'submit');
-		const decoy = op.options.find((o) => 'value' in o && o.value === '_editorDecoy');
-		expect(sign && 'action' in sign ? sign.action : '').toMatch(/Sign/);
-		expect(submit && 'action' in submit ? submit.action : '').toMatch(/Submit/);
-		expect(sign && 'action' in sign ? sign.action : '').not.toEqual(
-			submit && 'action' in submit ? submit.action : '',
-		);
-		// Scanner requires action on every Operation option (eslint-disable is ignored by scan).
-		// Wording must discourage Agent use; execute still refuses. Residual: may still be listed.
-		const decoyAction = decoy && 'action' in decoy ? decoy.action : undefined;
-		expect(decoyAction).toMatch(/do not use|placeholder|decoy/i);
-		expect(decoyAction).not.toMatch(/sign|submit|horizon|wallet|payment/i);
-		expect(decoy && 'description' in decoy ? decoy.description : '').toMatch(/not used/i);
-		// Auto Agent tool labels use Operation `action` texts; decoy must not look callable.
-		const agentActions = op.options
-			.filter((o): o is { value: string; action: string } => 'value' in o && 'action' in o && typeof o.action === 'string')
-			.map((o) => ({ value: o.value, action: o.action }));
-		expect(agentActions.map((a) => a.value).sort()).toEqual(['_editorDecoy', 'sign', 'submit']);
-		expect(agentActions.find((a) => a.value === '_editorDecoy')?.action).toMatch(/do not use/i);
-	});
-
-	it('execute refuses the decoy before credentials or spend', async () => {
-		const node = new StellarSigner();
-		const calls: string[] = [];
-		const ctx = {
-			getInputData: () => [{ json: {} }],
-			getNodeParameter: (name: string) => {
-				calls.push(`param:${name}`);
-				if (name === 'operation') return '_editorDecoy';
-				throw new Error(name);
-			},
-			getCredentials: async (name: string) => {
-				calls.push(`cred:${name}`);
-				throw new Error(`unexpected credential ${name}`);
-			},
-			getNode: () => ({ name: 'Stellar Signer' }),
-			continueOnFail: () => false,
-		};
-		await expect(node.execute.call(ctx as never)).rejects.toThrow(/Sign or Submit|not used/i);
-		expect(calls).toEqual(['param:operation']);
-		expect(calls.some((c) => c.startsWith('cred:'))).toBe(false);
+		const signAction = sign && 'action' in sign ? String(sign.action) : '';
+		const signSubmitAction =
+			signSubmit && 'action' in signSubmit ? String(signSubmit.action) : '';
+		const submitAction = submit && 'action' in submit ? String(submit.action) : '';
+		expect(signAction).toMatch(/without submitting/i);
+		expect(signSubmitAction).toMatch(/submit to [Hh]orizon|pays/i);
+		expect(submitAction).toMatch(/already[- ]signed/i);
+		expect(new Set([signAction, signSubmitAction, submitAction]).size).toBe(3);
+		const wallet = desc.credentials?.find((c) => c.name === 'stellarWalletApi');
+		expect(wallet?.displayOptions?.show?.operation).toEqual(['sign', 'signAndSubmit']);
 	});
 });
 
@@ -477,7 +446,7 @@ describe('H-UNSETTLED / H-STOP / H-GAP', () => {
 	});
 
 	it(
-		'Continue batch: tx_bad_seq after refuse mentions rebuild / refused index',
+		'Continue batch: after refuse, later items abort without submit (no may-have-been-paid)',
 		async () => {
 		const source = sdk.Keypair.random();
 		const dest = sdk.Keypair.random().publicKey();
@@ -504,14 +473,7 @@ describe('H-UNSETTLED / H-STOP / H-GAP', () => {
 						headers: {},
 					};
 				}
-				return {
-					statusCode: 400,
-					body: {
-						title: 'Transaction Failed',
-						extras: { result_codes: { transaction: 'tx_bad_seq' } },
-					},
-					headers: {},
-				};
+				throw new Error(`unexpected extra submit #${submitCount}`);
 			}
 			if (method === 'GET' && url.includes('/transactions/')) {
 				return { statusCode: 404, body: { status: 404 }, headers: {} };
@@ -533,11 +495,49 @@ describe('H-UNSETTLED / H-STOP / H-GAP', () => {
 		expect(
 			(rows[1].details as Record<string, unknown> | undefined)?.refused ?? rows[1].refused,
 		).toBe(true);
-		expect(String(rows[2].error ?? '')).toMatch(/refused|Rebuild|tx_bad_seq/i);
-		expect(String(rows[2].error ?? '')).toMatch(/index 1|do not rebuild/i);
+		expect(submitCount).toBe(1);
+		const abortMsg = String(rows[2].error ?? '');
+		expect(abortMsg).toMatch(/aborted|Rebuild|index 1/i);
+		expect(abortMsg).not.toMatch(/may have been paid/i);
+		expect(
+			(rows[2].details as Record<string, unknown> | undefined)?.refused ?? rows[2].refused,
+		).toBe(true);
 		},
 		20_000,
 	);
+
+	it('transaction_failed message surfaces op_underfunded and hash', async () => {
+		const source = sdk.Keypair.random();
+		const dest = sdk.Keypair.random().publicKey();
+		const { xdr, hash } = buildPayment({ source, destination: dest, amount: '1' });
+		const httpRequest = fakeHorizonHttp({
+			passphrase: PASSPHRASE,
+			accountId: dest,
+			submit: {
+				statusCode: 400,
+				body: {
+					title: 'Transaction Failed',
+					extras: {
+						result_codes: { transaction: 'tx_failed', operations: ['op_underfunded'] },
+					},
+				},
+			},
+		});
+		const ctx = createSignCtx({
+			wallet: walletFor(source, dest),
+			items: [{ xdr }],
+			httpRequest,
+			submit: true,
+			continueOnFail: true,
+		});
+		const node = new StellarSigner();
+		const out = await node.execute.call(ctx as never);
+		const json = out[0][0].json as Record<string, unknown>;
+		expect(String(json.error)).toMatch(/op_underfunded/);
+		expect(String(json.error)).toContain(hash);
+		expect(String(json.error)).toMatch(/Nothing was paid|rejected/i);
+		expect(String(json.error)).not.toMatch(/may have been paid/i);
+	}, 20_000);
 });
 
 describe('M-LEAK: passphrase mismatch does not echo credential value', () => {

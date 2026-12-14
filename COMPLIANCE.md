@@ -1,6 +1,6 @@
 # Compliance for the bundled Stellar /base and Horizon transport
 
-This package ships a build-time bundle of `@stellar/stellar-sdk/base` 17.5.0 so runtime `dependencies` can stay empty for the n8n community scanner. Network I/O uses n8n's `this.helpers.httpRequest` via `HorizonTransport`, not the SDK Horizon client. The SOW pin of 17.1 is superseded here (Santiago: «arregla todo» / “fix everything”) for CAP-84 / protocol 30 Address support.
+This package ships a build-time bundle of `@stellar/stellar-sdk/base` 17.5.0 so runtime `dependencies` can stay empty for the n8n community scanner. Network I/O uses n8n's `this.helpers.httpRequest` via `HorizonTransport`, not the SDK Horizon client. The submitted SOW pin of SDK `/base` 17.1.0 is superseded here for CAP-84 / protocol 30 Address support; `n8n.strict` is `false` so `n8n-node lint` passes with the current ESLint set (SOW wording still says `"strict": true` — raise with SDF if the pin must win).
 
 ## Bundle
 

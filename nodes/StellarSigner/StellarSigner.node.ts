@@ -8,9 +8,11 @@ import type {
 import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
 import {
+	formatResultCodes,
 	HorizonTransport,
 	HorizonTransportError,
 	MemoRequiredError,
+	MIN_REMAINING_SUBMIT_SECONDS,
 	UNCERTAIN_SUBMIT_KINDS,
 } from '../../transport';
 import { continueFailErrorJson } from '../helpers/continueFailError';
@@ -95,7 +97,9 @@ export class StellarSigner implements INodeType {
 				required: true,
 				displayOptions: {
 					show: {
-						operation: ['sign'],
+						// Two wallet ops break n8n's 1:1 Operation↔credential heuristic so
+						// Operation stays visible without a decoy placeholder (N10).
+						operation: ['sign', 'signAndSubmit'],
 					},
 				},
 			},
@@ -125,28 +129,27 @@ export class StellarSigner implements INodeType {
 					{
 						name: 'Sign',
 						value: 'sign',
-						action: 'Sign a transaction within wallet policy',
+						action: 'Sign within wallet policy without submitting',
 						description:
-							'Requires Maximum Amounts, Allowed Destinations, and a positive Maximum Fee. Checks policy and SEP-29 memo rules, then signs within those limits. Optional Submit to Horizon sends the payment.',
+							'Requires Maximum Amounts, Allowed Destinations, and a positive Maximum Fee. Checks policy and SEP-29 memo rules, then signs within those limits. Does not submit to Horizon unless Submit to Horizon is enabled.',
+					},
+					{
+						name: 'Sign and Submit',
+						value: 'signAndSubmit',
+						action: 'Sign within wallet policy and submit to horizon pays',
+						description:
+							'Same policy checks as Sign, then always submits the signed envelope to Horizon through the wallet credential. Use this when the tool must pay.',
 					},
 					{
 						name: 'Submit',
 						value: 'submit',
-						action: 'Submit a signed transaction',
-						description: 'Submit an already-signed envelope via Horizon (no wallet secret)',
+						action: 'Submit an already signed transaction to horizon',
+						description:
+							'Submit an already-signed envelope via Horizon (no wallet secret). Does not sign.',
 					},
-					// Third value breaks n8n's "auth field" heuristic (every option mapped 1:1 to a
-					// credential displayOptions). Without it, Operation is hidden and the newest
-					// credential silently overwrites Sign ↔ Submit.
-					// Keep `action`: community scanner ignores eslint-disable and fails without it
-					// (`npm run scan`). Execute refuses this value — not a sign/submit/spend path.
-					// Residual platform limit: Agent auto tool labels may still list this action.
-					{
-						name: '—',
-						value: '_editorDecoy',
-						action: 'Do not use — editor placeholder only',
-						description: 'Not used. Choose Sign or Submit.',
-					},
+					// No decoy (N10): Sign + Sign and Submit both bind stellarWalletApi, which
+					// breaks n8n's 1:1 Operation↔credential hide heuristic. Three real ops;
+					// community scanner gets `action` on each. Do not re-add _editorDecoy.
 				],
 				default: 'submit',
 			},
@@ -171,7 +174,7 @@ export class StellarSigner implements INodeType {
 				required: true,
 				displayOptions: {
 					show: {
-						operation: ['sign'],
+						operation: ['sign', 'signAndSubmit'],
 					},
 				},
 				description:
@@ -188,7 +191,7 @@ export class StellarSigner implements INodeType {
 					},
 				},
 				description:
-					'Whether to submit the signed envelope through the wallet credential Horizon URL after a successful within-policy sign. Must be a real boolean (or the text true/false). Uses the Horizon URL and network on the credential. Prefer Testnet until you intentionally switch to the Public network.',
+					'Whether to submit the signed envelope through the wallet credential Horizon URL after a successful within-policy sign. Must be a real boolean (or the text true/false). Prefer Operation "Sign and Submit" for Agent tools that must pay. Uses the Horizon URL and network on the credential. Prefer Testnet until you intentionally switch to the Public network.',
 			},
 			{
 				displayName: 'Transaction Hash',
@@ -211,7 +214,10 @@ export class StellarSigner implements INodeType {
 		const operation = this.getNodeParameter('operation', 0) as string;
 
 		if (operation === 'sign') {
-			return await executeSign.call(this, items);
+			return await executeSign.call(this, items, { forceSubmit: false });
+		}
+		if (operation === 'signAndSubmit') {
+			return await executeSign.call(this, items, { forceSubmit: true });
 		}
 		if (operation === 'submit') {
 			return await executeSubmit.call(this, items);
@@ -219,7 +225,7 @@ export class StellarSigner implements INodeType {
 
 		throw new NodeOperationError(
 			this.getNode(),
-			'Select Operation Sign or Submit (the "—" entry is not used; it only keeps Operation visible in the editor).',
+			'Select Operation Sign, Sign and Submit, or Submit.',
 		);
 	}
 }
@@ -266,7 +272,18 @@ function withAlreadySubmittedContext(message: string, paidHashes: string[]): str
 /** Hint when a refused item left a sequence hole for later envelopes in the same batch. */
 function withSeqGapContext(message: string, refusedIndexes: number[]): string {
 	if (refusedIndexes.length === 0) return message;
-	return `${message} An earlier item was refused (0-based index ${refusedIndexes.join(', ')}); Build assigns consecutive sequences, so later envelopes can hit tx_bad_seq. Rebuild the remaining items after the refused one, then Sign again.`;
+	return `${message} An earlier item was refused (0-based index ${refusedIndexes.join(', ')}); Build assigns consecutive sequences, so later envelopes are invalid for submit. This envelope was not paid. Rebuild only the remaining items after the refused one, then Sign again. Do not rebuild already-submitted hashes.`;
+}
+
+/** Definitive Horizon reject (not uncertain) — include result codes + hash. */
+function rejectedSignSubmitMessage(
+	kind: string,
+	hash: string,
+	body: unknown,
+): string {
+	const codes = formatResultCodes(body);
+	const reason = codes || kind;
+	return `Signed successfully but Horizon rejected the submit (${reason}). Hash ${hash}. Nothing was paid for this envelope.`;
 }
 
 function unsettledSignSubmitMessage(
@@ -274,6 +291,10 @@ function unsettledSignSubmitMessage(
 	hash: string,
 	lookup?: { found?: boolean; statusCode?: number; successful?: boolean },
 ): string {
+	// tx_bad_seq / tx_too_late after lookup miss are not "may have been paid" for this envelope.
+	if (kind === 'tx_bad_seq' || kind === 'tx_too_late') {
+		return `Signed successfully but Horizon rejected the submit (${kind}). Hash ${hash}. Nothing was paid for this envelope.`;
+	}
 	const lookupStatus = lookup?.statusCode != null ? ` HTTP ${lookup.statusCode}` : '';
 	const detail = lookup?.found
 		? `lookup successful=${String(lookup.successful)}`
@@ -281,6 +302,18 @@ function unsettledSignSubmitMessage(
 			? `lookup not found yet${lookupStatus} (do not rebuild; Horizon may still be ingesting)`
 			: 'no lookup';
 	return `Signed successfully but submit did not settle (${kind}; ${detail}). Hash ${hash} may have been paid — do not rebuild; look up this hash on Horizon before retrying.`;
+}
+
+function remainingSubmitWindowSeconds(maxTimeRaw: string | number | undefined | null): number | undefined {
+	if (maxTimeRaw == null || maxTimeRaw === '') return undefined;
+	try {
+		const maxTime = typeof maxTimeRaw === 'bigint' ? maxTimeRaw : BigInt(String(maxTimeRaw));
+		if (maxTime <= 0n) return undefined;
+		const now = BigInt(Math.floor(Date.now() / 1000));
+		return Number(maxTime - now);
+	} catch {
+		return undefined;
+	}
 }
 
 /**
@@ -293,6 +326,7 @@ function unsettledSignSubmitMessage(
 async function executeSign(
 	this: IExecuteFunctions,
 	items: INodeExecutionData[],
+	opts: { forceSubmit: boolean },
 ): Promise<INodeExecutionData[][]> {
 	const asTool = isToolExecutionSignal(this);
 	const wallet = (await this.getCredentials('stellarWalletApi')) as Record<string, unknown>;
@@ -324,16 +358,55 @@ async function executeSign(
 	const paidHashes: string[] = [];
 	/** 0-based indexes refused by policy/decode (sequence-gap context). */
 	const refusedIndexes: number[] = [];
+	/**
+	 * After a refuse (or seq-gap reject) while submitting, later pre-built envelopes are
+	 * invalid — abort without sign/submit (finding 7).
+	 */
+	let abortRestMessage: string | undefined;
 
 	const returnData: INodeExecutionData[] = [];
 
 	const stopMessage = (message: string): string =>
 		withAlreadySubmittedContext(message, paidHashes);
 
+	const markAbortRestAfterRefuse = (refusedIndex: number, willSubmit: boolean): void => {
+		if (!willSubmit || abortRestMessage) return;
+		if (refusedIndex >= items.length - 1) return;
+		abortRestMessage = withSeqGapContext(
+			`Batch aborted after refused item (0-based index ${refusedIndex}): later envelopes were not signed or submitted.`,
+			[...refusedIndexes],
+		);
+	};
+
 	for (let i = 0; i < items.length; i++) {
+		if (abortRestMessage) {
+			const message = stopMessage(abortRestMessage);
+			if (this.continueOnFail()) {
+				const failed = continueFailErrorJson(message, {
+					refused: true,
+					asTool,
+					kind: 'batch_aborted_seq_gap',
+					submitted: false,
+				});
+				assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
+				continue;
+			}
+			throw new NodeOperationError(this.getNode(), message, { itemIndex: i });
+		}
+
+		const willSubmit = opts.forceSubmit
+			? true
+			: parseSubmitToHorizonFlag(
+					this.getNodeParameter('submit', i, false),
+					this.getNode(),
+					i,
+				);
+
 		if (guarded.refuse) {
 			const why = guarded.why ?? WHY.incompletePolicy;
 			refusedIndexes.push(i);
+			markAbortRestAfterRefuse(i, willSubmit);
 			if (this.continueOnFail()) {
 				const failed = continueFailErrorJson(why, { refused: true, asTool });
 				assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
@@ -347,6 +420,7 @@ async function executeSign(
 		if (!parsedPolicy.ok) {
 			const message = formatPolicyProblem(parsedPolicy.invalid);
 			refusedIndexes.push(i);
+			markAbortRestAfterRefuse(i, willSubmit);
 			if (this.continueOnFail()) {
 				const failed = continueFailErrorJson(message, { refused: true, asTool });
 				assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
@@ -360,6 +434,7 @@ async function executeSign(
 		if (!secretFormat.ok) {
 			const message = formatPolicyProblem(secretFormat.invalid);
 			refusedIndexes.push(i);
+			markAbortRestAfterRefuse(i, willSubmit);
 			if (this.continueOnFail()) {
 				const failed = continueFailErrorJson(message, { refused: true, asTool });
 				assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
@@ -370,11 +445,7 @@ async function executeSign(
 		}
 
 		const transactionXdr = this.getNodeParameter('transactionXdr', i) as string;
-		const submit = parseSubmitToHorizonFlag(
-			this.getNodeParameter('submit', i, false),
-			this.getNode(),
-			i,
-		);
+		const submit = willSubmit;
 		// Trim so trailing spaces do not pass pin then fail submit with tx_bad_auth.
 		const networkPassphrase = String(wallet.networkPassphrase ?? '').trim();
 		const horizonUrl = String(wallet.horizonUrl ?? '');
@@ -388,6 +459,7 @@ async function executeSign(
 			await transport.assertNetworkPassphrase(networkPassphrase);
 		} catch (error) {
 			refusedIndexes.push(i);
+			markAbortRestAfterRefuse(i, willSubmit);
 			if (error instanceof HorizonTransportError) {
 				if (this.continueOnFail()) {
 					const failed = continueFailErrorJson(error.message, {
@@ -429,6 +501,7 @@ async function executeSign(
 				fix: 'Enter a Stellar secret seed (56 characters starting with S) in the credential.',
 			});
 			refusedIndexes.push(i);
+			markAbortRestAfterRefuse(i, willSubmit);
 			if (this.continueOnFail()) {
 				const failed = continueFailErrorJson(message, { refused: true, asTool });
 				assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
@@ -453,6 +526,7 @@ async function executeSign(
 			const message = dry.kind === 'policy' ? dry.violation.message : dry.message;
 			const description = dry.kind === 'policy' ? dry.violation.description : undefined;
 			refusedIndexes.push(i);
+			markAbortRestAfterRefuse(i, willSubmit);
 			if (this.continueOnFail()) {
 				// Every unsigned item sets refused:true (including invalid_xdr), so IF on
 				// refused does not treat decode failures as signed successes.
@@ -472,6 +546,28 @@ async function executeSign(
 			});
 		}
 
+		// Before spend/sign+submit: refuse when the remaining time window is too small (finding 27).
+		if (submit) {
+			const remaining = remainingSubmitWindowSeconds(dry.policyTx.timeBounds?.maxTime);
+			if (remaining !== undefined && remaining < MIN_REMAINING_SUBMIT_SECONDS) {
+				const message = `Remaining time window is ${remaining}s (need at least ${MIN_REMAINING_SUBMIT_SECONDS}s before submit). Rebuild with a higher Time Limit or fewer items — refusing before sign/submit so the batch does not expire mid-run.`;
+				refusedIndexes.push(i);
+				markAbortRestAfterRefuse(i, true);
+				if (this.continueOnFail()) {
+					const failed = continueFailErrorJson(message, {
+						refused: true,
+						asTool,
+						kind: 'time_window_too_small',
+						submitted: false,
+					});
+					assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+					returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
+					continue;
+				}
+				throw new NodeOperationError(this.getNode(), stopMessage(message), { itemIndex: i });
+			}
+		}
+
 		// 3: SEP-29 before Keypair load / sign / spend commit.
 		// 404 ⇒ refuse (align with Build: payment destinations must exist; closes TOCTOU).
 		try {
@@ -481,6 +577,7 @@ async function executeSign(
 			});
 		} catch (error) {
 			refusedIndexes.push(i);
+			markAbortRestAfterRefuse(i, willSubmit);
 			if (error instanceof MemoRequiredError || error instanceof HorizonTransportError) {
 				if (this.continueOnFail()) {
 					const failed = continueFailErrorJson(error.message, {
@@ -527,6 +624,7 @@ async function executeSign(
 				signed.kind === 'policy' ? signed.violation.message : signed.message;
 			const description = signed.kind === 'policy' ? signed.violation.description : undefined;
 			refusedIndexes.push(i);
+			markAbortRestAfterRefuse(i, willSubmit);
 			if (this.continueOnFail()) {
 				const failed = continueFailErrorJson(message, {
 					refused: true,
@@ -640,15 +738,11 @@ async function executeSign(
 
 			if (result) {
 				json.submit = result;
-				if (!result.settled) {
-					const kind = result.submit.kind;
-					const uncertain = (UNCERTAIN_SUBMIT_KINDS as readonly string[]).includes(kind);
-					let message = uncertain
-						? unsettledSignSubmitMessage(kind, signed.hash, result.lookup)
-						: `Signed successfully but submit did not settle (${kind}). Hash ${signed.hash}.`;
-					if (kind === 'tx_bad_seq') {
-						message = withSeqGapContext(message, refusedIndexes);
-					}
+				// Fail-closed duplicate: hash already on ledger — not a fresh payment (finding 26).
+				if (result.alreadyOnLedger) {
+					const message = stopMessage(
+						`Hash ${signed.hash} is already on ledger (duplicate submit; not a new payment). Do not treat this as a second success.`,
+					);
 					const signedExtras = { signedXdr: signed.signedXdr, hash: signed.hash };
 					if (this.continueOnFail()) {
 						const failed = continueFailErrorJson(message, {
@@ -660,9 +754,59 @@ async function executeSign(
 							networkPassphrase,
 							refused: false,
 							asTool,
-							// Uncertain: not a plain false (payment may still land). Final fail: false.
-							submitted: uncertain ? null : false,
-							...(uncertain ? { outcomeUnknown: true } : {}),
+							submitted: false,
+							alreadyOnLedger: true,
+							kind: 'duplicate',
+							submit: result,
+						});
+						assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+						returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
+						continue;
+					}
+					throwSignedSubmitNodeApiError(
+						this.getNode(),
+						message,
+						'duplicate',
+						i,
+						signedExtras,
+						{ ...result, submitted: false, alreadyOnLedger: true },
+					);
+				}
+				if (!result.settled) {
+					const kind = result.submit.kind;
+					const uncertain = (UNCERTAIN_SUBMIT_KINDS as readonly string[]).includes(kind);
+					// Definitive rejects (incl. underfunded): show result_codes + hash (finding 21).
+					// Uncertain kinds keep may-have-been-paid — except tx_bad_seq / tx_too_late.
+					let message: string;
+					if (kind === 'transaction_failed' || kind === 'transaction_malformed') {
+						message = rejectedSignSubmitMessage(kind, signed.hash, result.submit.body);
+					} else if (uncertain) {
+						message = unsettledSignSubmitMessage(kind, signed.hash, result.lookup);
+					} else {
+						message = rejectedSignSubmitMessage(kind, signed.hash, result.submit.body);
+					}
+					if (kind === 'tx_bad_seq') {
+						message = withSeqGapContext(message, refusedIndexes);
+						refusedIndexes.push(i);
+						markAbortRestAfterRefuse(i, true);
+					}
+					// For uncertain outcomes that are NOT "may have been paid", treat submitted as false.
+					const outcomeUnknown =
+						uncertain && kind !== 'tx_bad_seq' && kind !== 'tx_too_late';
+					const signedExtras = { signedXdr: signed.signedXdr, hash: signed.hash };
+					if (this.continueOnFail()) {
+						const failed = continueFailErrorJson(message, {
+							...signedExtras,
+							publicKey: signed.publicKey,
+							source: signed.source,
+							fee: signed.fee,
+							operationCount: signed.operationCount,
+							networkPassphrase,
+							refused: false,
+							asTool,
+							// Uncertain (timeout etc.): not a plain false (payment may still land).
+							submitted: outcomeUnknown ? null : false,
+							...(outcomeUnknown ? { outcomeUnknown: true } : {}),
 							kind,
 							submit: result,
 						});
@@ -678,8 +822,8 @@ async function executeSign(
 						signedExtras,
 						{
 							...result,
-							submitted: uncertain ? null : false,
-							...(uncertain ? { outcomeUnknown: true } : {}),
+							submitted: outcomeUnknown ? null : false,
+							...(outcomeUnknown ? { outcomeUnknown: true } : {}),
 						},
 					);
 				}
@@ -785,16 +929,50 @@ async function executeSubmit(
 
 		if (!result) continue;
 
+		if (result.alreadyOnLedger) {
+			const hash = result.derivedHash;
+			const message = `Hash ${hash} is already on ledger (duplicate submit; not a new payment). Do not treat this as a second success.`;
+			if (this.continueOnFail()) {
+				returnData.push({
+					json: {
+						...result,
+						error: message,
+						kind: 'duplicate',
+						alreadyOnLedger: true,
+						submitted: false,
+					} as unknown as INodeExecutionData['json'],
+					pairedItem: { item: i },
+				});
+				continue;
+			}
+			throw new NodeApiError(
+				this.getNode(),
+				{ message, description: 'duplicate', body: result } as never,
+				{ message, description: 'duplicate', itemIndex: i },
+			);
+		}
+
 		if (!result.settled) {
 			const kind = result.submit.kind;
+			const hash = result.derivedHash;
+			const codes = formatResultCodes(result.submit.body);
 			const lookupStatus =
 				result.lookup?.statusCode != null ? ` HTTP ${result.lookup.statusCode}` : '';
-			const detail = result.lookup?.found
-				? `lookup successful=${String(result.lookup.successful)}`
-				: result.lookup
-					? `lookup not found yet${lookupStatus} (do not rebuild; Horizon may still be ingesting)`
-					: 'no lookup';
-			const message = `Submit did not settle (${kind}; ${detail})`;
+			const uncertain = (UNCERTAIN_SUBMIT_KINDS as readonly string[]).includes(kind);
+			let message: string;
+			if (kind === 'transaction_failed' || kind === 'transaction_malformed' || !uncertain) {
+				const reason = codes || kind;
+				message = `Submit rejected (${reason}). Hash ${hash}. Nothing was paid for this envelope.`;
+			} else if (kind === 'tx_bad_seq' || kind === 'tx_too_late') {
+				message = `Submit rejected (${kind}). Hash ${hash}. Nothing was paid for this envelope.`;
+			} else {
+				const detail = result.lookup?.found
+					? `lookup successful=${String(result.lookup.successful)}`
+					: result.lookup
+						? `lookup not found yet${lookupStatus} (do not rebuild; Horizon may still be ingesting)`
+						: 'no lookup';
+				message = `Submit did not settle (${kind}; ${detail}). Hash ${hash} may have been paid — do not rebuild; look up this hash on Horizon before retrying.`;
+			}
 			if (this.continueOnFail()) {
 				returnData.push({
 					json: {
