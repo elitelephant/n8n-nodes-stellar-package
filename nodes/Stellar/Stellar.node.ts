@@ -276,14 +276,10 @@ export class Stellar implements INodeType {
 				type: 'string',
 				default: '',
 				required: true,
-				// v1: operation alone. v2: hide when Resource is Network/Transaction.
+				// v1/v2: operation alone (values unique across resources; never compound hide).
 				displayOptions: {
 					show: {
 						operation: ['getAccount', 'getPayments', 'checkPaid'],
-					},
-					hide: {
-						'@version': [2],
-						resource: ['network', 'transaction'],
 					},
 				},
 			},
@@ -300,10 +296,6 @@ export class Stellar implements INodeType {
 					show: {
 						operation: ['buildPayment'],
 					},
-					hide: {
-						'@version': [2],
-						resource: ['account', 'network', 'transaction'],
-					},
 				},
 			},
 			{
@@ -319,10 +311,6 @@ export class Stellar implements INodeType {
 					show: {
 						operation: ['buildPayment'],
 					},
-					hide: {
-						'@version': [2],
-						resource: ['account', 'network', 'transaction'],
-					},
 				},
 			},
 			{
@@ -334,10 +322,6 @@ export class Stellar implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['getTransaction'],
-					},
-					hide: {
-						'@version': [2],
-						resource: ['account', 'network', 'payment'],
 					},
 				},
 			},
@@ -353,10 +337,6 @@ export class Stellar implements INodeType {
 					show: {
 						operation: ['checkPaid', 'buildPayment'],
 					},
-					hide: {
-						'@version': [2],
-						resource: ['account', 'network', 'transaction'],
-					},
 				},
 			},
 			{
@@ -370,10 +350,6 @@ export class Stellar implements INodeType {
 					show: {
 						operation: ['checkPaid', 'buildPayment'],
 					},
-					hide: {
-						'@version': [2],
-						resource: ['account', 'network', 'transaction'],
-					},
 				},
 			},
 			{
@@ -385,10 +361,6 @@ export class Stellar implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['checkPaid', 'buildPayment'],
-					},
-					hide: {
-						'@version': [2],
-						resource: ['account', 'network', 'transaction'],
 					},
 				},
 			},
@@ -403,10 +375,6 @@ export class Stellar implements INodeType {
 					show: {
 						operation: ['checkPaid', 'buildPayment'],
 					},
-					hide: {
-						'@version': [2],
-						resource: ['account', 'network', 'transaction'],
-					},
 				},
 			},
 			{
@@ -419,10 +387,6 @@ export class Stellar implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['checkPaid'],
-					},
-					hide: {
-						'@version': [2],
-						resource: ['account', 'network', 'transaction'],
 					},
 				},
 			},
@@ -443,10 +407,6 @@ export class Stellar implements INodeType {
 					show: {
 						operation: ['checkPaid'],
 					},
-					hide: {
-						'@version': [2],
-						resource: ['account', 'network', 'transaction'],
-					},
 				},
 			},
 			{
@@ -460,10 +420,6 @@ export class Stellar implements INodeType {
 					show: {
 						operation: ['buildPayment'],
 					},
-					hide: {
-						'@version': [2],
-						resource: ['account', 'network', 'transaction'],
-					},
 				},
 			},
 			{
@@ -472,14 +428,10 @@ export class Stellar implements INodeType {
 				type: 'string',
 				default: '',
 				description:
-					'Optional inclusive fee in stroops (≥ 100). When blank, Build uses Horizon fee_stats (max of last_ledger_base_fee and fee_charged.p50, floored at 100) capped at the Wallet Maximum Fee default (1000) so default Build→Sign works. Under congestion, set this explicitly and raise Maximum Fee in the wallet credential.',
+					'Optional inclusive fee in stroops (≥ 100). When blank, Build uses Horizon fee_stats (max of last_ledger_base_fee and fee_charged.p50, floored at 100) capped at 1000 (Wallet Maximum Fee default). Build only has the API credential — it cannot read your wallet Maximum Fee. If the wallet Maximum Fee is below that cap (for example 100), set Fee (Stroops) explicitly to ≤ Maximum Fee or Sign will refuse the unsigned envelope. Under congestion, set Fee and raise Maximum Fee together.',
 				displayOptions: {
 					show: {
 						operation: ['buildPayment'],
-					},
-					hide: {
-						'@version': [2],
-						resource: ['account', 'network', 'transaction'],
 					},
 				},
 			},
@@ -494,10 +446,6 @@ export class Stellar implements INodeType {
 					show: {
 						operation: ['checkPaid'],
 					},
-					hide: {
-						'@version': [2],
-						resource: ['account', 'network', 'transaction'],
-					},
 				},
 			},
 			{
@@ -511,10 +459,6 @@ export class Stellar implements INodeType {
 					show: {
 						operation: ['checkPaid'],
 					},
-					hide: {
-						'@version': [2],
-						resource: ['account', 'network', 'transaction'],
-					},
 				},
 			},
 			{
@@ -527,10 +471,6 @@ export class Stellar implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['checkPaid'],
-					},
-					hide: {
-						'@version': [2],
-						resource: ['account', 'network', 'transaction'],
 					},
 				},
 			},
@@ -549,10 +489,6 @@ export class Stellar implements INodeType {
 					show: {
 						operation: ['checkPaid'],
 					},
-					hide: {
-						'@version': [2],
-						resource: ['account', 'network', 'transaction'],
-					},
 				},
 			},
 			{
@@ -565,10 +501,6 @@ export class Stellar implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['checkPaid'],
-					},
-					hide: {
-						'@version': [2],
-						resource: ['account', 'network', 'transaction'],
 					},
 				},
 			},
@@ -586,10 +518,6 @@ export class Stellar implements INodeType {
 					show: {
 						operation: ['getPayments'],
 					},
-					hide: {
-						'@version': [2],
-						resource: ['network', 'payment', 'transaction'],
-					},
 				},
 			},
 			{
@@ -602,10 +530,6 @@ export class Stellar implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['getAccount', 'getPayments'],
-					},
-					hide: {
-						'@version': [2],
-						resource: ['network', 'payment', 'transaction'],
 					},
 				},
 			},
