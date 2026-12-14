@@ -107,21 +107,29 @@ export function coercePositiveIntParam(
 	return Math.max(1, Math.floor(n));
 }
 
-/** Avoid scientific notation for typical Stellar amounts / memo ids. */
+/**
+ * Plain decimal text for n8n number parameters (amounts, memo ids, fees).
+ * Does **not** silently round to 7 fraction digits (F10): excess precision is
+ * preserved so amount parsers can refuse the same way as a string with >7 decimals.
+ * Prefer locale plain form; never use toFixed(7) as a rounding accept path.
+ */
 export function numberToPlainDecimal(n: number): string {
 	if (Object.is(n, -0)) return '0';
 	if (Number.isInteger(n) && Math.abs(n) <= Number.MAX_SAFE_INTEGER) {
 		return String(n);
 	}
-	const asFixed = n.toFixed(7);
-	if (!asFixed.includes('e') && !asFixed.includes('E')) {
-		return asFixed.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
-	}
-	// Extreme magnitudes: fall back to locale plain form, then fixed.
 	const localized = n.toLocaleString('en-US', {
 		useGrouping: false,
 		maximumFractionDigits: 20,
 	});
-	if (!/[eE]/.test(localized)) return localized;
-	return asFixed.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+	if (!/[eE]/.test(localized)) {
+		return localized.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+	}
+	// Extreme magnitudes: expand with enough digits (not 7) so excess precision
+	// remains visible to amountToStroops / callers instead of rounding into accept.
+	const asFixed = n.toFixed(20);
+	if (!/[eE]/.test(asFixed)) {
+		return asFixed.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+	}
+	return String(n);
 }

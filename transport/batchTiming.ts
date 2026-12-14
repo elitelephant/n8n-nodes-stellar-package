@@ -19,16 +19,45 @@ export const MIN_SECONDS_PER_BATCH_ITEM = 8;
 export const MIN_REMAINING_SUBMIT_SECONDS = 15;
 
 /**
- * Extra seconds added to maxTime (0..31) so two Builds in the same wall-clock
- * second with the same amount/memo/sequence still produce distinct hashes.
- * Concurrent identical intents then collide on sequence (one pays, one
- * tx_bad_seq) instead of both reporting success for one payment.
+ * Extra seconds that may be added to maxTime for hash diversity (finding 26 / F09).
+ * Salt is entropy only — not payment idempotency (F08). Same economic intent in the
+ * same second can still collide when saltMax is 0 or when salts collide.
+ *
+ * Cap is also bounded by Sign's maxTime window ({@link SIGNER_MAX_WINDOW_SECONDS})
+ * so Build never salts past what Sign will accept: saltMax =
+ * min(31, max(0, 3600 − timeLimitSeconds)). Time Limit 3600 ⇒ saltMax 0 ⇒ deterministic.
  */
 export const BUILD_UNIQUENESS_MAX_EXTRA_SECONDS = 31;
 
-/** Uniqueness salt in [0, BUILD_UNIQUENESS_MAX_EXTRA_SECONDS] (no Node globals). */
-export function buildUniquenessSaltSeconds(): number {
-	return Math.floor(Math.random() * (BUILD_UNIQUENESS_MAX_EXTRA_SECONDS + 1));
+/**
+ * Signer's maximum allowed maxTime extension from now (see checkPolicy
+ * MAX_SIGN_TIME_WINDOW_SECONDS). Duplicated here so batchTiming stays free of
+ * Signer imports.
+ */
+export const SIGNER_MAX_WINDOW_SECONDS = 3600;
+
+/**
+ * Max uniqueness salt (seconds) for a given Build Time Limit.
+ * saltMax = min(BUILD_UNIQUENESS_MAX_EXTRA_SECONDS, max(0, SIGNER_MAX_WINDOW_SECONDS − timeLimitSeconds)).
+ */
+export function uniquenessSaltMaxForTimeLimit(timeLimitSeconds: number): number {
+	const headroom = Math.max(0, SIGNER_MAX_WINDOW_SECONDS - timeLimitSeconds);
+	return Math.min(BUILD_UNIQUENESS_MAX_EXTRA_SECONDS, headroom);
+}
+
+/**
+ * Uniqueness salt in [0, saltMax] for the given Time Limit (no Node globals).
+ * When timeLimitSeconds ≥ {@link SIGNER_MAX_WINDOW_SECONDS}, always returns 0.
+ */
+export function buildUniquenessSaltSeconds(timeLimitSeconds: number): number {
+	const saltMax = uniquenessSaltMaxForTimeLimit(timeLimitSeconds);
+	if (saltMax <= 0) return 0;
+	return Math.floor(Math.random() * (saltMax + 1));
+}
+
+/** @deprecated Prefer {@link buildUniquenessSaltSeconds}(timeLimitSeconds). */
+export function buildUniquenessSaltSecondsForTimeLimit(timeLimitSeconds: number): number {
+	return buildUniquenessSaltSeconds(timeLimitSeconds);
 }
 
 /**

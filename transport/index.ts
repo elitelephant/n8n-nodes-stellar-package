@@ -11,6 +11,7 @@ export {
 	hashFromXdr,
 	hashReturnMemoMatches,
 	hashesFromXdr,
+	lookupResponseMatchesIdentity,
 	isAtOrBeforeCheckPaidSinceBound,
 	isInboundToAccount,
 	isPagingTokenAfter,
@@ -36,7 +37,10 @@ export type {
 export {
 	assertTimeLimitCoversBatch,
 	buildUniquenessSaltSeconds,
+	buildUniquenessSaltSecondsForTimeLimit,
+	uniquenessSaltMaxForTimeLimit,
 	BUILD_UNIQUENESS_MAX_EXTRA_SECONDS,
+	SIGNER_MAX_WINDOW_SECONDS,
 	MIN_REMAINING_SUBMIT_SECONDS,
 	MIN_SECONDS_PER_BATCH_ITEM,
 } from './batchTiming';

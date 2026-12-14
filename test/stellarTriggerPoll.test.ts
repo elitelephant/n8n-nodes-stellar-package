@@ -1,21 +1,34 @@
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-
-const require = createRequire(import.meta.url);
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-
-const { StellarTrigger } = require(
-	join(root, 'dist/nodes/StellarTrigger/StellarTrigger.node.js'),
-) as typeof import('../nodes/StellarTrigger/StellarTrigger.node');
-const { normalizeHorizonUrl } = require(
-	join(root, 'dist/transport/index.js'),
-) as typeof import('../transport');
-const sdk = require('@stellar/stellar-sdk/base') as typeof import('@stellar/stellar-sdk/base');
+import { StellarTrigger } from '../nodes/StellarTrigger/StellarTrigger.node';
+import { Stellar } from '../nodes/Stellar/Stellar.node';
+import { normalizeHorizonUrl } from '../transport';
+import * as sdk from '@stellar/stellar-sdk/base';
 
 const G_TEST = sdk.Keypair.random().publicKey();
 const G_OTHER = sdk.Keypair.random().publicKey();
+const TESTNET_PASSPHRASE = 'Test SDF Network ; September 2015';
+
+/** Wrap a payments mock so F11 network pin (GET /) succeeds. */
+function withNetworkRoot(
+	passphrase: string,
+	handler: (opts: Record<string, unknown>) => Promise<unknown> | unknown,
+) {
+	return async (opts: Record<string, unknown>) => {
+		const url = String(opts.url ?? '');
+		try {
+			const u = new URL(url);
+			if (u.pathname === '/' || u.pathname === '') {
+				return { network_passphrase: passphrase };
+			}
+		} catch {
+			const path = url.replace(/^https?:\/\/[^/]+\/?/, '');
+			if (path === '' || path === '/') {
+				return { network_passphrase: passphrase };
+			}
+		}
+		return handler(opts);
+	};
+}
 
 function makePollCtx(opts: {
 	mode: 'manual' | 'trigger';
@@ -47,18 +60,20 @@ function makePollCtx(opts: {
 
 describe('StellarTrigger.poll', () => {
 	it('keys cursor by account + Horizon + network and resets on change', async () => {
-		const httpRequest = vi.fn(async () => ({
-			_embedded: {
-				records: [
-					{
-						paging_token: 'stale',
-						type: 'payment',
-						to: G_TEST,
-						created_at: '2020-01-01T00:00:00Z',
-					},
-				],
-			},
-		}));
+		const httpRequest = vi.fn(
+			withNetworkRoot(TESTNET_PASSPHRASE, async () => ({
+				_embedded: {
+					records: [
+						{
+							paging_token: 'stale',
+							type: 'payment',
+							to: G_TEST,
+							created_at: '2020-01-01T00:00:00Z',
+						},
+					],
+				},
+			})),
+		);
 		const trigger = new StellarTrigger();
 		const staticData: Record<string, unknown> = {
 			paymentCursor: 'old-foreign',
@@ -68,7 +83,7 @@ describe('StellarTrigger.poll', () => {
 			mode: 'trigger',
 			accountId: G_TEST,
 			horizonUrl: 'https://horizon-testnet.stellar.org',
-			networkPassphrase: 'Test SDF Network ; September 2015',
+			networkPassphrase: TESTNET_PASSPHRASE,
 			staticData,
 			httpRequest: httpRequest as never,
 		});
@@ -82,26 +97,27 @@ describe('StellarTrigger.poll', () => {
 	});
 
 	it('manual Fetch Test Event returns a sample and does not move production cursor', async () => {
-		const httpRequest = vi.fn(async () => ({
-			_embedded: {
-				records: [
-					{
-						paging_token: 'sample-2',
-						type: 'payment',
-						to: G_TEST,
-						amount: '1.5',
-						memo: 't',
-						memo_type: 'text',
-					},
-				],
-			},
-		}));
+		const httpRequest = vi.fn(
+			withNetworkRoot(TESTNET_PASSPHRASE, async () => ({
+				_embedded: {
+					records: [
+						{
+							paging_token: 'sample-2',
+							type: 'payment',
+							to: G_TEST,
+							amount: '1.5',
+							memo: 't',
+							memo_type: 'text',
+						},
+					],
+				},
+			})),
+		);
 		const trigger = new StellarTrigger();
 		const horizonUrl = 'https://horizon-testnet.stellar.org';
-		const networkPassphrase = 'Test SDF Network ; September 2015';
+		const networkPassphrase = TESTNET_PASSPHRASE;
 		const staticData: Record<string, unknown> = {
 			paymentCursor: 'prod-cursor',
-			// Same scope as production so Fetch Test Event does not reset the cursor key.
 			paymentCursorScope: `${G_TEST}\n${horizonUrl}\n${networkPassphrase}`,
 		};
 		const ctx = makePollCtx({
@@ -118,21 +134,23 @@ describe('StellarTrigger.poll', () => {
 	});
 
 	it('manual Fetch Test Event with a different Account ID does not wipe production cursor', async () => {
-		const httpRequest = vi.fn(async () => ({
-			_embedded: {
-				records: [
-					{
-						paging_token: 'sample-other',
-						type: 'payment',
-						to: G_OTHER,
-						amount: '2',
-					},
-				],
-			},
-		}));
+		const httpRequest = vi.fn(
+			withNetworkRoot(TESTNET_PASSPHRASE, async () => ({
+				_embedded: {
+					records: [
+						{
+							paging_token: 'sample-other',
+							type: 'payment',
+							to: G_OTHER,
+							amount: '2',
+						},
+					],
+				},
+			})),
+		);
 		const trigger = new StellarTrigger();
 		const horizonUrl = 'https://horizon-testnet.stellar.org';
-		const networkPassphrase = 'Test SDF Network ; September 2015';
+		const networkPassphrase = TESTNET_PASSPHRASE;
 		const prodScope = `${G_TEST}\n${normalizeHorizonUrl(horizonUrl)}\n${networkPassphrase}`;
 		const staticData: Record<string, unknown> = {
 			paymentCursor: 'prod-cursor',
@@ -155,11 +173,13 @@ describe('StellarTrigger.poll', () => {
 	});
 
 	it('scheduled poll scopes cursor with normalizeHorizonUrl (http and trailing slash)', async () => {
-		const httpRequest = vi.fn(async () => ({
-			_embedded: { records: [] },
-		}));
+		const httpRequest = vi.fn(
+			withNetworkRoot(TESTNET_PASSPHRASE, async () => ({
+				_embedded: { records: [] },
+			})),
+		);
 		const trigger = new StellarTrigger();
-		const networkPassphrase = 'Test SDF Network ; September 2015';
+		const networkPassphrase = TESTNET_PASSPHRASE;
 		const normalized = normalizeHorizonUrl('http://horizon-testnet.stellar.org/');
 		const staticData: Record<string, unknown> = {
 			paymentCursor: 'prod-cursor',
@@ -175,7 +195,6 @@ describe('StellarTrigger.poll', () => {
 		});
 		const out = await trigger.poll.call(ctx as never);
 		expect(out).toBeNull();
-		// Same normalized scope ⇒ production cursor kept (not re-bootstrapped).
 		expect(staticData.paymentCursor).toBe('prod-cursor');
 		expect(staticData.paymentCursorScope).toBe(
 			`${G_TEST}\n${normalized}\n${networkPassphrase}`,
@@ -192,31 +211,32 @@ describe('StellarTrigger.poll', () => {
 			amount: '3',
 			created_at: new Date().toISOString(),
 		};
-		const httpRequest = vi.fn(async (opts: Record<string, unknown>) => {
-			const qs = (opts.qs ?? {}) as Record<string, unknown>;
-			if (qs.cursor === 'legacy-004') {
-				return {
-					_embedded: {
-						records: [
-							{
-								paging_token: 'waiting-1',
-								type: 'payment',
-								to: G_TEST,
-								from: G_OTHER,
-								amount: '1',
-								created_at: new Date().toISOString(),
-							},
-							waiting,
-						],
-					},
-				};
-			}
-			return { _embedded: { records: [] } };
-		});
+		const httpRequest = vi.fn(
+			withNetworkRoot(TESTNET_PASSPHRASE, async (opts: Record<string, unknown>) => {
+				const qs = (opts.qs ?? {}) as Record<string, unknown>;
+				if (qs.cursor === 'legacy-004') {
+					return {
+						_embedded: {
+							records: [
+								{
+									paging_token: 'waiting-1',
+									type: 'payment',
+									to: G_TEST,
+									from: G_OTHER,
+									amount: '1',
+									created_at: new Date().toISOString(),
+								},
+								waiting,
+							],
+						},
+					};
+				}
+				return { _embedded: { records: [] } };
+			}),
+		);
 		const trigger = new StellarTrigger();
 		const horizonUrl = 'https://horizon-testnet.stellar.org';
-		const networkPassphrase = 'Test SDF Network ; September 2015';
-		// 0.0.4 shape: cursor present, scope missing.
+		const networkPassphrase = TESTNET_PASSPHRASE;
 		const staticData: Record<string, unknown> = {
 			paymentCursor: 'legacy-004',
 			paymentAccountId: G_TEST,
@@ -233,27 +253,28 @@ describe('StellarTrigger.poll', () => {
 		expect(staticData.paymentCursorScope).toBe(
 			`${G_TEST}\n${horizonUrl}\n${networkPassphrase}`,
 		);
-		// Cursor preserved through migration — waiting set emitted, no re-bootstrap replay.
 		expect(out?.[0]?.map((i) => i.json.paging_token)).toEqual(['waiting-1', 'waiting-2']);
 		expect(staticData.paymentCursor).toBe('waiting-2');
 	});
 
 	it('wipes cursor on 0.0.4 migration when paymentAccountId differs', async () => {
-		const httpRequest = vi.fn(async () => ({
-			_embedded: {
-				records: [
-					{
-						paging_token: 'foreign-tip',
-						type: 'payment',
-						to: G_TEST,
-						created_at: '2020-01-01T00:00:00Z',
-					},
-				],
-			},
-		}));
+		const httpRequest = vi.fn(
+			withNetworkRoot(TESTNET_PASSPHRASE, async () => ({
+				_embedded: {
+					records: [
+						{
+							paging_token: 'foreign-tip',
+							type: 'payment',
+							to: G_TEST,
+							created_at: '2020-01-01T00:00:00Z',
+						},
+					],
+				},
+			})),
+		);
 		const trigger = new StellarTrigger();
 		const horizonUrl = 'https://horizon-testnet.stellar.org';
-		const networkPassphrase = 'Test SDF Network ; September 2015';
+		const networkPassphrase = TESTNET_PASSPHRASE;
 		const staticData: Record<string, unknown> = {
 			paymentCursor: 'legacy-other-account',
 			paymentAccountId: G_OTHER,
@@ -271,5 +292,32 @@ describe('StellarTrigger.poll', () => {
 		expect(staticData.paymentCursor).toBe('foreign-tip');
 		expect(staticData.paymentCursorScope).toContain(G_TEST);
 		expect(staticData.paymentAccountId).toBe(G_TEST);
+	});
+
+	it('refuses poll when Horizon network_passphrase mismatches credential (F11)', async () => {
+		const httpRequest = vi.fn(
+			withNetworkRoot('Public Global Stellar Network ; September 2015', async () => ({
+				_embedded: { records: [] },
+			})),
+		);
+		const trigger = new StellarTrigger();
+		const ctx = makePollCtx({
+			mode: 'trigger',
+			accountId: G_TEST,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+			networkPassphrase: TESTNET_PASSPHRASE,
+			httpRequest: httpRequest as never,
+		});
+		await expect(trigger.poll.call(ctx as never)).rejects.toThrow(
+			/network_passphrase does not match/i,
+		);
+	});
+
+	it('node description stays distinct from Stellar read/build node (42)', () => {
+		const trigger = new StellarTrigger();
+		const stellar = new Stellar();
+		expect(trigger.description.description).not.toBe(stellar.description.description);
+		expect(trigger.description.description).toMatch(/[Pp]oll/);
+		expect(stellar.description.description).toMatch(/[Bb]uild|Read|Check Paid/i);
 	});
 });

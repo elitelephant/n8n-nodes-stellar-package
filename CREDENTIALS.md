@@ -29,7 +29,7 @@ No secret seed. Credential **Test** requires Horizon-shaped JSON on `/` and that
 | Maximum Fee | Highest transaction fee in stroops. Must be greater than 0. Default **1000**. Build caps a blank Fee at that default so default Build→Sign works; raise this and set Fee under congestion. |
 | Allow Message Signing | Reserved. Sign Message is not implemented — leave off. |
 
-Credential **Test** requires Horizon-shaped JSON, matching Network Passphrase, and a Secret Key that looks like an `S…` seed (not a G-address). It does **not** prove policy completeness (Sign still refuses an incomplete policy). It must not surface `secretKey`.
+Credential **Test** requires: a checksum-valid Secret Key (`S…` via StrKey — not a G-address and not a well-formed but invalid checksum), a complete policy minimum (Maximum Amounts, Allowed Destinations, and a positive Maximum Fee — same WHY family as Sign refuse), Horizon-shaped JSON on `/`, and a matching Network Passphrase. It must not surface `secretKey`.
 
 ## Complete policy (Sign)
 

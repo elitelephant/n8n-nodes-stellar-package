@@ -34,7 +34,7 @@ Tip SHAs: core every-ops rows were packed from `a5b21b25a67cb6601a8876f0fe3ef3e3
 
 Tip-candidate exercise pack SHA `f2af9b59075769fac667b5c3f74c808d7903f51c` (tarball sha256 `95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8`); documentation tip HEAD at Agent CoA record `ade58c07a85a7a85b7011c58788295605be43c60` — later docs-only commits may advance HEAD without re-packing.
 
-SEP-29 Horizon account lookup: HTTP **404** means the destination is treated as **not** `memo_required` on that Horizon. Residual **TOCTOU**: the account may be created later with `config.memo_required` set; Build still refuses missing destinations before building.
+SEP-29 Horizon account lookup: HTTP **404** on a payment destination **refuses** Sign/Submit (same as Build requiring an existing G account), so a later `memo_required` account cannot skip the memo check. `createAccount` destinations are omitted from SEP-29 probes (they cannot exist on Horizon yet).
 
 ### PASS summary (hashes / read-only)
 

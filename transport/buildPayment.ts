@@ -343,10 +343,11 @@ export async function buildPayment(
 
 	const fee = await resolveBuildFee(transport, params.fee, params.maxFee);
 	const now = Math.floor(Date.now() / 1000);
-	// Salt maxTime so two Builds in the same wall-clock second (same amount/memo/seq)
-	// still produce distinct hashes — concurrent equal runs then hit tx_bad_seq on the
-	// loser instead of both reporting success for one payment (finding 26).
-	const uniquenessSalt = buildUniquenessSaltSeconds();
+	// Salt maxTime (within Sign window headroom) so two Builds in the same wall-clock
+	// second (same amount/memo/seq) can get distinct hashes when saltMax > 0.
+	// Salt is hash entropy only — not payment idempotency (F08/F09). Time Limit 3600
+	// ⇒ saltMax 0 ⇒ deterministic maxTime class.
+	const uniquenessSalt = buildUniquenessSaltSeconds(timeLimit);
 	// minTime = now - slack so minor clock skew does not yield tx_too_early.
 	const timebounds = transport.makeTimeBounds(
 		now - MIN_TIME_SLACK_SECONDS,

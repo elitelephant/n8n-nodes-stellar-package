@@ -31,7 +31,7 @@ export class StellarTrigger implements INodeType {
 		version: 1,
 		subtitle: '={{$parameter["accountId"]}}',
 		description:
-			'Watch a Stellar account for new inbound payments (including contract transfers)',
+			'Poll Horizon for new inbound payments to one account (including contract transfers). Distinct from the Stellar node, which reads/builds on demand.',
 		defaults: {
 			name: 'Stellar Trigger',
 		},
@@ -52,7 +52,7 @@ export class StellarTrigger implements INodeType {
 				default: '',
 				required: true,
 				description:
-					'G-account (or muxed M…) to watch. Only inbound payments are emitted (including SAC invoke_host_function transfers). Changing Account ID, Horizon URL, or network passphrase resets the cursor. Unfunded accounts wait at cursor 0 until the first deposit. On first poll, inbound ops from about the last 5 minutes may emit once (publish gap); older history does not. Prefer a poll interval ≤ 5 minutes.',
+					'G-account (or muxed M…) to watch. Only inbound payments are emitted (including SAC invoke_host_function transfers). Changing Account ID, Horizon URL, or network passphrase resets the cursor. Unfunded accounts wait at cursor 0 until the first deposit. On first poll, inbound ops with created_at inside a ~5 minute catch-up window may emit once (N6 publish gap — not XDR TTL); older history does not. A page cap can still drop older in-window history (incompleteBootstrap / F21). Prefer a poll interval ≤ 5 minutes. Each poll pins Horizon network_passphrase to the credential.',
 			},
 		],
 	};
@@ -121,9 +121,17 @@ export class StellarTrigger implements INodeType {
 
 		let caught: unknown;
 		let result:
-			| { records: Array<Record<string, unknown>>; nextCursor?: string; bootstrapped?: boolean }
+			| {
+					records: Array<Record<string, unknown>>;
+					nextCursor?: string;
+					bootstrapped?: boolean;
+					incompleteBootstrap?: boolean;
+			  }
 			| undefined;
 		try {
+			// Pin Horizon network_passphrase like Build/Sign/credential Test (F11) so a
+			// Testnet↔Mainnet credential mismatch cannot silently poll the wrong ledger.
+			await transport.assertNetworkPassphrase(networkPassphrase);
 			if (isManual) {
 				result = await transport.pollPayments(accountId, undefined, 200, {
 					sampleOnly: true,

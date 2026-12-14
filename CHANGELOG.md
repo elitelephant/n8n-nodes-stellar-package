@@ -5,6 +5,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Changed
+- **Cloud eligibility (N4):** `n8n.strict` is `true`; `eslint.config.mjs` is the exact `@n8n/node-cli` default template (no custom ignores). Tests rewritten off banned Node builtins (`node:fs` / `path` / `url` / `module`) to source + JSON imports so default Cloud lint stays green. SDK remains **17.5.0** (CAP-84) vs SOW **17.1.0** — documented in `COMPLIANCE.md`.
+
 ### Fixed
 - **Credential Test (N1):** Horizon credential test uses n8n `helpers.request` (what credential tests expose), not `httpRequest`, so good Wallet/API credentials go green and bad URL/passphrase/seed stay distinct reds.
 - **Build fee vs Maximum Fee (N2B):** Empty Fee is capped at the Wallet Maximum Fee default (1000 stroops) after Horizon `suggestFee`, so default Build→Sign no longer refuses on quiet/skewed `fee_charged.p50`.
@@ -61,7 +64,7 @@ Docs, evidence, and Signer/Build/Trigger remediation for the tip. Version **0.0.
 - README Testnet table: four Horizon payments from clean n8n with npm `@elitelephant/n8n-nodes-stellar@0.0.4` (n8n 2.50.9 and 3.5.5), with stellar.expert links. Earlier local-tarball exploratory hashes are not listed here.
 - `EVIDENCE.md`: tip remediation candidate vs npm `0.0.4`; tip-candidate every-ops PASS table with explorer hashes and refuse-why rows; tip-candidate Agent CoA (OpenRouter real model) PASS both channels; prior registry Agent rows demoted (stub history only); Mainnet not done; workspace QA trees are not portable public proof.
 - Fixture `test/fixtures/signer-refuse-execution.json`: CI shape from registry `0.0.4` incomplete-policy refuse; comments clarify refuse (not Sign success theater) and that it is not tip CoA.
-- `package.json` `files` includes `EVIDENCE.md`, `CREDENTIALS.md`, `AGENTS.md`, `docs/next-steps.md`, and `evidence/**` so the next npm pack can ship them. Tip vs npm status stays in `EVIDENCE.md` only. `n8n.strict` is `false` (custom eslint ignores for `test/` / `scripts/`).
+- `package.json` `files` includes `EVIDENCE.md`, `CREDENTIALS.md`, `AGENTS.md`, `docs/next-steps.md`, and `evidence/**` so the next npm pack can ship them. Tip vs npm status stays in `EVIDENCE.md` only. (Later Unreleased: `n8n.strict` raised to `true` with default CLI eslint — see N4 above.)
 - README Install: n8n 3.x `N8N_UNVERIFIED_PACKAGES_ENABLED`, Docker `--legacy-peer-deps`, 0.0.2 → Resource Payment upgrade note; Trigger section documents bootstrap/manual/cursor/SAC.
 - Credential Test: Horizon-shaped `/` + matching `network_passphrase`; wallet also checks `S…` secret format (no seed echo).
 - EVIDENCE honesty: no packed “not published yet”; build-payment hashes labeled unsigned; internal lab labels scrubbed from packed evidence docs.

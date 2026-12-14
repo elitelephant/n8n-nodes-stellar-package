@@ -1,16 +1,16 @@
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-
-const require = createRequire(import.meta.url);
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-
-const { HorizonTransport } = require(join(root, 'dist/transport/horizonTransport.js')) as typeof import('../transport/horizonTransport');
-const { HorizonTransportError } = require(join(root, 'dist/transport/types.js')) as typeof import('../transport/types');
-const { buildPayment } = require(join(root, 'dist/transport/buildPayment.js')) as typeof import('../transport/buildPayment');
-const sdk = require('@stellar/stellar-sdk/base') as typeof import('@stellar/stellar-sdk/base');
-const bundled = require(join(root, 'dist/bundled/stellar-base.js')) as typeof import('@stellar/stellar-sdk/base');
+import { HorizonTransport } from '../transport/horizonTransport';
+import { HorizonTransportError } from '../transport/types';
+import { buildPayment } from '../transport/buildPayment';
+import * as sdk from '@stellar/stellar-sdk/base';
+import * as bundled from '../dist/bundled/stellar-base.js';
+import {
+	assertTimeLimitCoversBatch,
+	buildUniquenessSaltSeconds,
+	MIN_SECONDS_PER_BATCH_ITEM,
+	SIGNER_MAX_WINDOW_SECONDS,
+	uniquenessSaltMaxForTimeLimit,
+} from '../transport/batchTiming';
 
 const PASSPHRASE = sdk.Networks.TESTNET;
 const SOURCE = sdk.Keypair.random().publicKey();
@@ -535,7 +535,7 @@ describe('buildPayment matrix (fake Horizon)', () => {
 		expect(ok.fee).toBe('100');
 	});
 
-	it('same-second equal Builds get distinct hashes (maxTime uniqueness salt)', async () => {
+	it('same-second equal Builds get distinct hashes when saltMax > 0 (F09 headroom)', async () => {
 		const httpRequest = fakeHorizon((path) => {
 			if (path === `accounts/${SOURCE}`) {
 				return accountBody({ id: SOURCE, sequence: '50' });
@@ -581,14 +581,99 @@ describe('buildPayment matrix (fake Horizon)', () => {
 		expect(maxTime).toBeGreaterThanOrEqual(now + 300 - 2);
 		expect(maxTime).toBeLessThanOrEqual(now + 300 + 31 + 2);
 	});
+
+	it('Time Limit 3600 => saltMax 0 => deterministic salt (F09)', async () => {
+		expect(SIGNER_MAX_WINDOW_SECONDS).toBe(3600);
+		expect(uniquenessSaltMaxForTimeLimit(3600)).toBe(0);
+		expect(uniquenessSaltMaxForTimeLimit(3569)).toBe(31);
+		expect(uniquenessSaltMaxForTimeLimit(3590)).toBe(10);
+		for (let i = 0; i < 20; i++) {
+			expect(buildUniquenessSaltSeconds(3600)).toBe(0);
+		}
+
+		const httpRequest = fakeHorizon((path) => {
+			if (path === `accounts/${SOURCE}`) {
+				return accountBody({ id: SOURCE, sequence: '51' });
+			}
+			if (path === `accounts/${DEST}`) {
+				return accountBody({ id: DEST });
+			}
+			if (path === 'fee_stats') {
+				return { last_ledger_base_fee: 100 };
+			}
+			throw new Error(`unexpected path ${path}`);
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const params = {
+			sourceAccount: SOURCE,
+			destination: DEST,
+			amount: '1',
+			assetCode: 'XLM',
+			networkPassphrase: PASSPHRASE,
+			timeLimitSeconds: 3600,
+			memo: 'f09-det',
+			fee: '100',
+		};
+		const a = await buildPayment(transport, params, new Map());
+		const b = await buildPayment(transport, params, new Map());
+		const maxA = Number(
+			(
+				sdk.TransactionBuilder.fromXDR(a.transactionXdr, PASSPHRASE) as {
+					timeBounds?: { maxTime?: string };
+				}
+			).timeBounds?.maxTime ?? 0,
+		);
+		const maxB = Number(
+			(
+				sdk.TransactionBuilder.fromXDR(b.transactionXdr, PASSPHRASE) as {
+					timeBounds?: { maxTime?: string };
+				}
+			).timeBounds?.maxTime ?? 0,
+		);
+		expect(Math.abs(maxA - maxB)).toBeLessThanOrEqual(1);
+		const now = Math.floor(Date.now() / 1000);
+		expect(maxA).toBeGreaterThanOrEqual(now + 3600 - 2);
+		expect(maxA).toBeLessThanOrEqual(now + 3600 + 2);
+	});
+
+	it('empty Fee with maxFee 100 caps suggestFee (F29)', async () => {
+		const httpRequest = fakeHorizon((path) => {
+			if (path === `accounts/${SOURCE}`) {
+				return accountBody({ id: SOURCE, sequence: '52' });
+			}
+			if (path === `accounts/${DEST}`) {
+				return accountBody({ id: DEST });
+			}
+			if (path === 'fee_stats') {
+				return { last_ledger_base_fee: 100, fee_charged: { p50: '5000' } };
+			}
+			throw new Error(`unexpected path ${path}`);
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const built = await buildPayment(transport, {
+			sourceAccount: SOURCE,
+			destination: DEST,
+			amount: '1',
+			assetCode: 'XLM',
+			networkPassphrase: PASSPHRASE,
+			fee: undefined,
+			maxFee: 100,
+		});
+		expect(built.fee).toBe('100');
+	});
+
+	it('documents that salt is not payment idempotency (F08)', () => {
+		expect(uniquenessSaltMaxForTimeLimit(3600)).toBe(0);
+	});
 });
 
 describe('assertTimeLimitCoversBatch (finding 27)', () => {
-	const { assertTimeLimitCoversBatch, MIN_SECONDS_PER_BATCH_ITEM } = require(join(
-		root,
-		'dist/transport/batchTiming.js',
-	)) as typeof import('../transport/batchTiming');
-
 	it('allows single-item and sufficient multi-item windows', () => {
 		expect(() => assertTimeLimitCoversBatch(300, 1)).not.toThrow();
 		expect(() => assertTimeLimitCoversBatch(64 * MIN_SECONDS_PER_BATCH_ITEM, 64)).not.toThrow();
