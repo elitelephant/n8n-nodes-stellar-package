@@ -2,23 +2,14 @@
  * Closed-list audit for Horizon submit outcomes.
  * Every {@link ALL_SUBMIT_OUTCOME_KINDS} entry is accounted for here.
  */
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-
-const require = createRequire(import.meta.url);
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-
-const { HorizonTransport, hashFromXdr } = require(
-	join(root, 'dist/transport/horizonTransport.js'),
-) as typeof import('../transport/horizonTransport');
-const {
+import { HorizonTransport, hashFromXdr } from '../transport/horizonTransport';
+import {
 	ALL_SUBMIT_OUTCOME_KINDS,
 	FINAL_SUBMIT_KINDS,
 	UNCERTAIN_SUBMIT_KINDS,
-} = require(join(root, 'dist/transport/types.js')) as typeof import('../transport/types');
-const sdk = require('@stellar/stellar-sdk/base') as typeof import('@stellar/stellar-sdk/base');
+} from '../transport/types';
+import * as sdk from '@stellar/stellar-sdk/base';
 
 type Case = {
 	name: string;
@@ -405,6 +396,47 @@ describe('uncertain outcomes trigger hash lookup; final do not', () => {
 		expect(UNCERTAIN_SUBMIT_KINDS.includes('network_error')).toBe(true);
 		expect(result.lookup?.found).toBe(true);
 		expect(result.settled).toBe(true);
+	});
+
+	it('F07 stop-the-line: mismatched recovery lookup must not settle success', async () => {
+		const { xdr, hash, passphrase } = buildSignedPaymentXdr();
+		const foreign = 'dd'.repeat(32);
+		let posted = false;
+		const httpRequest = vi.fn(async (opts: Record<string, unknown>) => {
+			const url = String(opts.url);
+			if (url.endsWith('stellar.org/') || url.endsWith('stellar.org')) {
+				return { network_passphrase: passphrase };
+			}
+			if (url.endsWith('/transactions') && opts.method === 'POST') {
+				posted = true;
+				return { statusCode: 504, body: { title: 'Timeout' }, headers: {} };
+			}
+			if (url.includes(`/transactions/${hash}`)) {
+				if (!posted) {
+					return { statusCode: 404, body: {}, headers: {} };
+				}
+				return {
+					statusCode: 200,
+					body: { successful: true, hash: foreign },
+					headers: {},
+				};
+			}
+			throw new Error(`unexpected url ${url}`);
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+			lookupAttempts: 2,
+			lookupDelayMs: 0,
+		});
+		const result = await transport.submitAndResolve(xdr, {
+			networkPassphrase: passphrase,
+			skipMemoRequiredCheck: true,
+		});
+		expect(result.submit.kind).toBe('timeout');
+		expect(result.settled).toBe(false);
+		expect(result.lookup?.found).toBe(false);
+		expect(result.alreadyOnLedger).toBeFalsy();
 	});
 });
 

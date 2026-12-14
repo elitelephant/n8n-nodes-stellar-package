@@ -37,12 +37,15 @@ const DEFAULT_POLL_MAX_PAGES = 20;
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 
 /**
- * Bootstrap catch-up window for the first poll with no cursor.
+ * Bootstrap catch-up window for the first poll with no cursor (N6).
  *
  * Pattern (n8n Outlook Trigger + Horizon paging): do not replay ancient history; emit
  * only inbound ops whose `created_at` falls inside this window, then park the cursor at
  * the newest raw tip. Covers the common publish→first-poll gap when the first scheduled
  * poll runs soon after activate. Prefer a poll interval ≤ this window.
+ *
+ * This is **not** XDR/transaction TTL and **not** the F21 page-cap
+ * (`incompleteBootstrap`). Do not widen this constant to compensate for page-cap loss.
  *
  * Residual: if the first successful poll is delayed beyond this window, older gap
  * payments are skipped. n8n may also discard an activate-time staticData write before
@@ -613,6 +616,38 @@ export function hashesFromXdr(
 /** Network hash of the outer envelope (hex). Prefer {@link hashesFromXdr} for fee-bumps. */
 export function hashFromXdr(xdrBase64: string, networkPassphrase: string): string {
 	return hashesFromXdr(xdrBase64, networkPassphrase).envelopeHash;
+}
+
+/**
+ * Whether a Horizon transaction JSON identity intersects the intended hashes.
+ * Collects top-level `hash` plus fee-bump `inner_transaction.hash` /
+ * `fee_bump_transaction.hash` (Horizon fee-bump resource shape). Missing or
+ * non-overlapping identity must not authorize settlement (F07).
+ */
+export function lookupResponseMatchesIdentity(
+	transaction: HorizonJson | undefined,
+	allowedHashes: readonly string[],
+): boolean {
+	if (!transaction) return false;
+	const allowed = new Set(
+		allowedHashes.map((h) => normalizeTxHash(h)).filter((h) => h.length > 0),
+	);
+	if (allowed.size === 0) return false;
+
+	const candidates: string[] = [];
+	if (transaction.hash != null && String(transaction.hash).trim() !== '') {
+		candidates.push(normalizeTxHash(String(transaction.hash)));
+	}
+	const inner = asRecord(transaction.inner_transaction);
+	if (inner.hash != null && String(inner.hash).trim() !== '') {
+		candidates.push(normalizeTxHash(String(inner.hash)));
+	}
+	const bump = asRecord(transaction.fee_bump_transaction);
+	if (bump.hash != null && String(bump.hash).trim() !== '') {
+		candidates.push(normalizeTxHash(String(bump.hash)));
+	}
+	if (candidates.length === 0) return false;
+	return candidates.some((h) => allowed.has(h));
 }
 
 function assetChangeMatches(
@@ -1463,8 +1498,11 @@ export class HorizonTransport {
 	 * emitted on that first poll (oldest→newest) so a short publish→first-poll gap can
 	 * deliver multiple deposits — not only the tip. Older tips are skipped (no 26h
 	 * pre-publish flood). Pages desc until an op is older than the catch-up cutoff or
-	 * `maxPages` is hit. Unfunded accounts (Horizon 404) bootstrap to cursor `"0"`.
-	 * Non-Horizon JSON fails via {@link requireHorizonRecords}.
+	 * `maxPages` is hit. When the page cap stops the walk before the catch-up cutoff,
+	 * `incompleteBootstrap` is true (F21 — older in-window history may be dropped;
+	 * distinct from the N6 5-minute catch-up window itself). Unfunded accounts
+	 * (Horizon 404) bootstrap to cursor `"0"`. Non-Horizon JSON fails via
+	 * {@link requireHorizonRecords}.
 	 *
 	 * `sampleOnly`: one recent inbound for Fetch Test Event; omit persisting nextCursor.
 	 */
@@ -1473,7 +1511,13 @@ export class HorizonTransport {
 		cursor: string | undefined,
 		limit = 200,
 		opts: PollPaymentsOptions = {},
-	): Promise<{ records: HorizonJson[]; nextCursor?: string; bootstrapped?: boolean }> {
+	): Promise<{
+		records: HorizonJson[];
+		nextCursor?: string;
+		bootstrapped?: boolean;
+		/** True when bootstrap stopped at the page cap before the catch-up cutoff (F21). */
+		incompleteBootstrap?: boolean;
+	}> {
 		const inboundOnly = opts.inboundOnly !== false;
 		const pageSize = Math.min(200, Math.max(1, opts.pageSize ?? limit));
 		const maxPages = Math.min(50, Math.max(1, opts.maxPages ?? DEFAULT_POLL_MAX_PAGES));
@@ -1523,6 +1567,7 @@ export class HorizonTransport {
 			let tipToken = '0';
 			let pageCursor: string | undefined;
 			let pastCutoff = false;
+			let stoppedForPageCap = false;
 
 			for (let pageNum = 0; pageNum < maxPages && !pastCutoff; pageNum++) {
 				const qs: Record<string, string | number | boolean | undefined> = {
@@ -1560,6 +1605,11 @@ export class HorizonTransport {
 				const next =
 					last.paging_token != null ? String(last.paging_token) : undefined;
 				if (!next || next === pageCursor) break;
+				// Next loop iteration would exceed maxPages — page-cap incomplete (F21).
+				if (pageNum + 1 >= maxPages) {
+					stoppedForPageCap = true;
+					break;
+				}
 				pageCursor = next;
 			}
 
@@ -1568,7 +1618,12 @@ export class HorizonTransport {
 				.slice()
 				.reverse()
 				.map((op) => enrichPaymentRecord(op));
-			return { records: emitted, nextCursor: tipToken, bootstrapped: true };
+			return {
+				records: emitted,
+				nextCursor: tipToken,
+				bootstrapped: true,
+				incompleteBootstrap: stoppedForPageCap && !pastCutoff ? true : undefined,
+			};
 		}
 
 		let currentCursor = cursor;
@@ -1821,8 +1876,14 @@ export class HorizonTransport {
 
 	/**
 	 * Lookup by hash. 404 means not yet ingested / not found — not proof of failure.
+	 * HTTP 200 bodies whose identity does not intersect `allowedHashes` (default: the
+	 * requested hash) are treated as not found for settlement (F07). Fee-bump
+	 * resources may identify via top-level, inner, or fee_bump_transaction hashes.
 	 */
-	async lookupByHash(hash: string): Promise<LookupByHashResult> {
+	async lookupByHash(
+		hash: string,
+		opts?: { allowedHashes?: readonly string[] },
+	): Promise<LookupByHashResult> {
 		let caught: unknown;
 		let full: { statusCode?: number; body?: unknown } | undefined;
 		try {
@@ -1847,6 +1908,14 @@ export class HorizonTransport {
 		}
 		if (statusCode >= 200 && statusCode < 300) {
 			const transaction = asRecord(full?.body);
+			const allowed =
+				opts?.allowedHashes != null && opts.allowedHashes.length > 0
+					? opts.allowedHashes
+					: [hash];
+			// Foreign / missing / ambiguous identity must never count as found (F07).
+			if (!lookupResponseMatchesIdentity(transaction, allowed)) {
+				return { found: false, statusCode };
+			}
 			return {
 				found: true,
 				statusCode,
@@ -1861,13 +1930,16 @@ export class HorizonTransport {
 	 * After an uncertain submit: sleep + hash lookup.
 	 * Uses n8n-workflow sleep, not the restricted timer global.
 	 */
-	async lookupByHashWithRetry(hash: string): Promise<LookupByHashResult> {
+	async lookupByHashWithRetry(
+		hash: string,
+		opts?: { allowedHashes?: readonly string[] },
+	): Promise<LookupByHashResult> {
 		let last: LookupByHashResult = { found: false };
 		for (let i = 0; i < this.lookupAttempts; i++) {
 			if (i > 0) {
 				await sleep(this.lookupDelayMs);
 			}
-			last = await this.lookupByHash(hash);
+			last = await this.lookupByHash(hash, opts);
 			if (last.found) return last;
 		}
 		return last;
@@ -1953,10 +2025,18 @@ export class HorizonTransport {
 			});
 		}
 
+		// Intended identity for preflight + recovery settlement (fee-bump: inner and/or outer).
+		const allowedHashes = [lookupHash, envelopeHash];
+
 		// Fail-closed idempotency (finding 26): if this hash is already successful on
 		// ledger, do not POST again and do not report a fresh settled payment.
-		const prior = await this.lookupByHash(lookupHash);
-		if (prior.found && prior.successful === true) {
+		// Foreign successful bodies must not authorize alreadyOnLedger (F07).
+		const prior = await this.lookupByHash(lookupHash, { allowedHashes });
+		if (
+			prior.found &&
+			prior.successful === true &&
+			lookupResponseMatchesIdentity(prior.transaction, allowedHashes)
+		) {
 			return {
 				submit: {
 					kind: 'duplicate',
@@ -2007,16 +2087,20 @@ export class HorizonTransport {
 			};
 		}
 
-		const lookup = await this.lookupByHashWithRetry(lookupHash);
+		const lookup = await this.lookupByHashWithRetry(lookupHash, { allowedHashes });
+		// Identity-gated settlement only (F07 / flow-probes delayedMismatchedLookup).
+		const identityOk =
+			lookup.found === true &&
+			lookupResponseMatchesIdentity(lookup.transaction, allowedHashes);
+		const ledgerSuccess = identityOk && lookup.successful === true;
 		// 409/DUPLICATE that resolves to a successful ledger entry is not a new payment.
-		const alreadyOnLedger =
-			submit.kind === 'duplicate' && lookup.found === true && lookup.successful === true;
+		const alreadyOnLedger = submit.kind === 'duplicate' && ledgerSuccess;
 		return {
 			submit,
 			lookup,
 			derivedHash: lookupHash,
 			envelopeHash,
-			settled: alreadyOnLedger ? false : lookup.found ? lookup.successful === true : false,
+			settled: alreadyOnLedger ? false : ledgerSuccess,
 			alreadyOnLedger: alreadyOnLedger || undefined,
 		};
 	}

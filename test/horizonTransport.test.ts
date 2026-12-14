@@ -1,12 +1,5 @@
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-
-const require = createRequire(import.meta.url);
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-
-const {
+import {
 	HorizonTransport,
 	amountToStroops,
 	assertTxHash,
@@ -15,14 +8,13 @@ const {
 	hashFromXdr,
 	hashesFromXdr,
 	isInboundToAccount,
+	lookupResponseMatchesIdentity,
 	normalizeAmount,
 	opIsNativeAsset,
 	resolveAccountRef,
-} = require(join(root, 'dist/transport/horizonTransport.js')) as typeof import('../transport/horizonTransport');
-const { HorizonTransportError, MemoRequiredError, UNCERTAIN_SUBMIT_KINDS } = require(
-	join(root, 'dist/transport/types.js'),
-) as typeof import('../transport/types');
-const sdk = require('@stellar/stellar-sdk/base') as typeof import('@stellar/stellar-sdk/base');
+} from '../transport/horizonTransport';
+import { HorizonTransportError, MemoRequiredError, UNCERTAIN_SUBMIT_KINDS } from '../transport/types';
+import * as sdk from '@stellar/stellar-sdk/base';
 
 const G_TEST = sdk.Keypair.random().publicKey();
 const G_OTHER = sdk.Keypair.random().publicKey();
@@ -614,9 +606,94 @@ describe('pollPayments bootstrap', () => {
 			bootstrapCatchupMs: 60_000,
 		});
 		expect(first.bootstrapped).toBe(true);
+		expect(first.incompleteBootstrap).toBeUndefined();
 		// Both gap payments emit; ancient pre-publish does not.
 		expect(first.records.map((r) => r.paging_token)).toEqual(['gap-older', 'tip']);
 		expect(first.nextCursor).toBe('tip');
+	});
+
+	it('N6 created_at boundary: ops at/after cutoff emit; strictly older do not', async () => {
+		const catchupMs = 60_000;
+		const now = Date.now();
+		const atCutoff = new Date(now - catchupMs + 500).toISOString();
+		const justOlder = new Date(now - catchupMs - 1_000).toISOString();
+		const httpRequest = makeHttpMock(async () => ({
+			_embedded: {
+				records: [
+					{
+						paging_token: 'tip',
+						type: 'payment',
+						to: G_TEST,
+						from: G_SEND,
+						amount: '1',
+						created_at: new Date(now).toISOString(),
+					},
+					{
+						paging_token: 'at-cutoff',
+						type: 'payment',
+						to: G_TEST,
+						from: G_SEND,
+						amount: '2',
+						created_at: atCutoff,
+					},
+					{
+						paging_token: 'older',
+						type: 'payment',
+						to: G_TEST,
+						from: G_SEND,
+						amount: '3',
+						created_at: justOlder,
+					},
+				],
+			},
+		}));
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const first = await transport.pollPayments(G_TEST, undefined, 200, {
+			bootstrapCatchupMs: catchupMs,
+		});
+		expect(first.records.map((r) => r.paging_token)).toEqual(['at-cutoff', 'tip']);
+		expect(first.records.map((r) => r.paging_token)).not.toContain('older');
+	});
+
+	it('F21: page-cap before catch-up cutoff sets incompleteBootstrap', async () => {
+		const recent = new Date().toISOString();
+		const tipPage = [
+			{
+				paging_token: 'p0-0',
+				type: 'payment',
+				to: G_TEST,
+				from: G_SEND,
+				amount: '1',
+				created_at: recent,
+			},
+			{
+				paging_token: 'p0-1',
+				type: 'payment',
+				to: G_TEST,
+				from: G_SEND,
+				amount: '1',
+				created_at: recent,
+			},
+		];
+		const httpRequest = makeHttpMock(async () => ({
+			_embedded: { records: tipPage },
+		}));
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const first = await transport.pollPayments(G_TEST, undefined, 2, {
+			bootstrapCatchupMs: 60 * 60 * 1000,
+			maxPages: 1,
+			pageSize: 2,
+		});
+		expect(first.bootstrapped).toBe(true);
+		expect(first.incompleteBootstrap).toBe(true);
+		expect(first.records.map((r) => r.paging_token)).toEqual(['p0-1', 'p0-0']);
+		expect(first.nextCursor).toBe('p0-0');
 	});
 
 	it('bootstrap skips outbound in catch-up and still parks at newest raw tip', async () => {
@@ -1063,6 +1140,214 @@ describe('hash binding to XDR', () => {
 		});
 		const o = transport.classifySubmitResponse(503, { tx_status: 'TRY_AGAIN_LATER' });
 		expect(o.kind).toBe('try_again_later');
+	});
+});
+
+describe('F07 lookup identity (flow-probes delayedMismatchedLookup)', () => {
+	it('lookupResponseMatchesIdentity requires overlapping hash fields', () => {
+		const a = 'aa'.repeat(32);
+		const b = 'bb'.repeat(32);
+		const c = 'cc'.repeat(32);
+		expect(lookupResponseMatchesIdentity({ hash: a, successful: true }, [a])).toBe(true);
+		expect(lookupResponseMatchesIdentity({ hash: b, successful: true }, [a])).toBe(false);
+		expect(lookupResponseMatchesIdentity({ successful: true }, [a])).toBe(false);
+		expect(
+			lookupResponseMatchesIdentity(
+				{
+					hash: b,
+					successful: true,
+					inner_transaction: { hash: a },
+					fee_bump_transaction: { hash: b },
+				},
+				[a, b],
+			),
+		).toBe(true);
+		expect(
+			lookupResponseMatchesIdentity(
+				{ hash: c, successful: true, inner_transaction: { hash: c } },
+				[a, b],
+			),
+		).toBe(false);
+	});
+
+	it('wrong-hash HTTP 200 recovery body does not settle (delayedMismatchedLookup)', async () => {
+		const { xdr, hash, passphrase } = buildPaymentXdr({ withMemo: true });
+		const foreignHash = 'ff'.repeat(32);
+		expect(foreignHash).not.toBe(hash);
+
+		let posted = false;
+		const httpRequest = makeHttpMock(async (opts) => {
+			const url = String(opts.url);
+			if (url.endsWith('stellar.org/') || url.endsWith('stellar.org')) {
+				return { network_passphrase: passphrase };
+			}
+			if (url.endsWith('/transactions') && opts.method === 'POST') {
+				posted = true;
+				return { statusCode: 504, body: { title: 'Timeout' }, headers: {} };
+			}
+			if (url.includes(`/transactions/${hash}`)) {
+				if (!posted) {
+					return { statusCode: 404, body: {}, headers: {} };
+				}
+				// Provider/intermediary returns another successful tx (F07 repro).
+				return {
+					statusCode: 200,
+					body: { successful: true, hash: foreignHash, ledger: 99 },
+					headers: {},
+				};
+			}
+			throw new Error(`unexpected url ${url}`);
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+			lookupAttempts: 1,
+			lookupDelayMs: 0,
+		});
+		const result = await transport.submitAndResolve(xdr, {
+			networkPassphrase: passphrase,
+			skipMemoRequiredCheck: true,
+		});
+		expect(result.submit.kind).toBe('timeout');
+		expect(result.lookup?.found).toBe(false);
+		expect(result.settled).toBe(false);
+		expect(result.alreadyOnLedger).toBeFalsy();
+	});
+
+	it('mismatched prior-lookup successful body does not set alreadyOnLedger', async () => {
+		const { xdr, hash, passphrase } = buildPaymentXdr({ withMemo: true });
+		const foreignHash = 'ee'.repeat(32);
+		let postCount = 0;
+		const httpRequest = makeHttpMock(async (opts) => {
+			const url = String(opts.url);
+			if (url.endsWith('stellar.org/') || url.endsWith('stellar.org')) {
+				return { network_passphrase: passphrase };
+			}
+			if (url.includes(`/transactions/${hash}`) && opts.method !== 'POST') {
+				return {
+					statusCode: 200,
+					body: { successful: true, hash: foreignHash, ledger: 1 },
+					headers: {},
+				};
+			}
+			if (url.endsWith('/transactions') && opts.method === 'POST') {
+				postCount += 1;
+				return {
+					statusCode: 200,
+					body: { successful: true, hash, ledger: 2 },
+					headers: {},
+				};
+			}
+			throw new Error(`unexpected url ${url}`);
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+			lookupAttempts: 1,
+			lookupDelayMs: 0,
+		});
+		const result = await transport.submitAndResolve(xdr, {
+			networkPassphrase: passphrase,
+			skipMemoRequiredCheck: true,
+		});
+		expect(postCount).toBe(1);
+		expect(result.alreadyOnLedger).toBeFalsy();
+		expect(result.settled).toBe(true);
+		expect(result.submit.kind).toBe('success');
+	});
+
+	it('fee-bump recovery settles when outer hash is returned for inner lookup', async () => {
+		const kp = sdk.Keypair.random();
+		const feeKp = sdk.Keypair.random();
+		const dest = sdk.Keypair.random().publicKey();
+		const account = new sdk.Account(kp.publicKey(), '1');
+		const inner = new sdk.TransactionBuilder(account, {
+			fee: '100',
+			networkPassphrase: sdk.Networks.TESTNET,
+			timebounds: { minTime: 1, maxTime: 2000000000 },
+		})
+			.addOperation(
+				sdk.Operation.payment({
+					destination: dest,
+					asset: sdk.Asset.native(),
+					amount: '1',
+				}),
+			)
+			.addMemo(sdk.Memo.text('fb-f07'))
+			.build();
+		inner.sign(kp);
+		const bump = sdk.TransactionBuilder.buildFeeBumpTransaction(
+			feeKp,
+			'300',
+			inner,
+			sdk.Networks.TESTNET,
+		);
+		bump.sign(feeKp);
+		const xdr = bump.toXDR();
+		const passphrase = sdk.Networks.TESTNET;
+		const { envelopeHash, lookupHash } = hashesFromXdr(xdr, passphrase);
+		expect(lookupHash).not.toBe(envelopeHash);
+
+		let posted = false;
+		const httpRequest = makeHttpMock(async (opts) => {
+			const url = String(opts.url);
+			if (url.endsWith('stellar.org/') || url.endsWith('stellar.org')) {
+				return { network_passphrase: passphrase };
+			}
+			if (url.endsWith('/transactions') && opts.method === 'POST') {
+				posted = true;
+				return { statusCode: 504, body: { title: 'Timeout' }, headers: {} };
+			}
+			if (url.includes(`/transactions/${lookupHash}`)) {
+				if (!posted) {
+					return { statusCode: 404, body: {}, headers: {} };
+				}
+				// Horizon fee-bump resource: top-level hash is outer; nested carries both.
+				return {
+					statusCode: 200,
+					body: {
+						successful: true,
+						hash: envelopeHash,
+						fee_bump_transaction: { hash: envelopeHash },
+						inner_transaction: { hash: lookupHash },
+					},
+					headers: {},
+				};
+			}
+			throw new Error(`unexpected url ${url}`);
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+			lookupAttempts: 1,
+			lookupDelayMs: 0,
+		});
+		const result = await transport.submitAndResolve(xdr, {
+			networkPassphrase: passphrase,
+			skipMemoRequiredCheck: true,
+		});
+		expect(result.submit.kind).toBe('timeout');
+		expect(result.lookup?.found).toBe(true);
+		expect(result.settled).toBe(true);
+		expect(result.derivedHash).toBe(lookupHash);
+		expect(result.envelopeHash).toBe(envelopeHash);
+	});
+
+	it('lookupByHash alone rejects foreign successful body for the requested hash', async () => {
+		const want = '11'.repeat(32);
+		const foreign = '22'.repeat(32);
+		const httpRequest = makeHttpMock(async () => ({
+			statusCode: 200,
+			body: { successful: true, hash: foreign },
+			headers: {},
+		}));
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const result = await transport.lookupByHash(want, { allowedHashes: [want] });
+		expect(result.found).toBe(false);
+		expect(result.successful).toBeUndefined();
 	});
 });
 
