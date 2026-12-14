@@ -54,7 +54,7 @@ function makePollCtx(opts: {
 		helpers: {
 			httpRequest: opts.httpRequest,
 		},
-		getNode: () => ({ name: 'Stellar Trigger', type: 'stellarTrigger' }),
+		getNode: () => ({ name: 'Stellar Trigger', type: 'stellarInboundTrigger' }),
 	};
 }
 
@@ -319,5 +319,8 @@ describe('StellarTrigger.poll', () => {
 		expect(trigger.description.description).not.toBe(stellar.description.description);
 		expect(trigger.description.description).toMatch(/[Pp]oll/);
 		expect(stellar.description.description).toMatch(/[Bb]uild|Read|Check Paid/i);
+		// n8n Node Creator pairs name X with XTrigger and overwrites X.description
+		expect(trigger.description.name).toMatch(/Trigger$/);
+		expect(trigger.description.name.replace('Trigger', '')).not.toBe(stellar.description.name);
 	});
 });

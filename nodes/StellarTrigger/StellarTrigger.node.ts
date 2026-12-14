@@ -21,11 +21,16 @@ import { throwHorizonNodeApiError } from '../helpers/nodeApiError';
  * production cursor or its scope (even when Account ID / credential differ for the sample).
  * description.name ends with Trigger (scanner trigger-node-conventions).
  * Triggers are not usableAsTool.
+ *
+ * Name must NOT be `stellarTrigger`: n8n Node Creator pairs `X` + `XTrigger`
+ * (strip one "Trigger" suffix) and overwrites the action node's search
+ * description with the trigger's. `stellarInboundTrigger` → `stellarInbound`
+ * so it does not collide with `stellar` (finding 42).
  */
 export class StellarTrigger implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Stellar Trigger',
-		name: 'stellarTrigger',
+		name: 'stellarInboundTrigger',
 		icon: { light: 'file:stellar.svg', dark: 'file:stellar.svg' },
 		group: ['trigger'],
 		version: 1,

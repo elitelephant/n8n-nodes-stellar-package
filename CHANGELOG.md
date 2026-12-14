@@ -5,6 +5,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Fixed
+- **Search description (42):** Trigger node type renamed `stellarTrigger` → `stellarInboundTrigger` so n8n Node Creator does not pair it with `stellar` (strip-`Trigger` merge) and overwrite the Stellar action row description with the poll blurb. Display name stays **Stellar Trigger**. Existing workflows that pin the old type string need a one-line type update.
+
 ### Changed
 - **Cloud eligibility (N4):** `n8n.strict` is `true`; `eslint.config.mjs` is the exact `@n8n/node-cli` default template (no custom ignores). Tests rewritten off banned Node builtins (`node:fs` / `path` / `url` / `module`) to source + JSON imports so default Cloud lint stays green. SDK remains **17.5.0** (CAP-84) vs SOW **17.1.0** — documented in `COMPLIANCE.md`.
 
