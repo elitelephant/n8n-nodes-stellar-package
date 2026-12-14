@@ -5,7 +5,7 @@
 Write short, product-facing subjects and bodies. This repository’s public history is part of the package surface.
 
 - Do **not** add agent or editor attribution trailers (`Co-Authored-By`, Made-with, Generated-By, and similar). Strip them before the commit lands.
-- State product facts only (what changed for users, CI, or the package). Do not put internal grant shorthand, funding-label names, or meta notes about cleanup into subjects or bodies.
+- State product facts only (what changed for users, CI, or the package). Do not put internal grant shorthand, funding-label names, process slang, or meta notes about cleanup into subjects or bodies.
 
 **Local hooks are required** (not optional theater):
 
