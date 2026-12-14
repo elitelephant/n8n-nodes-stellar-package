@@ -82,26 +82,20 @@ export class StellarSigner implements INodeType {
 		inputs: [NodeConnectionTypes.Main],
 		outputs: [NodeConnectionTypes.Main],
 		usableAsTool: true,
+		// Both slots always listed (no operation displayOptions): gating by operation hid
+		// Operation in the editor and made "newest" credential rewrite the form (#3 / F27).
+		// Execute paths enforce which credential is required; never re-add _editorDecoy (N10).
+		// Dual credentials are intentional (API for Submit, Wallet for Sign / Sign+Submit) —
+		// mutually exclusive displayOptions would reintroduce F27. Rule docs allow this disable.
+		// eslint-disable-next-line @n8n/community-nodes/single-credential-per-node -- Signer needs API + Wallet concurrently; operation-gating broke the editor (F27).
 		credentials: [
 			{
 				name: 'stellarApi',
 				required: true,
-				displayOptions: {
-					show: {
-						operation: ['submit'],
-					},
-				},
 			},
 			{
 				name: 'stellarWalletApi',
 				required: true,
-				displayOptions: {
-					show: {
-						// Two wallet ops break n8n's 1:1 Operation↔credential heuristic so
-						// Operation stays visible without a decoy placeholder (N10).
-						operation: ['sign', 'signAndSubmit'],
-					},
-				},
 			},
 		],
 		properties: [
@@ -131,12 +125,12 @@ export class StellarSigner implements INodeType {
 						value: 'sign',
 						action: 'Sign within wallet policy without submitting',
 						description:
-							'Requires Maximum Amounts, Allowed Destinations, and a positive Maximum Fee. Checks policy and SEP-29 memo rules, then signs within those limits. Does not submit to Horizon unless Submit to Horizon is enabled.',
+							'Requires Maximum Amounts, Allowed Destinations, and a positive Maximum Fee. Checks policy and SEP-29 memo rules, then signs within those limits. Does not submit to Horizon unless the Submit to Horizon toggle is enabled (default off — Sign alone does not pay).',
 					},
 					{
 						name: 'Sign and Submit',
 						value: 'signAndSubmit',
-						action: 'Sign within wallet policy and submit to horizon pays',
+						action: 'Sign within wallet policy and submit to horizon',
 						description:
 							'Same policy checks as Sign, then always submits the signed envelope to Horizon through the wallet credential. Use this when the tool must pay.',
 					},
@@ -147,9 +141,8 @@ export class StellarSigner implements INodeType {
 						description:
 							'Submit an already-signed envelope via Horizon (no wallet secret). Does not sign.',
 					},
-					// No decoy (N10): Sign + Sign and Submit both bind stellarWalletApi, which
-					// breaks n8n's 1:1 Operation↔credential hide heuristic. Three real ops;
-					// community scanner gets `action` on each. Do not re-add _editorDecoy.
+					// No decoy (N10): three real ops; community scanner gets `action` on each.
+					// Do not re-add _editorDecoy. Credential↔operation gating lives in execute.
 				],
 				default: 'submit',
 			},
@@ -329,7 +322,21 @@ async function executeSign(
 	opts: { forceSubmit: boolean },
 ): Promise<INodeExecutionData[][]> {
 	const asTool = isToolExecutionSignal(this);
-	const wallet = (await this.getCredentials('stellarWalletApi')) as Record<string, unknown>;
+	// Sign / Sign and Submit always need the wallet. Sign and Submit (and Sign with
+	// Submit to Horizon) also need stellarApi present — Horizon pay still uses the
+	// wallet credential URL/passphrase; stellarApi is required so both slots stay honest.
+	const wallet = (await requireSignerCredential.call(
+		this,
+		'stellarWalletApi',
+		'Sign within wallet policy requires a Stellar Wallet API credential.',
+	)) as Record<string, unknown>;
+	if (opts.forceSubmit) {
+		await requireSignerCredential.call(
+			this,
+			'stellarApi',
+			'Sign and Submit requires a Stellar API credential in addition to the wallet.',
+		);
+	}
 	const fields = policyFieldsFromWalletCredential(wallet);
 	const guarded = evaluatePolicyGuard({ fields, asTool });
 	const secretKey = String(wallet.secretKey ?? '');
@@ -402,6 +409,14 @@ async function executeSign(
 					this.getNode(),
 					i,
 				);
+		if (willSubmit && !opts.forceSubmit) {
+			// Sign with Submit to Horizon: wallet for sign/Horizon pay + stellarApi slot.
+			await requireSignerCredential.call(
+				this,
+				'stellarApi',
+				'Sign with Submit to Horizon requires a Stellar API credential in addition to the wallet.',
+			);
+		}
 
 		if (guarded.refuse) {
 			const why = guarded.why ?? WHY.incompletePolicy;
@@ -842,6 +857,29 @@ async function executeSign(
 	return [returnData];
 }
 
+/**
+ * Load a credential with a clear product error when missing or unloadable.
+ * UI lists both slots always; execute still requires the credential the path needs.
+ */
+async function requireSignerCredential(
+	this: IExecuteFunctions,
+	name: 'stellarApi' | 'stellarWalletApi',
+	purpose: string,
+): Promise<Record<string, unknown>> {
+	try {
+		return (await this.getCredentials(name)) as Record<string, unknown>;
+	} catch (error) {
+		const detail = error instanceof Error ? error.message : String(error);
+		const hint =
+			name === 'stellarWalletApi'
+				? 'Select a Stellar Wallet API credential (secret + policy + Horizon).'
+				: 'Select a Stellar API credential (Horizon URL + network passphrase; no secret).';
+		throw new NodeOperationError(this.getNode(), `${purpose} ${hint}`, {
+			description: detail,
+		});
+	}
+}
+
 /** Defense in depth: never ship the credential secret string in execution json. */
 function executionJsonLeaksSecret(json: Record<string, unknown>, secretKey: string): boolean {
 	if (!secretKey) return false;
@@ -874,7 +912,11 @@ async function executeSubmit(
 	items: INodeExecutionData[],
 ): Promise<INodeExecutionData[][]> {
 	const returnData: INodeExecutionData[] = [];
-	const credentials = await this.getCredentials('stellarApi');
+	const credentials = await requireSignerCredential.call(
+		this,
+		'stellarApi',
+		'Submit requires a Stellar API credential (Horizon URL + network passphrase; no wallet secret).',
+	);
 	const horizonUrl = String(credentials.horizonUrl ?? '');
 	const networkPassphrase = String(credentials.networkPassphrase ?? '').trim();
 
@@ -933,14 +975,19 @@ async function executeSubmit(
 			const hash = result.derivedHash;
 			const message = `Hash ${hash} is already on ledger (duplicate submit; not a new payment). Do not treat this as a second success.`;
 			if (this.continueOnFail()) {
+				// F28: recovery fields under details only — never spread ...result at top level
+				// (extra keys keep the item on Success in n8n Error routing).
 				returnData.push({
-					json: {
-						...result,
-						error: message,
+					json: continueFailErrorJson(message, {
 						kind: 'duplicate',
+						hash,
 						alreadyOnLedger: true,
 						submitted: false,
-					} as unknown as INodeExecutionData['json'],
+						settled: result.settled,
+						derivedHash: result.derivedHash,
+						submit: result.submit,
+						lookup: result.lookup,
+					}) as INodeExecutionData['json'],
 					pairedItem: { item: i },
 				});
 				continue;
@@ -975,11 +1022,15 @@ async function executeSubmit(
 			}
 			if (this.continueOnFail()) {
 				returnData.push({
-					json: {
-						...result,
-						error: message,
+					json: continueFailErrorJson(message, {
 						kind,
-					} as unknown as INodeExecutionData['json'],
+						hash,
+						settled: result.settled,
+						alreadyOnLedger: result.alreadyOnLedger,
+						derivedHash: result.derivedHash,
+						submit: result.submit,
+						lookup: result.lookup,
+					}) as INodeExecutionData['json'],
 					pairedItem: { item: i },
 				});
 				continue;

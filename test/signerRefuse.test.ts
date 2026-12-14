@@ -2,36 +2,15 @@
  * CI checks: Signer Sign refuse without complete policy + tool signal + sanitized execution fixture.
  * Loads dist after build (same pattern as policyParse / buildPayment).
  */
-import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-
-const require = createRequire(import.meta.url);
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-
-const {
+import {
 	StellarSigner,
 	policyFieldsFromWalletCredential,
-} = require(join(root, 'dist/nodes/StellarSigner/StellarSigner.node.js')) as typeof import('../nodes/StellarSigner/StellarSigner.node');
-
-const { WHY, evaluatePolicyGuard } = require(join(
-	root,
-	'dist/nodes/StellarSigner/policyGuard.js',
-)) as typeof import('../nodes/StellarSigner/policyGuard');
-
-const { isToolExecutionSignal } = require(join(
-	root,
-	'dist/nodes/StellarSigner/toolSignal.js',
-)) as typeof import('../nodes/StellarSigner/toolSignal');
-
-const sdk = require('@stellar/stellar-sdk/base') as typeof import('@stellar/stellar-sdk/base');
-
-const fixturePath = join(
-	dirname(fileURLToPath(import.meta.url)),
-	'fixtures/signer-refuse-execution.json',
-);
+} from '../nodes/StellarSigner/StellarSigner.node';
+import { WHY, evaluatePolicyGuard } from '../nodes/StellarSigner/policyGuard';
+import { isToolExecutionSignal } from '../nodes/StellarSigner/toolSignal';
+import * as sdk from '@stellar/stellar-sdk/base';
+import refuseExecutionFixture from './fixtures/signer-refuse-execution.json' with { type: 'json' };
 
 /** Runtime-only seed — never hardcode in source. */
 function fixtureSecret(): string {
@@ -318,11 +297,11 @@ describe('Signer Sign refuse (incomplete policy)', () => {
 
 describe('sanitized execution fixture (SOW §6)', () => {
 	it('matches product why and contains no secret-shaped values', () => {
-		const raw = readFileSync(fixturePath, 'utf8');
-		const fixture = JSON.parse(raw) as {
+		const fixture = refuseExecutionFixture as {
 			check: { expectWhy: string; secretsPresent: boolean; toolSignal: string };
 			execution: { data: { resultData: { error: { message: string } } } };
 		};
+		const raw = JSON.stringify(fixture);
 
 		expect(fixture.check.secretsPresent).toBe(false);
 		expect(fixture.check.expectWhy).toBe(WHY.incompletePolicy);
@@ -336,7 +315,7 @@ describe('sanitized execution fixture (SOW §6)', () => {
 });
 
 describe('Signer description (wire surface)', () => {
-	it('exposes Sign, Sign and Submit, Submit; wallet on Sign paths only', () => {
+	it('exposes Sign, Sign and Submit, Submit; both credentials always listed (F27)', () => {
 		const node = new StellarSigner();
 		const ops = node.description.properties.find((p) => p.name === 'operation');
 		expect(ops?.options?.map((o: { value: string }) => o.value)).toEqual([
@@ -347,8 +326,11 @@ describe('Signer description (wire surface)', () => {
 		const creds = node.description.credentials ?? [];
 		const wallet = creds.find((c) => c.name === 'stellarWalletApi');
 		const api = creds.find((c) => c.name === 'stellarApi');
-		expect(wallet?.displayOptions?.show?.operation).toEqual(['sign', 'signAndSubmit']);
-		expect(api?.displayOptions?.show?.operation).toEqual(['submit']);
+		// F27: no operation displayOptions on credentials (gating hid Operation in the editor).
+		expect(wallet?.displayOptions).toBeUndefined();
+		expect(api?.displayOptions).toBeUndefined();
+		expect(wallet?.required).toBe(true);
+		expect(api?.required).toBe(true);
 		expect(node.description.usableAsTool).toBe(true);
 	});
 });

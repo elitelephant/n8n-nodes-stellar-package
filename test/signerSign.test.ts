@@ -1,36 +1,13 @@
 /**
  * Sign CI: within-policy sign, parity vs unbundled SDK, over-limit reject, submit fake Horizon, no-leak.
  */
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-
-const require = createRequire(import.meta.url);
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-
-const { StellarSigner, policyFieldsFromWalletCredential } = require(join(
-	root,
-	'dist/nodes/StellarSigner/StellarSigner.node.js',
-)) as typeof import('../nodes/StellarSigner/StellarSigner.node');
-
-const { WHY } = require(join(
-	root,
-	'dist/nodes/StellarSigner/policyGuard.js',
-)) as typeof import('../nodes/StellarSigner/policyGuard');
-
-const { signWithinPolicy } = require(join(
-	root,
-	'dist/nodes/StellarSigner/signWithinPolicy.js',
-)) as typeof import('../nodes/StellarSigner/signWithinPolicy');
-
-const { parsePolicyFields } = require(join(
-	root,
-	'dist/nodes/StellarSigner/policyParse.js',
-)) as typeof import('../nodes/StellarSigner/policyParse');
-
-const sdk = require('@stellar/stellar-sdk/base') as typeof import('@stellar/stellar-sdk/base');
-const bundled = require(join(root, 'dist/bundled/stellar-base.js')) as typeof import('@stellar/stellar-sdk/base');
+import { StellarSigner, policyFieldsFromWalletCredential } from '../nodes/StellarSigner/StellarSigner.node';
+import { WHY } from '../nodes/StellarSigner/policyGuard';
+import { signWithinPolicy } from '../nodes/StellarSigner/signWithinPolicy';
+import { parsePolicyFields } from '../nodes/StellarSigner/policyParse';
+import * as sdk from '@stellar/stellar-sdk/base';
+import * as bundled from '../dist/bundled/stellar-base.js';
 
 const PASSPHRASE = sdk.Networks.TESTNET;
 const FUTURE = Math.floor(Date.now() / 1000) + 3600;
@@ -122,6 +99,13 @@ function createSignMock(opts: MockOpts) {
 		},
 		getCredentials: vi.fn(async (name: string) => {
 			if (name === 'stellarWalletApi') return opts.wallet;
+			// F27: Sign+Submit also requires stellarApi (Horizon URL + passphrase; no secret).
+			if (name === 'stellarApi') {
+				return {
+					horizonUrl: opts.wallet?.horizonUrl ?? 'https://horizon-testnet.stellar.org',
+					networkPassphrase: opts.wallet?.networkPassphrase ?? PASSPHRASE,
+				};
+			}
 			throw new Error(`unexpected credential ${name}`);
 		}),
 		getNode: () => node,

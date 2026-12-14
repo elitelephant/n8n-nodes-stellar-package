@@ -2,52 +2,27 @@
  * Hunt-2026-12-12 Signer/Submit/policy remediation regressions (H-SEQ, H-HTTP, H-UNSETTLED,
  * H-STOP, H-BOOL, H-OPUI, H-CAP, H-GAP, M-LEAK). Fake Horizon only — no live network.
  */
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 
 import { fakeHorizonHttp } from './helpers/fakeHorizon';
-
-const require = createRequire(import.meta.url);
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-
-const {
+import {
 	checkPolicy,
 	policyTransactionFromDecoded,
 	hasNonTimePreconditions,
 	MAX_SIGNABLE_SEQUENCE,
-} = require(join(root, 'dist/nodes/StellarSigner/checkPolicy.js')) as typeof import('../nodes/StellarSigner/checkPolicy');
-
-const { parsePolicyFields } = require(join(
-	root,
-	'dist/nodes/StellarSigner/policyParse.js',
-)) as typeof import('../nodes/StellarSigner/policyParse');
-
-const {
+} from '../nodes/StellarSigner/checkPolicy';
+import { parsePolicyFields } from '../nodes/StellarSigner/policyParse';
+import {
 	StellarSigner,
 	parseSubmitToHorizonFlag,
-} = require(join(
-	root,
-	'dist/nodes/StellarSigner/StellarSigner.node.js',
-)) as typeof import('../nodes/StellarSigner/StellarSigner.node');
-
-const { dryCheckWithinPolicy, signWithinPolicy } = require(join(
-	root,
-	'dist/nodes/StellarSigner/signWithinPolicy.js',
-)) as typeof import('../nodes/StellarSigner/signWithinPolicy');
-
-const {
+} from '../nodes/StellarSigner/StellarSigner.node';
+import { dryCheckWithinPolicy, signWithinPolicy } from '../nodes/StellarSigner/signWithinPolicy';
+import {
 	HorizonTransport,
 	normalizeHorizonUrl,
-} = require(join(root, 'dist/transport/horizonTransport.js')) as typeof import('../transport/horizonTransport');
-
-const { HorizonTransportError } = require(join(
-	root,
-	'dist/transport/types.js',
-)) as typeof import('../transport/types');
-
-const sdk = require('@stellar/stellar-sdk/base') as typeof import('@stellar/stellar-sdk/base');
+} from '../transport/horizonTransport';
+import { HorizonTransportError } from '../transport/types';
+import * as sdk from '@stellar/stellar-sdk/base';
 
 const PASSPHRASE = sdk.Networks.TESTNET;
 const NOW = Math.floor(Date.now() / 1000);
@@ -347,11 +322,19 @@ describe('H-OPUI: Operation not 1:1 with credentials (signAndSubmit replaces dec
 			signSubmit && 'action' in signSubmit ? String(signSubmit.action) : '';
 		const submitAction = submit && 'action' in submit ? String(submit.action) : '';
 		expect(signAction).toMatch(/without submitting/i);
-		expect(signSubmitAction).toMatch(/submit to [Hh]orizon|pays/i);
+		expect(signAction).not.toMatch(/\bpays\b/i);
+		expect(signSubmitAction).toMatch(/submit to Horizon/i);
+		expect(signSubmitAction).not.toMatch(/horizon pays/i);
 		expect(submitAction).toMatch(/already[- ]signed/i);
 		expect(new Set([signAction, signSubmitAction, submitAction]).size).toBe(3);
-		const wallet = desc.credentials?.find((c) => c.name === 'stellarWalletApi');
-		expect(wallet?.displayOptions?.show?.operation).toEqual(['sign', 'signAndSubmit']);
+		// F27: both credentials always listed (no operation displayOptions).
+		const creds = desc.credentials ?? [];
+		expect(creds.map((c) => c.name).sort()).toEqual(['stellarApi', 'stellarWalletApi']);
+		for (const c of creds) {
+			expect(c.required).toBe(true);
+			expect(c.displayOptions?.show?.operation).toBeUndefined();
+			expect(c.displayOptions).toBeUndefined();
+		}
 	});
 });
 
