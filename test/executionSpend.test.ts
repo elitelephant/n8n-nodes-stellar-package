@@ -2,30 +2,19 @@
  * Execution-scoped Maximum Amounts: flow-context helpers + cross-execute Sign.
  * Fake Horizon only — no live network, no seeds in fixtures.
  */
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 
 import { fakeHorizonHttp } from './helpers/fakeHorizon';
-
-const require = createRequire(import.meta.url);
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-
-const {
+import {
 	EXECUTION_SPEND_KEY_PREFIX,
 	getExecutionFlowContext,
 	loadExecutionSpend,
+	reloadExecutionSpend,
 	saveExecutionSpend,
 	walletCredentialSpendScopeKey,
-} = require(join(root, 'dist/nodes/StellarSigner/executionSpend.js')) as typeof import('../nodes/StellarSigner/executionSpend');
-
-const { StellarSigner } = require(join(
-	root,
-	'dist/nodes/StellarSigner/StellarSigner.node.js',
-)) as typeof import('../nodes/StellarSigner/StellarSigner.node');
-
-const sdk = require('@stellar/stellar-sdk/base') as typeof import('@stellar/stellar-sdk/base');
+} from '../nodes/StellarSigner/executionSpend';
+import { StellarSigner } from '../nodes/StellarSigner/StellarSigner.node';
+import * as sdk from '@stellar/stellar-sdk/base';
 
 const PASSPHRASE = sdk.Networks.TESTNET;
 const FUTURE = Math.floor(Date.now() / 1000) + 300;
@@ -438,11 +427,6 @@ describe('execution-scoped Maximum Amounts across Sign executes', () => {
 });
 
 describe('reloadExecutionSpend helper', () => {
-	const { reloadExecutionSpend } = require(join(
-		root,
-		'dist/nodes/StellarSigner/executionSpend.js',
-	)) as typeof import('../nodes/StellarSigner/executionSpend');
-
 	it('replaces local map from flow bag', () => {
 		const flow: Record<string, unknown> = {};
 		const key = `${EXECUTION_SPEND_KEY_PREFIX}id:r`;

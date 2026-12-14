@@ -2,17 +2,10 @@
  * Bundled @stellar/stellar-sdk/base smoke: Address / StrKey surface for CAP-84 era SDK.
  * No network. Verifies the rebundled package exports what Sign/Build need.
  */
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-
-const require = createRequire(import.meta.url);
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-
-const unbundled = require('@stellar/stellar-sdk/base') as typeof import('@stellar/stellar-sdk/base');
-const bundled = require(join(root, 'dist/bundled/stellar-base.js')) as typeof import('@stellar/stellar-sdk/base');
-const pkg = require(join(root, 'package.json')) as { devDependencies: Record<string, string> };
+import * as unbundled from '@stellar/stellar-sdk/base';
+import * as bundled from '../dist/bundled/stellar-base.js';
+import pkg from '../package.json' with { type: 'json' };
 
 describe('stellar-sdk /base smoke (CAP-84 / protocol 30 pin)', () => {
 	it('pins @stellar/stellar-sdk to 17.5.x', () => {

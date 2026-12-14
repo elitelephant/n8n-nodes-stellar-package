@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -24,8 +21,8 @@ type FixtureFile = {
 	}>;
 };
 
-const fixturePath = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/policy-cases.json');
-const fixture = JSON.parse(readFileSync(fixturePath, 'utf8')) as FixtureFile;
+import fixtureJson from './fixtures/policy-cases.json' with { type: 'json' };
+const fixture = fixtureJson as FixtureFile;
 
 const definitions: NoPolicyDefinition[] = ['A', 'B', 'C'];
 const contrastOnly: NoPolicyDefinition[] = ['A', 'C'];

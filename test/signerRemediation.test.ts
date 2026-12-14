@@ -2,59 +2,27 @@
  * WS2 edge gates: SEP-29 order spy, multi-item cupo, path abuse, op.source,
  * Build pin/minTime, Sign future minTime, submit-fail keeps signedXdr.
  */
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeHorizonHttp } from './helpers/fakeHorizon';
-
-const require = createRequire(import.meta.url);
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-
-const {
+import {
 	checkPolicy,
 	policyTransactionFromDecoded,
 	MIN_TIME_FUTURE_SLACK_SECONDS,
 	BUILD_MIN_TIME_SLACK_SECONDS,
-} = require(join(root, 'dist/nodes/StellarSigner/checkPolicy.js')) as typeof import('../nodes/StellarSigner/checkPolicy');
-
-const { parsePolicyFields } = require(join(
-	root,
-	'dist/nodes/StellarSigner/policyParse.js',
-)) as typeof import('../nodes/StellarSigner/policyParse');
-
-const {
+} from '../nodes/StellarSigner/checkPolicy';
+import { parsePolicyFields } from '../nodes/StellarSigner/policyParse';
+import {
 	dryCheckWithinPolicy,
 	commitAndSign,
 	publicKeyFromSecretSeed,
-} = require(join(
-	root,
-	'dist/nodes/StellarSigner/signWithinPolicy.js',
-)) as typeof import('../nodes/StellarSigner/signWithinPolicy');
-
-const { MIN_TIME_SLACK_SECONDS } = require(join(
-	root,
-	'dist/transport/minTimeSlack.js',
-)) as typeof import('../transport/minTimeSlack');
-
-const { StellarSigner } = require(join(
-	root,
-	'dist/nodes/StellarSigner/StellarSigner.node.js',
-)) as typeof import('../nodes/StellarSigner/StellarSigner.node');
-
-const { buildPayment } = require(join(
-	root,
-	'dist/transport/buildPayment.js',
-)) as typeof import('../transport/buildPayment');
-
-const { HorizonTransport } = require(join(
-	root,
-	'dist/transport/horizonTransport.js',
-)) as typeof import('../transport/horizonTransport');
-
-const bundled = require(join(root, 'dist/bundled/stellar-base.js')) as typeof import('@stellar/stellar-sdk/base');
-const sdk = require('@stellar/stellar-sdk/base') as typeof import('@stellar/stellar-sdk/base');
+} from '../nodes/StellarSigner/signWithinPolicy';
+import { MIN_TIME_SLACK_SECONDS } from '../transport/minTimeSlack';
+import { StellarSigner } from '../nodes/StellarSigner/StellarSigner.node';
+import { buildPayment } from '../transport/buildPayment';
+import { HorizonTransport } from '../transport/horizonTransport';
+import * as bundled from '../dist/bundled/stellar-base.js';
+import * as sdk from '@stellar/stellar-sdk/base';
 
 const PASSPHRASE = sdk.Networks.TESTNET;
 const NOW = Math.floor(Date.now() / 1000);
@@ -549,9 +517,10 @@ describe('WS2: submit fail still returns signedXdr', () => {
 		const node = new StellarSigner();
 		const out = await node.execute.call(ctx as never);
 		const json = out[0][0].json as Record<string, unknown>;
-		expect(typeof ((json.details as any)?.signedXdr ?? json.signedXdr)).toBe('string');
-		expect(String(((json.details as any)?.signedXdr ?? json.signedXdr) as string).length).toBeGreaterThan(50);
-		expect([false, null]).toContain((json.details as any)?.submitted ?? json.submitted);
+		const details = json.details as Record<string, unknown> | undefined;
+		expect(typeof (details?.signedXdr ?? json.signedXdr)).toBe('string');
+		expect(String((details?.signedXdr ?? json.signedXdr) as string).length).toBeGreaterThan(50);
+		expect([false, null]).toContain(details?.submitted ?? json.submitted);
 		expect(String(json.error ?? '')).toMatch(/submit|settle|failed|tx_failed/i);
 		expect(JSON.stringify(json)).not.toContain(source.secret());
 	});

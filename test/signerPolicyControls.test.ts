@@ -2,43 +2,19 @@
  * Regression suite for Signer policy High/Important controls (CI).
  * Fake Horizon only — no live network, no seeds in fixtures.
  */
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 
 import { fakeHorizonHttp } from './helpers/fakeHorizon';
-
-const require = createRequire(import.meta.url);
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-
-const {
+import {
 	checkPolicy,
 	policyTransactionFromDecoded,
 	MAX_SIGN_TIME_WINDOW_SECONDS,
-} = require(join(root, 'dist/nodes/StellarSigner/checkPolicy.js')) as typeof import('../nodes/StellarSigner/checkPolicy');
-
-const { parsePolicyFields } = require(join(
-	root,
-	'dist/nodes/StellarSigner/policyParse.js',
-)) as typeof import('../nodes/StellarSigner/policyParse');
-
-const { StellarSigner } = require(join(
-	root,
-	'dist/nodes/StellarSigner/StellarSigner.node.js',
-)) as typeof import('../nodes/StellarSigner/StellarSigner.node');
-
-const { Stellar } = require(join(
-	root,
-	'dist/nodes/Stellar/Stellar.node.js',
-)) as typeof import('../nodes/Stellar/Stellar.node');
-
-const { StellarTrigger } = require(join(
-	root,
-	'dist/nodes/StellarTrigger/StellarTrigger.node.js',
-)) as typeof import('../nodes/StellarTrigger/StellarTrigger.node');
-
-const sdk = require('@stellar/stellar-sdk/base') as typeof import('@stellar/stellar-sdk/base');
+} from '../nodes/StellarSigner/checkPolicy';
+import { parsePolicyFields } from '../nodes/StellarSigner/policyParse';
+import { StellarSigner } from '../nodes/StellarSigner/StellarSigner.node';
+import { Stellar } from '../nodes/Stellar/Stellar.node';
+import { StellarTrigger } from '../nodes/StellarTrigger/StellarTrigger.node';
+import * as sdk from '@stellar/stellar-sdk/base';
 
 const PASSPHRASE = sdk.Networks.TESTNET;
 const NOW = Math.floor(Date.now() / 1000);
@@ -287,7 +263,7 @@ describe('Signer policy control regressions', () => {
 		const node = new StellarSigner();
 		const out = await node.execute.call(ctx as never);
 		const json = out[0][0].json as Record<string, unknown>;
-		expect((json.details as any)?.refused).toBe(true);
+		expect((json.details as Record<string, unknown> | undefined)?.refused).toBe(true);
 		expect(json).not.toHaveProperty('signedXdr');
 		expect(String(json.error ?? '')).toMatch(/network/i);
 		expect(JSON.stringify(json)).not.toContain(source.secret());

@@ -1,12 +1,6 @@
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-
-const require = createRequire(import.meta.url);
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-
-const {
+import {
+	amountToStroops,
 	HorizonTransport,
 	hashReturnMemoMatches,
 	hasCheckPaidSinceBound,
@@ -19,24 +13,20 @@ const {
 	resolveAccountRef,
 	isInboundToAccount,
 	matchInvokeHostTransfer,
-} = require(join(root, 'dist/transport/horizonTransport.js')) as typeof import('../transport/horizonTransport');
-const { Stellar } = require(join(
-	root,
-	'dist/nodes/Stellar/Stellar.node.js',
-)) as typeof import('../nodes/Stellar/Stellar.node');
-const { HorizonTransportError } = require(join(root, 'dist/transport/types.js')) as typeof import('../transport/types');
-const {
+} from '../transport/horizonTransport';
+import { Stellar } from '../nodes/Stellar/Stellar.node';
+import {
 	coerceToStringParam,
 	coerceTimeLimitSeconds,
 	numberToPlainDecimal,
 	requireStringParam,
-} = require(join(root, 'dist/transport/paramCoerce.js')) as typeof import('../transport/paramCoerce');
-const {
+} from '../transport/paramCoerce';
+import {
 	continueFailErrorJson,
 	isContinueFailErrorShape,
-} = require(join(root, 'dist/nodes/helpers/continueFailError.js')) as typeof import('../nodes/helpers/continueFailError');
-const { buildPayment } = require(join(root, 'dist/transport/buildPayment.js')) as typeof import('../transport/buildPayment');
-const sdk = require('@stellar/stellar-sdk/base') as typeof import('@stellar/stellar-sdk/base');
+} from '../nodes/helpers/continueFailError';
+import { buildPayment } from '../transport/buildPayment';
+import * as sdk from '@stellar/stellar-sdk/base';
 
 const PASSPHRASE = sdk.Networks.TESTNET;
 const G_RECV = sdk.Keypair.random().publicKey();
@@ -123,6 +113,15 @@ describe('H-TRIM / time limit coerce', () => {
 		expect(() => requireStringParam(null, 'Memo')).toThrow(/Memo is empty/);
 		expect(coerceTimeLimitSeconds('30')).toBe(30);
 		expect(coerceTimeLimitSeconds(10.9)).toBe(10);
+	});
+
+	it('F10: number path must not silently round excess precision into acceptance', () => {
+		const excess = '1.12345678';
+		expect(() => amountToStroops(excess)).toThrow(/7 decimal/);
+		const fromNumber = requireStringParam(1.12345678, 'Amount');
+		expect(fromNumber).not.toBe('1.1234568');
+		expect(() => amountToStroops(fromNumber)).toThrow(/7 decimal|Invalid amount/);
+		expect(amountToStroops(requireStringParam(1.1234567, 'Amount'))).toBe(11_234_567n);
 	});
 });
 

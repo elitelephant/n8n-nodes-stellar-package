@@ -1,5 +1,8 @@
 node_modules/
 dist/
+# Build-time symlink so vitest can load bundled/stellarBase.ts (not published)
+bundled/stellar-base.js
+
 *.tsbuildinfo
 *.tgz
 .npmrc

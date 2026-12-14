@@ -2,23 +2,25 @@
  * Hunt residuals: Check Paid v1 compat (34), paging/memo (35), humanized reads (22),
  * submit timeout (50), SAC muxed Check Paid (49), pack scrub surface (54).
  */
-import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 
 import * as sdk from '@stellar/stellar-sdk';
-
-const require = createRequire(import.meta.url);
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-
-const {
+import {
 	HorizonTransport,
 	extractHttpStatus,
 	matchInvokeHostTransfer,
 	resolveAccountRef,
-} = require(join(root, 'dist/transport/index.js')) as typeof import('../transport');
+} from '../transport';
+import { Stellar } from '../nodes/Stellar/Stellar.node';
+import { StellarTrigger } from '../nodes/StellarTrigger/StellarTrigger.node';
+import {
+	checkPolicy,
+	policyTransactionFromDecoded,
+} from '../nodes/StellarSigner/checkPolicy';
+import { parsePolicyFields } from '../nodes/StellarSigner/policyParse';
+import refuseFixture from './fixtures/signer-refuse-execution.json' with { type: 'json' };
+import complianceText from '../COMPLIANCE.md?raw';
+import signerNodeSource from '../nodes/StellarSigner/StellarSigner.node.ts?raw';
 
 const recvKp = sdk.Keypair.random();
 const sendKp = sdk.Keypair.random();
@@ -40,9 +42,6 @@ function makeHttpMock(
 
 describe('34 Check Paid v1 displayOptions (0.0.2 upgrade)', () => {
 	it('v1 Check Paid amount field does not require Resource Payment', () => {
-		const { Stellar } = require(join(root, 'dist/nodes/Stellar/Stellar.node.js')) as {
-			Stellar: new () => { description: { properties: Array<Record<string, unknown>> } };
-		};
 		const props = new Stellar().description.properties;
 		const amount = props.find((p) => p.name === 'amount') as {
 			displayOptions?: { show?: Record<string, unknown>; hide?: Record<string, unknown> };
@@ -299,11 +298,6 @@ describe('35 deliberate-break coverage', () => {
 	});
 
 	it('Stellar execute sets pairedItem to the item index (not always 0)', async () => {
-		const { Stellar } = require(join(root, 'dist/nodes/Stellar/Stellar.node.js')) as {
-			Stellar: new () => {
-				execute: (this: unknown) => Promise<unknown[][]>;
-			};
-		};
 		const node = new Stellar();
 		const ctx = {
 			getInputData: () => [{ json: { n: 0 } }, { json: { n: 1 } }],
@@ -337,9 +331,6 @@ describe('35 deliberate-break coverage', () => {
 
 describe('42 Trigger search description is product-facing', () => {
 	it('Trigger description has no httpRequest/transport lab wording', () => {
-		const { StellarTrigger } = require(
-			join(root, 'dist/nodes/StellarTrigger/StellarTrigger.node.js'),
-		) as { StellarTrigger: new () => { description: { description: string } } };
 		const d = new StellarTrigger().description.description;
 		expect(d.toLowerCase()).not.toMatch(/httprequest|transport/);
 		expect(d.toLowerCase()).toMatch(/inbound|payment|watch|poll/);
@@ -348,29 +339,14 @@ describe('42 Trigger search description is product-facing', () => {
 
 describe('54 pack scrub surface', () => {
 	it('COMPLIANCE does not name lab owners', () => {
-		const text = readFileSync(join(root, 'COMPLIANCE.md'), 'utf8');
-		expect(text).not.toMatch(/Santiago/i);
-		expect(text).not.toMatch(/instaward/i);
-		expect(text).toMatch(/SOW/);
+		expect(complianceText).not.toMatch(/Santiago/i);
+		expect(complianceText).not.toMatch(/instaward/i);
+		expect(complianceText).toMatch(/SOW/);
 	});
 });
 
 describe('35 Allowed Assets + secret leak guards', () => {
 	it('checkPolicy refuses native payment when Allowed Assets is only a credit', () => {
-		const {
-			checkPolicy,
-			policyTransactionFromDecoded,
-		} = require(join(root, 'dist/nodes/StellarSigner/checkPolicy.js')) as {
-			checkPolicy: (
-				policy: unknown,
-				tx: unknown,
-				opts?: { nowSeconds?: number },
-			) => { message?: string } | null;
-			policyTransactionFromDecoded: (decoded: unknown) => unknown;
-		};
-		const { parsePolicyFields } = require(join(root, 'dist/nodes/StellarSigner/policyParse.js')) as {
-			parsePolicyFields: (c: Record<string, unknown>) => { ok: boolean; policy?: unknown };
-		};
 		const source = sdk.Keypair.random();
 		const dest = sdk.Keypair.random().publicKey();
 		const issuer = sdk.Keypair.random().publicKey();
@@ -406,13 +382,8 @@ describe('35 Allowed Assets + secret leak guards', () => {
 	});
 
 	it('assertNoSecretLeak remains wired on Signer continueOnFail paths', () => {
-		const signerPath = join(root, 'dist/nodes/StellarSigner/StellarSigner.node.js');
-		const src = readFileSync(signerPath, 'utf8');
-		expect((src.match(/assertNoSecretLeak\(/g) ?? []).length).toBeGreaterThanOrEqual(8);
-		const refuse = readFileSync(
-			join(root, 'test/fixtures/signer-refuse-execution.json'),
-			'utf8',
-		);
-		expect(refuse.toLowerCase()).not.toMatch(/\"secretkey\"\s*:/);
+		expect((signerNodeSource.match(/assertNoSecretLeak\(/g) ?? []).length).toBeGreaterThanOrEqual(8);
+		const refuse = JSON.stringify(refuseFixture).toLowerCase();
+		expect(refuse).not.toMatch(/"secretkey"\s*:/);
 	});
 });

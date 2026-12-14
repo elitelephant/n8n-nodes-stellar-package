@@ -1,28 +1,16 @@
 /**
  * Within-policy checks (amounts, destinations, fee, ops, time bounds, cumulative).
  */
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-
-const require = createRequire(import.meta.url);
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-
-const {
+import {
 	checkPolicy,
 	policyTransactionFromDecoded,
 	isAllowedDestination,
 	memoHasPayload,
 	MAX_SIGN_TIME_WINDOW_SECONDS,
-} = require(join(root, 'dist/nodes/StellarSigner/checkPolicy.js')) as typeof import('../nodes/StellarSigner/checkPolicy');
-
-const { parsePolicyFields } = require(join(
-	root,
-	'dist/nodes/StellarSigner/policyParse.js',
-)) as typeof import('../nodes/StellarSigner/policyParse');
-
-const sdk = require('@stellar/stellar-sdk/base') as typeof import('@stellar/stellar-sdk/base');
+} from '../nodes/StellarSigner/checkPolicy';
+import { parsePolicyFields } from '../nodes/StellarSigner/policyParse';
+import * as sdk from '@stellar/stellar-sdk/base';
 
 const PASSPHRASE = sdk.Networks.TESTNET;
 const NOW = Math.floor(Date.now() / 1000);

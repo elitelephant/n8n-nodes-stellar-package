@@ -1,12 +1,14 @@
 import * as esbuild from 'esbuild';
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 mkdirSync(join(root, 'dist', 'bundled'), { recursive: true });
 const outfile = join(root, 'dist', 'bundled', 'stellar-base.js');
 const metafilePath = join(root, 'dist', 'bundled', 'stellar-base.meta.json');
+/** Vitest/source loads of `bundled/stellarBase.ts` resolve `require('./stellar-base.js')` here. Not published. */
+const sourceRequireLink = join(root, 'bundled', 'stellar-base.js');
 
 // Icons are not emitted by tsc; copy them next to compiled nodes/credentials.
 for (const name of ['Stellar', 'StellarSigner', 'StellarTrigger']) {
@@ -66,4 +68,9 @@ if (!code.includes(replacement)) {
 }
 
 writeFileSync(outfile, code);
+
+rmSync(sourceRequireLink, { force: true });
+symlinkSync(relative(dirname(sourceRequireLink), outfile), sourceRequireLink);
+
 console.log(`build-bundle: wrote ${outfile} (strkeyType rewrite applied, ${count} site)`);
+console.log(`build-bundle: linked ${sourceRequireLink} → ${outfile}`);
