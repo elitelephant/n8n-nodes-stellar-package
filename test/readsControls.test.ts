@@ -353,6 +353,42 @@ describe('H-REUSE Check Paid since filters', () => {
 		};
 	}
 
+	it('Since Cursor: a payment without a paging token cannot be proven newer and never matches', async () => {
+		const httpRequest = makeHttpMock(async () => ({
+			_embedded: { records: [paymentOp({ id: 'op-9', paging_token: undefined })] },
+		}));
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const result = await transport.checkPaid({
+			accountId: G_RECV,
+			amount: '5',
+			assetCode: 'XLM',
+			memo: 'ORD-1',
+			memoType: 'text',
+			sinceCursor: '50',
+		});
+		expect(result.paid).toBe(false);
+	});
+
+	it('Received After: a payment created exactly at the bound does not pass', () => {
+		const bound = Date.parse('2026-06-01T12:00:00Z');
+		const base = { excludeHashes: new Set<string>(), excludeOperationIds: new Set<string>() };
+		expect(
+			paymentPassesCheckPaidSince(paymentOp({ created_at: '2026-06-01T12:00:00Z' }), {
+				...base,
+				afterCreatedAtMs: bound,
+			}),
+		).toBe(false);
+		expect(
+			paymentPassesCheckPaidSince(paymentOp({ created_at: '2026-06-01T12:00:01Z' }), {
+				...base,
+				afterCreatedAtMs: bound,
+			}),
+		).toBe(true);
+	});
+
 	it('parseReceivedAfterMs accepts ISO and unix seconds', () => {
 		expect(parseReceivedAfterMs('2026-06-01T12:00:00Z')).toBe(
 			Date.parse('2026-06-01T12:00:00Z'),
@@ -725,6 +761,64 @@ describe('Check Paid text memo trim + Match Any since bound', () => {
 			networkPassphrase: PASSPHRASE,
 		});
 		expect(result.memo).toBe('INV-42');
+	});
+
+	it('two Check Paid items in one run cannot both claim the same payment', async () => {
+		const payment = {
+			id: '5001',
+			paging_token: '5001',
+			type: 'payment',
+			from: G_SEND,
+			to: G_RECV,
+			amount: '2.0000000',
+			asset_type: 'native',
+			transaction_successful: true,
+			transaction_hash: 'ef'.repeat(32),
+			created_at: new Date().toISOString(),
+			transaction: { memo: 'ORDER-7', memo_type: 'text' },
+		};
+		const httpRequest = vi.fn(async (opts: { url?: string }) => {
+			const url = String(opts.url ?? '');
+			if (/stellar\.org\/?$/.test(url)) return { network_passphrase: PASSPHRASE };
+			if (url.includes(`/accounts/${G_RECV}/payments`)) {
+				return { _embedded: { records: [payment] } };
+			}
+			throw new Error(`unexpected ${url}`);
+		});
+		const node = new Stellar();
+		const ctx = {
+			getInputData: () => [{ json: {} }, { json: {} }],
+			getNodeParameter: (name: string, _i: number, fallback?: unknown) => {
+				const map: Record<string, unknown> = {
+					operation: 'checkPaid',
+					accountId: G_RECV,
+					amount: '2',
+					assetCode: 'XLM',
+					assetIssuer: '',
+					memo: 'ORDER-7',
+					matchAnyMemo: false,
+					memoType: 'text',
+					receivedAfter: '',
+					sinceTransactionHash: '',
+					sinceCursor: '',
+					searchLimit: 50,
+					searchMaxPages: 5,
+				};
+				if (name in map) return map[name];
+				if (fallback !== undefined) return fallback;
+				throw new Error(`unexpected ${name}`);
+			},
+			getCredentials: vi.fn(async () => ({
+				horizonUrl: 'https://horizon-testnet.stellar.org',
+				networkPassphrase: PASSPHRASE,
+			})),
+			getNode: () => ({ name: 'Stellar' }),
+			continueOnFail: () => false,
+			helpers: { httpRequest },
+		};
+		const out = await node.execute.call(ctx as never);
+		const paid = out[0].map((row) => (row.json as { paid?: boolean }).paid);
+		expect(paid).toEqual([true, false]);
 	});
 
 	it('Match Any Memo without a since bound fails closed on the node', async () => {

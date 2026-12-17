@@ -20,7 +20,6 @@ import {
 import { parsePolicyFields } from '../nodes/StellarSigner/policyParse';
 import refuseFixture from './fixtures/signer-refuse-execution.json' with { type: 'json' };
 import complianceText from '../COMPLIANCE.md?raw';
-import signerNodeSource from '../nodes/StellarSigner/StellarSigner.node.ts?raw';
 
 const recvKp = sdk.Keypair.random();
 const sendKp = sdk.Keypair.random();
@@ -381,8 +380,9 @@ describe('35 Allowed Assets + secret leak guards', () => {
 		expect(violation?.message).toMatch(/Allowed Assets|not allowed|asset/i);
 	});
 
-	it('assertNoSecretLeak remains wired on Signer continueOnFail paths', () => {
-		expect((signerNodeSource.match(/assertNoSecretLeak\(/g) ?? []).length).toBeGreaterThanOrEqual(8);
+	it('committed Signer refusal export carries no secretKey field', () => {
+		// The count of leak-guard call sites in the Signer source moved to
+		// scripts/checks/signerSecretGuard.test.mjs (it reads a source file).
 		const refuse = JSON.stringify(refuseFixture).toLowerCase();
 		expect(refuse).not.toMatch(/"secretkey"\s*:/);
 	});

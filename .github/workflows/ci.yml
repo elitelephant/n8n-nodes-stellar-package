@@ -1,4 +1,8 @@
-# Package CI: lint → build → check:xdr → check:controls → test → scan.
+# Package CI. The gate is one step, `npm run ci`, the same command a reviewer
+# runs locally and the publish workflow runs before packing:
+# lint → build → check:xdr → check:controls → test → test:dist → check:scripts → scan.
+# test:dist runs the whole suite again against the compiled dist/ build.
+# check:scripts runs the scripts/checks/*.test.mjs checks (node --test).
 # Scanner: @n8n/scan-community-package 1.5.0 (devDependency). Local mode runs both
 # ESLint passes (source + published from `npm pack --dry-run`); it skips provenance
 # and attested-source until npm publish (listed in skippedChecks).
@@ -22,7 +26,7 @@ permissions:
 
 jobs:
   gate:
-    name: Lint · Build · XDR · Test · Scan
+    name: npm run ci (lint · build · test · dist · scan)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -100,20 +104,11 @@ jobs:
           console.log('No Horizon.Server / setTimeout / setInterval calls in source globs');
           EOF
 
-      - name: Lint
-        run: npm run lint
-
-      - name: Build (bundle + nodes; required before published-files scan)
-        run: npm run build
-
-      - name: XDR parity (bundled /base vs unbundled)
-        run: npm run check:xdr
-
-      - name: Package controls (usableAsTool / policy / submit kinds)
-        run: npm run check:controls
-
-      - name: Fake Horizon suite
-        run: npm test
+      # Lint, build, XDR parity, package controls, the fake Horizon suite on
+      # source and on dist/, the scripts checks and the scanner (both passes).
+      # A failure is read in this step's log.
+      - name: Gate (npm run ci)
+        run: npm run ci
 
       - name: Pack dry-run (published file set)
         id: pack
@@ -139,9 +134,6 @@ jobs:
           const fs = require('node:fs');
           fs.appendFileSync(process.env.GITHUB_OUTPUT, `pack_files=${files.length}\n`);
           EOF
-
-      - name: Scanner 1.5.0 both passes
-        run: npm run scan
 
       - name: Assert scanner JSON passed
         run: |

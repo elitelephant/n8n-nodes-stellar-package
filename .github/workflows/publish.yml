@@ -8,15 +8,16 @@
 # bind this repo.
 #
 # Two jobs so devDependencies never run next to the publish credential:
-# - build: owner gate, full gate (lint → build → xdr → controls → test → scan),
-#   npm pack. No id-token. Uploads the tarball and its sha256.
+# - build: owner gate, full gate (`npm run ci`: lint → build → xdr → controls →
+#   test → test:dist → check:scripts → scan), npm pack. No id-token. Uploads the
+#   tarball and its sha256.
 # - publish: id-token only here. No checkout, no npm ci, no cache. Checks the
 #   tarball sha256 against build's output, then publishes that file.
 #
 # Checklist before each publish (owner):
 # 1. npm Trusted Publisher: package ↔ this GitHub repo + this workflow
 #    (workflow filename: publish.yml; no environment). No NPM_TOKEN secret.
-# 2. Tip on main green in CI (lint → build → xdr → controls → test → scan)
+# 2. Tip on main green in CI (`npm run ci`)
 # 3. Explicit OK to publish this version
 # 4. Build job `if` is true (publish needs build, so both stay skipped
 #    while it is false)
@@ -93,23 +94,10 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Lint
-        run: npm run lint
-
-      - name: Build
-        run: npm run build
-
-      - name: XDR parity
-        run: npm run check:xdr
-
-      - name: Package controls
-        run: npm run check:controls
-
-      - name: Test (fake Horizon)
-        run: npm test
-
-      - name: Scanner
-        run: npm run scan
+      # Same gate as CI and the README: lint, build, XDR parity, package
+      # controls, the suite on source and on dist/, scripts checks, scanner.
+      - name: Gate (npm run ci)
+        run: npm run ci
 
       - name: Assert scanner passed
         run: |

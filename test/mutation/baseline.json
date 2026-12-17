@@ -1,0 +1,40 @@
+{
+	"about": "Mutants from spec.json that the suite is allowed to let survive, each with the reason. scripts/mutsum.mjs fails on any other survivor and on any spec entry that no longer applies. Remove an entry as soon as a test catches it.",
+	"acceptedSurvivors": [
+		{
+			"id": "M15",
+			"kind": "equivalent",
+			"reason": "A Maximum Fee of 0 given as text is still refused: the policy parser rejects a fee of 0 or less, so nothing is signed. Only the wording of the refusal changes."
+		},
+		{
+			"id": "M30",
+			"kind": "equivalent",
+			"reason": "A 200 answer without a hash still fails as a hash mismatch, so it never counts as settled. Only the hint in the message changes; the outcome handling after submit is being reworked, so the text is not pinned."
+		},
+		{
+			"id": "M23",
+			"kind": "pending test",
+			"reason": "Stellar node network check: its test comes with the change that moves failures before the per-item loop (Stop and Continue On Fail with a wrong passphrase)."
+		},
+		{
+			"id": "M56",
+			"kind": "pending test",
+			"reason": "Editor field visibility: caught by the visible-field snapshot, written once the node inputs are final."
+		},
+		{
+			"id": "M57",
+			"kind": "pending test",
+			"reason": "Editor field visibility: caught by the visible-field snapshot, written once the node inputs are final."
+		},
+		{
+			"id": "M59",
+			"kind": "pending replacement",
+			"reason": "Sign and Submit credential slot: the credential rules per operation are being changed; this entry is replaced by mutants for the new rule."
+		},
+		{
+			"id": "M68",
+			"kind": "pending test",
+			"reason": "Get Payments pairedItem per row: its test comes with the new Get Payments output shape."
+		}
+	]
+}

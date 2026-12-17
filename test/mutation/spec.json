@@ -1,0 +1,492 @@
+[
+	{
+		"id": "M01",
+		"cat": "spend limit",
+		"file": "nodes/StellarSigner/checkPolicy.ts",
+		"find": "if (sent > limit) {",
+		"replace": "if (sent > limit + BigInt(10_000_000)) {"
+	},
+	{
+		"id": "M02",
+		"cat": "spend limit (cumulative)",
+		"file": "nodes/StellarSigner/checkPolicy.ts",
+		"find": "if (total > limit) {",
+		"replace": "if (false) {"
+	},
+	{
+		"id": "M03",
+		"cat": "spend limit (execution bag)",
+		"file": "nodes/StellarSigner/executionSpend.ts",
+		"find": "flow[scopeKey] = out;",
+		"replace": "void out;"
+	},
+	{
+		"id": "M04",
+		"cat": "spend limit (commit)",
+		"file": "nodes/StellarSigner/signWithinPolicy.ts",
+		"find": "commitSpend: true,",
+		"replace": "commitSpend: false,"
+	},
+	{
+		"id": "M05",
+		"cat": "spend limit (reload before commit)",
+		"file": "nodes/StellarSigner/StellarSigner.node.ts",
+		"find": "\t\t// Sync reload+commit+save (no await) so parallel branches cannot both pass the same remainder.\n\t\treloadSpend();",
+		"replace": "\t\t// mutated: no reload"
+	},
+	{
+		"id": "M06",
+		"cat": "spend limit (path receive dest cap)",
+		"file": "nodes/StellarSigner/checkPolicy.ts",
+		"find": "assetKey(operation.destAsset) !== assetKey(outflow.asset)\n\t\t) {",
+		"replace": "false\n\t\t) {"
+	},
+	{
+		"id": "M07",
+		"cat": "spend limit (strict send dest asset)",
+		"file": "nodes/StellarSigner/checkPolicy.ts",
+		"find": "if (assetKey(sendAsset) !== assetKey(destAsset)) {",
+		"replace": "if (false) {"
+	},
+	{
+		"id": "M08",
+		"cat": "allowed destinations",
+		"file": "nodes/StellarSigner/checkPolicy.ts",
+		"find": "\t\tallowedDestinations !== undefined &&\n\t\t!isAllowedDestination(allowedDestinations, outflow.destination)",
+		"replace": "\t\tallowedDestinations !== undefined &&\n\t\tfalse"
+	},
+	{
+		"id": "M09",
+		"cat": "allowed destinations (muxed)",
+		"file": "nodes/StellarSigner/checkPolicy.ts",
+		"find": "if (isMuxedAddress(outflow.destination)) {",
+		"replace": "if (false) {"
+	},
+	{
+		"id": "M10",
+		"cat": "allowed assets",
+		"file": "nodes/StellarSigner/checkPolicy.ts",
+		"find": "if (!allowedAssets.includes(assetKey(end))) {",
+		"replace": "if (false) {"
+	},
+	{
+		"id": "M11",
+		"cat": "allowed operations",
+		"file": "nodes/StellarSigner/checkPolicy.ts",
+		"find": "if (!allowedOperations.includes(type)) {",
+		"replace": "if (false) {"
+	},
+	{
+		"id": "M12",
+		"cat": "allowed operations default",
+		"file": "nodes/StellarSigner/policyParse.ts",
+		"find": "allowedOperations.length > 0 ? allowedOperations : ['payment'];",
+		"replace": "allowedOperations.length > 0 ? allowedOperations : [...SIGNABLE_OPERATION_TYPES];"
+	},
+	{
+		"id": "M13",
+		"cat": "max fee",
+		"file": "nodes/StellarSigner/checkPolicy.ts",
+		"find": "if (fee === undefined || fee > maxFee) {",
+		"replace": "if (fee === undefined || fee > maxFee * BigInt(10)) {"
+	},
+	{
+		"id": "M14",
+		"cat": "incomplete policy (destinations)",
+		"file": "nodes/StellarSigner/policyGuard.ts",
+		"find": "\t\tisBlankList(fields.allowedDestinations) ||\n",
+		"replace": ""
+	},
+	{
+		"id": "M15",
+		"cat": "incomplete policy (fee zero)",
+		"file": "nodes/StellarSigner/policyGuard.ts",
+		"find": "return BigInt(text) <= BigInt(0);",
+		"replace": "return false;"
+	},
+	{
+		"id": "M16",
+		"cat": "time bound (window)",
+		"file": "nodes/StellarSigner/checkPolicy.ts",
+		"find": "if (maxTime > windowEnd) {",
+		"replace": "if (false) {"
+	},
+	{
+		"id": "M17",
+		"cat": "time bound (expired)",
+		"file": "nodes/StellarSigner/checkPolicy.ts",
+		"find": "if (maxTime <= now) {",
+		"replace": "if (false) {"
+	},
+	{
+		"id": "M18",
+		"cat": "time bound (minTime future)",
+		"file": "nodes/StellarSigner/checkPolicy.ts",
+		"find": "if (minTime > minAllowed) {",
+		"replace": "if (false) {"
+	},
+	{
+		"id": "M19",
+		"cat": "time bound (remaining window at submit)",
+		"file": "nodes/StellarSigner/StellarSigner.node.ts",
+		"find": "remaining < MIN_REMAINING_SUBMIT_SECONDS",
+		"replace": "false"
+	},
+	{
+		"id": "M20",
+		"cat": "sequence brick",
+		"file": "nodes/StellarSigner/checkPolicy.ts",
+		"find": "if (sequence > MAX_SIGNABLE_SEQUENCE) {",
+		"replace": "if (false) {"
+	},
+	{
+		"id": "M21",
+		"cat": "preconditions",
+		"file": "nodes/StellarSigner/checkPolicy.ts",
+		"find": "if (transaction.hasNonTimePreconditions === true) {",
+		"replace": "if (false) {"
+	},
+	{
+		"id": "M22",
+		"cat": "network check (mismatch)",
+		"file": "transport/horizonTransport.ts",
+		"find": "if (got !== want) {",
+		"replace": "if (false) {"
+	},
+	{
+		"id": "M23",
+		"cat": "network check (Stellar node pin)",
+		"file": "nodes/Stellar/Stellar.node.ts",
+		"find": "\t\tawait transport.assertNetworkPassphrase(networkPassphrase);\n",
+		"replace": ""
+	},
+	{
+		"id": "M24",
+		"cat": "network check (Signer pin)",
+		"file": "nodes/StellarSigner/StellarSigner.node.ts",
+		"find": "\t\t\tawait transport.assertNetworkPassphrase(networkPassphrase);\n\t\t} catch (error) {\n\t\t\trefusedIndexes.push(i);",
+		"replace": "\t\t} catch (error) {\n\t\t\trefusedIndexes.push(i);"
+	},
+	{
+		"id": "M25",
+		"cat": "network check (Trigger pin)",
+		"file": "nodes/StellarTrigger/StellarTrigger.node.ts",
+		"find": "\t\t\tawait transport.assertNetworkPassphrase(networkPassphrase);\n",
+		"replace": ""
+	},
+	{
+		"id": "M26",
+		"cat": "network check (Build pin)",
+		"file": "transport/buildPayment.ts",
+		"find": "\tawait transport.assertNetworkPassphrase(passphrase);\n",
+		"replace": ""
+	},
+	{
+		"id": "M27",
+		"cat": "hash check (expected vs XDR)",
+		"file": "transport/horizonTransport.ts",
+		"find": "\t\t\t\texpected !== normalizeTxHash(lookupHash) &&\n",
+		"replace": "\t\t\t\tfalse &&\n"
+	},
+	{
+		"id": "M28",
+		"cat": "hash check (lookup identity)",
+		"file": "transport/horizonTransport.ts",
+		"find": "return candidates.some((h) => allowed.has(h));",
+		"replace": "return candidates.length > 0;"
+	},
+	{
+		"id": "M29",
+		"cat": "hash check (success body hash vs XDR)",
+		"file": "transport/horizonTransport.ts",
+		"find": "\t\t\t\t\tbodyHash !== normalizeTxHash(lookupHash) &&\n",
+		"replace": "\t\t\t\t\tfalse &&\n"
+	},
+	{
+		"id": "M30",
+		"cat": "hash check (success body without hash)",
+		"file": "transport/horizonTransport.ts",
+		"find": "if (!bodyHash) {",
+		"replace": "if (false) {"
+	},
+	{
+		"id": "M31",
+		"cat": "duplicate (prior lookup)",
+		"file": "transport/horizonTransport.ts",
+		"find": "\t\t\tprior.found &&\n",
+		"replace": "\t\t\tfalse &&\n"
+	},
+	{
+		"id": "M32",
+		"cat": "duplicate (Check Paid op ids)",
+		"file": "transport/horizonTransport.ts",
+		"find": "if (opId && bound.excludeOperationIds.has(opId)) {",
+		"replace": "if (false) {"
+	},
+	{
+		"id": "M33",
+		"cat": "duplicate (Check Paid tx hash)",
+		"file": "transport/horizonTransport.ts",
+		"find": "if (/^[0-9a-f]{64}$/.test(hash) && bound.excludeHashes.has(hash)) {",
+		"replace": "if (false) {"
+	},
+	{
+		"id": "M34",
+		"cat": "duplicate (Check Paid since cursor)",
+		"file": "transport/horizonTransport.ts",
+		"find": "if (!token || !isPagingTokenAfter(token, bound.afterPagingToken)) {",
+		"replace": "if (false) {"
+	},
+	{
+		"id": "M35",
+		"cat": "duplicate (Check Paid since time boundary)",
+		"file": "transport/horizonTransport.ts",
+		"find": "if (!Number.isFinite(createdMs) || createdMs <= bound.afterCreatedAtMs) {",
+		"replace": "if (!Number.isFinite(createdMs) || createdMs < bound.afterCreatedAtMs) {"
+	},
+	{
+		"id": "M36",
+		"cat": "duplicate (node remembers used op id)",
+		"file": "nodes/Stellar/Stellar.node.ts",
+		"find": "if (used) checkPaidUsedOpIds.push(used);",
+		"replace": "void used;"
+	},
+	{
+		"id": "M37",
+		"cat": "refused flag",
+		"file": "nodes/StellarSigner/StellarSigner.node.ts",
+		"find": "const failed = continueFailErrorJson(why, { refused: true, asTool });",
+		"replace": "const failed = continueFailErrorJson(why, { refused: false, asTool });"
+	},
+	{
+		"id": "M38",
+		"cat": "SEP-29 (flag test)",
+		"file": "transport/horizonTransport.ts",
+		"find": "if (flag === MEMO_REQUIRED_DATA_VALUE || flag === '1') {",
+		"replace": "if (false) {"
+	},
+	{
+		"id": "M39",
+		"cat": "SEP-29 (has memo bypass)",
+		"file": "transport/horizonTransport.ts",
+		"find": "if (params.skipMemoRequiredCheck || params.hasMemo) return;",
+		"replace": "return;"
+	},
+	{
+		"id": "M40",
+		"cat": "SEP-29 (Build)",
+		"file": "transport/buildPayment.ts",
+		"find": "if (memoRequired && memo === undefined) {",
+		"replace": "if (false) {"
+	},
+	{
+		"id": "M41",
+		"cat": "SEP-29 (memo id 0 counts)",
+		"file": "transport/horizonTransport.ts",
+		"find": "return value !== '' && value !== '0';",
+		"replace": "return value !== '';"
+	},
+	{
+		"id": "M42",
+		"cat": "SEP-29 (destination missing is allowed)",
+		"file": "transport/horizonTransport.ts",
+		"find": "if (caught instanceof HorizonTransportError && caught.statusCode === 404) {\n\t\t\t\t\tthrow new HorizonTransportError(\n\t\t\t\t\t\t`SEP-29: destination",
+		"replace": "if (caught instanceof HorizonTransportError && caught.statusCode === 404) {\n\t\t\t\t\tcontinue;\n\t\t\t\t\tthrow new HorizonTransportError(\n\t\t\t\t\t\t`SEP-29: destination"
+	},
+	{
+		"id": "M43",
+		"cat": "error output shape",
+		"file": "nodes/helpers/continueFailError.ts",
+		"find": "out.details = cleaned;",
+		"replace": "Object.assign(out, cleaned);"
+	},
+	{
+		"id": "M44",
+		"cat": "secret redaction (leak guard)",
+		"file": "nodes/StellarSigner/StellarSigner.node.ts",
+		"find": "return JSON.stringify(json).includes(secretKey);",
+		"replace": "return false;"
+	},
+	{
+		"id": "M45",
+		"cat": "secret redaction (account id seed)",
+		"file": "transport/horizonTransport.ts",
+		"find": "if (StrKey.isValidEd25519SecretSeed(id) || /^S[A-Z2-7]{55}$/i.test(id)) {",
+		"replace": "if (false) {"
+	},
+	{
+		"id": "M46",
+		"cat": "secret redaction (policy parse echo)",
+		"file": "nodes/StellarSigner/policyParse.ts",
+		"find": "problem: `has a line that isn't ${entryName} (line ${lineNumber})`,",
+		"replace": "problem: `has a line that isn't ${entryName} (line ${lineNumber}: ${text})`,"
+	},
+	{
+		"id": "M47",
+		"cat": "secret redaction (passphrase mismatch echo)",
+		"file": "transport/horizonTransport.ts",
+		"find": "'Horizon network_passphrase does not match the credential Network Passphrase (check Horizon URL and network)',",
+		"replace": "`Horizon network_passphrase does not match the credential Network Passphrase ${want} (check Horizon URL and network)`,"
+	},
+	{
+		"id": "M48",
+		"cat": "Trigger cursor (never saved)",
+		"file": "nodes/StellarTrigger/StellarTrigger.node.ts",
+		"find": "staticData.paymentCursor = result.nextCursor;",
+		"replace": "void result.nextCursor;"
+	},
+	{
+		"id": "M49",
+		"cat": "Trigger cursor (manual run saves it)",
+		"file": "nodes/StellarTrigger/StellarTrigger.node.ts",
+		"find": "if (!isManual && result.nextCursor) {",
+		"replace": "if (result.nextCursor) {"
+	},
+	{
+		"id": "M50",
+		"cat": "Trigger cursor (scope change keeps old cursor)",
+		"file": "nodes/StellarTrigger/StellarTrigger.node.ts",
+		"find": "if (!migrate004) {\n\t\t\t\t\tdelete staticData.paymentCursor;\n\t\t\t\t}",
+		"replace": ""
+	},
+	{
+		"id": "M51",
+		"cat": "Trigger dedupe (cursor not advanced between pages)",
+		"file": "transport/horizonTransport.ts",
+		"find": "\t\t\tif (nextCursor === currentCursor) break;\n\t\t\tcurrentCursor = nextCursor;",
+		"replace": "\t\t\tif (nextCursor === currentCursor) break;"
+	},
+	{
+		"id": "M52",
+		"cat": "Trigger bootstrap window",
+		"file": "transport/horizonTransport.ts",
+		"find": "if (!Number.isFinite(created) || created < cutoffMs) {",
+		"replace": "if (!Number.isFinite(created)) {"
+	},
+	{
+		"id": "M53",
+		"cat": "Trigger inbound filter (outgoing emitted)",
+		"file": "transport/horizonTransport.ts",
+		"find": "return String(op.to ?? '') === accountId || String(op.to_muxed ?? '') === accountId;",
+		"replace": "return true;"
+	},
+	{
+		"id": "M54",
+		"cat": "http allowed",
+		"file": "transport/horizonTransport.ts",
+		"find": "if (!LOCAL_HORIZON_HOSTS.has(host)) {",
+		"replace": "if (false) {"
+	},
+	{
+		"id": "M55",
+		"cat": "editor field visibility (source account hidden for Build on version 2)",
+		"file": "nodes/Stellar/Stellar.node.ts",
+		"find": "\t\t\t\tplaceholder: 'e.g. GABCD…',\n\t\t\t\tdescription:\n\t\t\t\t\t'G-address that pays. Sequence comes from Horizon; Signer will use the matching secret later.',\n\t\t\t\tdisplayOptions: {\n\t\t\t\t\tshow: {\n\t\t\t\t\t\toperation: ['buildPayment'],\n\t\t\t\t\t},",
+		"replace": "\t\t\t\tplaceholder: 'e.g. GABCD…',\n\t\t\t\tdescription:\n\t\t\t\t\t'G-address that pays. Sequence comes from Horizon; Signer will use the matching secret later.',\n\t\t\t\tdisplayOptions: {\n\t\t\t\t\tshow: {\n\t\t\t\t\t\toperation: ['buildPayment'],\n\t\t\t\t\t},\n\t\t\t\t\thide: { '@version': [2], resource: ['account', 'network', 'transaction'] },"
+	},
+	{
+		"id": "M56",
+		"cat": "editor field visibility (Amount hidden on version 1)",
+		"file": "nodes/Stellar/Stellar.node.ts",
+		"find": "\t\t\t\t\t'For Check Paid: exact amount received (stroop-precise). For Build: how much to send (up to 7 decimals).',\n\t\t\t\tdisplayOptions: {\n\t\t\t\t\tshow: {\n\t\t\t\t\t\toperation: ['checkPaid', 'buildPayment'],",
+		"replace": "\t\t\t\t\t'For Check Paid: exact amount received (stroop-precise). For Build: how much to send (up to 7 decimals).',\n\t\t\t\tdisplayOptions: {\n\t\t\t\t\tshow: {\n\t\t\t\t\t\t'@version': [2],\n\t\t\t\t\t\toperation: ['checkPaid', 'buildPayment'],"
+	},
+	{
+		"id": "M57",
+		"cat": "editor field visibility (Memo Type hidden for Check Paid)",
+		"file": "nodes/Stellar/Stellar.node.ts",
+		"find": "\t\t\t\t\t'Required when Memo is non-empty. Must match Horizon memo_type. Hash/Return: 64 hex or exact base64.',\n\t\t\t\tdisplayOptions: {\n\t\t\t\t\tshow: {\n\t\t\t\t\t\toperation: ['checkPaid'],",
+		"replace": "\t\t\t\t\t'Required when Memo is non-empty. Must match Horizon memo_type. Hash/Return: 64 hex or exact base64.',\n\t\t\t\tdisplayOptions: {\n\t\t\t\t\tshow: {\n\t\t\t\t\t\toperation: ['getAccount'],"
+	},
+	{
+		"id": "M58",
+		"cat": "credential by action (Submit uses wallet cred)",
+		"file": "nodes/StellarSigner/StellarSigner.node.ts",
+		"find": "\tconst credentials = await requireSignerCredential.call(\n\t\tthis,\n\t\t'stellarApi',",
+		"replace": "\tconst credentials = await requireSignerCredential.call(\n\t\tthis,\n\t\t'stellarWalletApi',"
+	},
+	{
+		"id": "M59",
+		"cat": "credential by action (Sign+Submit needs API)",
+		"file": "nodes/StellarSigner/StellarSigner.node.ts",
+		"find": "if (opts.forceSubmit) {\n\t\tawait requireSignerCredential.call(",
+		"replace": "if (false) {\n\t\tawait requireSignerCredential.call("
+	},
+	{
+		"id": "M60",
+		"cat": "credential test (passphrase compare)",
+		"file": "credentials/horizonCredentialTest.ts",
+		"find": "if (record.network_passphrase !== wantPass) {",
+		"replace": "if (false) {"
+	},
+	{
+		"id": "M61",
+		"cat": "Submit flag parse (unset means true)",
+		"file": "nodes/StellarSigner/StellarSigner.node.ts",
+		"find": "if (raw === undefined || raw === null) return false;",
+		"replace": "if (raw === undefined || raw === null) return true;"
+	},
+	{
+		"id": "M62",
+		"cat": "already signed by wallet",
+		"file": "nodes/StellarSigner/signWithinPolicy.ts",
+		"find": "if (h != null && h.equals(hint)) return true;",
+		"replace": "if (false) return true;"
+	},
+	{
+		"id": "M63",
+		"cat": "source guard (op source)",
+		"file": "nodes/StellarSigner/checkPolicy.ts",
+		"find": "if (opSource !== expected) {",
+		"replace": "if (false) {"
+	},
+	{
+		"id": "M64",
+		"cat": "fee-bump refused",
+		"file": "nodes/StellarSigner/checkPolicy.ts",
+		"find": "if (transaction.isFeeBump) {",
+		"replace": "if (false) {"
+	},
+	{
+		"id": "M65",
+		"cat": "abort rest after refuse",
+		"file": "nodes/StellarSigner/StellarSigner.node.ts",
+		"find": "if (refusedIndex >= items.length - 1) return;",
+		"replace": "return;"
+	},
+	{
+		"id": "M66",
+		"cat": "Check Paid pages (cursor never advances)",
+		"file": "transport/horizonTransport.ts",
+		"find": "\t\t\tcursor = next;\n\t\t}\n\t\treturn { paid: false, searchExhausted: lastPageFull };",
+		"replace": "\t\t}\n\t\treturn { paid: false, searchExhausted: lastPageFull };"
+	},
+	{
+		"id": "M67",
+		"cat": "Check Paid text memo mismatch ignored",
+		"file": "transport/horizonTransport.ts",
+		"find": "} else if (memo.trim() !== memoWanted.trim()) {",
+		"replace": "} else if (false) {"
+	},
+	{
+		"id": "M68",
+		"cat": "pairedItem always 0 (getPayments rows)",
+		"file": "nodes/Stellar/Stellar.node.ts",
+		"find": "json: row as INodeExecutionData['json'],\n\t\t\t\t\t\t\tpairedItem: { item: i },",
+		"replace": "json: row as INodeExecutionData['json'],\n\t\t\t\t\t\t\tpairedItem: { item: 0 },"
+	},
+	{
+		"id": "M69",
+		"cat": "Check Paid amount compare",
+		"file": "transport/horizonTransport.ts",
+		"find": "if (gotStroops !== wantStroops) continue;",
+		"replace": "if (gotStroops < wantStroops) continue;"
+	},
+	{
+		"id": "M70",
+		"cat": "Check Paid only successful txs",
+		"file": "transport/horizonTransport.ts",
+		"find": "if (op.transaction_successful !== true) continue;",
+		"replace": ""
+	}
+]

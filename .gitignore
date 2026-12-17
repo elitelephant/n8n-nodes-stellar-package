@@ -20,3 +20,6 @@ npm-debug.log*
 DECISIONS.md
 DISCLOSURE.md
 pack-dry-run.json
+
+# Mutation job output (scripts/mutate.mjs)
+mutation-out/

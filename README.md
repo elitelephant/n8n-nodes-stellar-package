@@ -134,15 +134,14 @@ Network calls today go to **Horizon** through one transport on n8n’s `httpRequ
 
 ```bash
 npm ci
-npm run build
-npm run lint
-npm run check:xdr
-npm run check:controls
-npm test
-npm run scan
+npm run ci
 ```
 
-`npm run ci` runs the same gate in CI order. A local `scan` lists `provenance` and `source` under `skippedChecks`: those checks need a published version.
+### Running the tests
+
+Run `npm run ci`. It is the whole gate, the same command CI and the publish workflow run: lint, build, XDR parity, package controls, the fake Horizon suite on the TypeScript sources (`npm test`), the same suite on the compiled `dist/` build (`npm run test:dist`), the script checks in `scripts/checks/` (`npm run check:scripts`) and the scanner. `npm test` alone runs only the first suite and skips the rest. A local `scan` lists `provenance` and `source` under `skippedChecks`: those checks need a published version.
+
+`npm run test:mutation` (after `npm run build`) removes one guard at a time in a throwaway copy of the package and checks that the suite fails each time; survivors it may accept are listed with their reason in `test/mutation/baseline.json`. `npm run test:mutation:dry-run` only checks that every entry of `test/mutation/spec.json` still matches the source once. A scheduled workflow runs the full job weekly.
 
 For local commits, point Git at the package hooks (product language; no agent `Co-Authored-By` trailers):
 

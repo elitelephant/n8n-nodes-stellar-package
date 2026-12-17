@@ -79,6 +79,16 @@ describe('checkPolicy (within-policy)', () => {
 		expect(violation?.message).toMatch(/more than 'Maximum Amounts'/);
 	});
 
+	it('names the operation when a single payment is just over the per-run limit', () => {
+		const source = sdk.Keypair.random();
+		const dest = sdk.Keypair.random().publicKey();
+		const xdr = buildPaymentXdr({ source, destination: dest, amount: '10.0000001' });
+		const decoded = sdk.TransactionBuilder.fromXDR(xdr, PASSPHRASE);
+		const tx = policyTransactionFromDecoded(decoded as never);
+		const violation = checkPolicy(policyFor(dest, '10'), tx, { nowSeconds: NOW });
+		expect(violation?.message).toMatch(/more than 'Maximum Amounts'/);
+	});
+
 	it('rejects a destination not on the allow-list', () => {
 		const source = sdk.Keypair.random();
 		const dest = sdk.Keypair.random().publicKey();
@@ -129,6 +139,23 @@ describe('checkPolicy (within-policy)', () => {
 		const tx = policyTransactionFromDecoded(decoded as never);
 		const violation = checkPolicy(policyFor(dest), tx, { nowSeconds: NOW });
 		expect(violation?.message).toMatch(/too far in the future/);
+	});
+
+	it('rejects a maxTime that is now or already past', () => {
+		const source = sdk.Keypair.random();
+		const dest = sdk.Keypair.random().publicKey();
+		for (const maxTime of [NOW, NOW - 1]) {
+			const xdr = buildPaymentXdr({ source, destination: dest, amount: '1', maxTime });
+			const decoded = sdk.TransactionBuilder.fromXDR(xdr, PASSPHRASE);
+			const tx = policyTransactionFromDecoded(decoded as never);
+			const violation = checkPolicy(policyFor(dest), tx, { nowSeconds: NOW });
+			expect(violation?.message).toMatch(/has already expired/);
+		}
+		const fresh = buildPaymentXdr({ source, destination: dest, amount: '1', maxTime: NOW + 1 });
+		const freshTx = policyTransactionFromDecoded(
+			sdk.TransactionBuilder.fromXDR(fresh, PASSPHRASE) as never,
+		);
+		expect(checkPolicy(policyFor(dest), freshTx, { nowSeconds: NOW })).toBeUndefined();
 	});
 
 	it('rejects missing Maximum Amounts even if parse omitted them', () => {

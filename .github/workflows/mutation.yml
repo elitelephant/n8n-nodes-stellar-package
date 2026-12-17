@@ -1,0 +1,61 @@
+# Mutation job: removes one guard at a time (test/mutation/spec.json) in a
+# throwaway copy of the package and checks that the fake Horizon suite fails.
+# Fails on a survivor that test/mutation/baseline.json does not accept, and on
+# a spec entry whose text no longer occurs exactly once in its file.
+# Weekly, and by hand (workflow_dispatch) on any ref before a release.
+# No network beyond npm ci; no secrets.
+
+name: Mutation
+
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    name: Mutation job (spec vs baseline)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build (tests import the bundled SDK from dist/)
+        run: npm run build
+
+      - name: Spec entries still apply once
+        run: npm run test:mutation:dry-run
+
+      - name: Run every mutant
+        run: node scripts/mutate.mjs --out mutation-out/results.jsonl
+
+      - name: Compare with accepted survivors
+        run: node scripts/mutsum.mjs --results mutation-out/results.jsonl
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mutation-results-${{ github.run_id }}
+          path: mutation-out/results.jsonl
+          if-no-files-found: warn
+          retention-days: 30

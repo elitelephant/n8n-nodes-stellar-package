@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { StellarTrigger } from '../nodes/StellarTrigger/StellarTrigger.node';
 import { Stellar } from '../nodes/Stellar/Stellar.node';
-import { normalizeHorizonUrl } from '../transport';
+import { HorizonTransport, normalizeHorizonUrl } from '../transport';
 import * as sdk from '@stellar/stellar-sdk/base';
 
 const G_TEST = sdk.Keypair.random().publicKey();
@@ -311,6 +311,29 @@ describe('StellarTrigger.poll', () => {
 		await expect(trigger.poll.call(ctx as never)).rejects.toThrow(
 			/network_passphrase does not match/i,
 		);
+	});
+
+	it('Fetch Test Event never moves the saved cursor, even if the poll returns one', async () => {
+		const spy = vi.spyOn(HorizonTransport.prototype, 'pollPayments').mockResolvedValue({
+			records: [{ paging_token: '777', type: 'payment', to: G_TEST, amount: '1' }],
+			nextCursor: '777',
+		} as never);
+		try {
+			const httpRequest = vi.fn(withNetworkRoot(TESTNET_PASSPHRASE, async () => ({})));
+			const ctx = makePollCtx({
+				mode: 'manual',
+				accountId: G_TEST,
+				horizonUrl: 'https://horizon-testnet.stellar.org',
+				networkPassphrase: TESTNET_PASSPHRASE,
+				httpRequest: httpRequest as never,
+			});
+			const out = await new StellarTrigger().poll.call(ctx as never);
+			expect(out?.[0]).toHaveLength(1);
+			const staticData = ctx.getWorkflowStaticData() as Record<string, unknown>;
+			expect(staticData.paymentCursor).toBeUndefined();
+		} finally {
+			spy.mockRestore();
+		}
 	});
 
 	it('node description stays distinct from Stellar read/build node (42)', () => {

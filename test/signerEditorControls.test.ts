@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { fakeHorizonHttp } from './helpers/fakeHorizon';
+import { postCount, signerContext } from './helpers/signerContext';
 import {
 	checkPolicy,
 	policyTransactionFromDecoded,
@@ -277,6 +278,29 @@ describe('Strict Submit to Horizon parse', () => {
 		expect(parseSubmitToHorizonFlag(false, node, 0)).toBe(false);
 		expect(parseSubmitToHorizonFlag(true, node, 0)).toBe(true);
 		expect(() => parseSubmitToHorizonFlag('maybe', node, 0)).toThrow(/true or false/);
+	});
+
+	it('an unset Submit to Horizon flag means do not submit', async () => {
+		const node = { name: 'Stellar Signer' } as never;
+		expect(parseSubmitToHorizonFlag(undefined, node, 0)).toBe(false);
+		expect(parseSubmitToHorizonFlag(null, node, 0)).toBe(false);
+
+		const source = sdk.Keypair.random();
+		const dest = sdk.Keypair.random().publicKey();
+		const { xdr } = buildPayment({ source, destination: dest, amount: '1' });
+		const httpRequest = fakeHorizonHttp({ passphrase: PASSPHRASE, accountId: dest });
+		const ctx = signerContext({
+			operation: 'sign',
+			wallet: walletFor(source, dest),
+			items: [{ xdr }],
+			httpRequest,
+			parameters: { submit: undefined },
+		});
+		const out = await new StellarSigner().execute.call(ctx as never);
+		const json = out[0][0].json as Record<string, unknown>;
+		expect(json.signedXdr).toBeTruthy();
+		expect(json.submitted).toBe(false);
+		expect(postCount(httpRequest)).toBe(0);
 	});
 
 	it('Sign with submit="false" does not POST /transactions', async () => {

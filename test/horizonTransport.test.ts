@@ -1372,3 +1372,206 @@ describe('lint-safe request errors', () => {
 		expect(HorizonTransportError).toBeTruthy();
 	});
 });
+
+describe('guards that decide a payment outcome', () => {
+	function checkPaidTransport(records: Record<string, unknown>[]) {
+		const httpRequest = makeHttpMock(async () => ({ _embedded: { records } }));
+		return new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+	}
+
+	function inboundPayment(overrides: Record<string, unknown> = {}) {
+		return {
+			id: '101',
+			paging_token: '101',
+			type: 'payment',
+			from: G_SEND,
+			to: G_TEST,
+			asset_type: 'native',
+			amount: '5.0000000',
+			transaction_successful: true,
+			transaction_hash: 'ab'.repeat(32),
+			created_at: new Date().toISOString(),
+			...overrides,
+		};
+	}
+
+	it('Check Paid matches the exact amount only, not a larger payment', async () => {
+		const exact = await checkPaidTransport([inboundPayment()]).checkPaid({
+			accountId: G_TEST,
+			amount: '5',
+			assetCode: 'XLM',
+		});
+		expect(exact.paid).toBe(true);
+
+		const overpaid = await checkPaidTransport([inboundPayment({ amount: '7.0000000' })]).checkPaid({
+			accountId: G_TEST,
+			amount: '5',
+			assetCode: 'XLM',
+		});
+		expect(overpaid.paid).toBe(false);
+	});
+
+	it('Check Paid ignores a payment from a failed transaction', async () => {
+		const result = await checkPaidTransport([
+			inboundPayment({ transaction_successful: false }),
+		]).checkPaid({ accountId: G_TEST, amount: '5', assetCode: 'XLM' });
+		expect(result.paid).toBe(false);
+	});
+
+	it('memo id 0 does not satisfy a destination that requires a memo', async () => {
+		const source = sdk.Keypair.random();
+		const destination = sdk.Keypair.random().publicKey();
+		const tx = new sdk.TransactionBuilder(new sdk.Account(source.publicKey(), '1'), {
+			fee: '100',
+			networkPassphrase: sdk.Networks.TESTNET,
+			timebounds: { minTime: 1, maxTime: 2000000000 },
+		})
+			.addOperation(
+				sdk.Operation.payment({ destination, asset: sdk.Asset.native(), amount: '1' }),
+			)
+			.addMemo(sdk.Memo.id('0'))
+			.build();
+		tx.sign(source);
+		const xdr = tx.toXDR();
+		expect(extractMemoCheckFromXdr(xdr, sdk.Networks.TESTNET).hasMemo).toBe(false);
+
+		let posts = 0;
+		const httpRequest = makeHttpMock(async (opts) => {
+			const url = String(opts.url);
+			if (opts.method === 'POST') {
+				posts += 1;
+				return { statusCode: 200, body: { successful: true, hash: 'x' }, headers: {} };
+			}
+			if (url.endsWith('stellar.org/') || url.endsWith('stellar.org')) {
+				return { network_passphrase: sdk.Networks.TESTNET };
+			}
+			if (url.includes(`/accounts/${destination}`)) {
+				return { data: { 'config.memo_required': 'MQ==' }, data_attr: {} };
+			}
+			throw new Error(`unexpected url ${url}`);
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		await expect(
+			transport.submitAndResolve(xdr, { networkPassphrase: sdk.Networks.TESTNET }),
+		).rejects.toBeInstanceOf(MemoRequiredError);
+		expect(posts).toBe(0);
+	});
+
+	it('a 200 success whose hash belongs to another transaction never settles as success', async () => {
+		const { xdr, passphrase } = buildPaymentXdr({ withMemo: true });
+		const foreignHash = 'cd'.repeat(32);
+		const httpRequest = makeHttpMock(async (opts) => {
+			const url = String(opts.url);
+			if (url.endsWith('stellar.org/') || url.endsWith('stellar.org')) {
+				return { network_passphrase: passphrase };
+			}
+			if (url.endsWith('/transactions') && opts.method === 'POST') {
+				return {
+					statusCode: 200,
+					body: { successful: true, hash: foreignHash, ledger: 3 },
+					headers: {},
+				};
+			}
+			if (url.includes('/transactions/') && opts.method !== 'POST') {
+				return { statusCode: 404, body: { status: 404 }, headers: {} };
+			}
+			throw new Error(`unexpected url ${url}`);
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+			lookupAttempts: 1,
+			lookupDelayMs: 0,
+		});
+		const outcome = await transport
+			.submitAndResolve(xdr, { networkPassphrase: passphrase, skipMemoRequiredCheck: true })
+			.then(
+				(result) => ({ result }),
+				(error: unknown) => ({ error }),
+			);
+		if ('result' in outcome) {
+			expect(outcome.result.settled).not.toBe(true);
+			expect(outcome.result.submit.kind).not.toBe('success');
+		} else {
+			expect(outcome.error).toBeInstanceOf(Error);
+		}
+	});
+
+	it('a payment already on ledger is reported as a duplicate and not posted again', async () => {
+		const { xdr, hash, passphrase } = buildPaymentXdr({ withMemo: true });
+		let posts = 0;
+		const httpRequest = makeHttpMock(async (opts) => {
+			const url = String(opts.url);
+			if (url.endsWith('stellar.org/') || url.endsWith('stellar.org')) {
+				return { network_passphrase: passphrase };
+			}
+			if (url.endsWith('/transactions') && opts.method === 'POST') {
+				posts += 1;
+				return {
+					statusCode: 400,
+					body: {
+						title: 'Transaction Failed',
+						extras: { result_codes: { transaction: 'tx_bad_seq' } },
+					},
+					headers: {},
+				};
+			}
+			if (url.includes(`/transactions/${hash}`)) {
+				return {
+					statusCode: 200,
+					body: { successful: true, hash, ledger: 9 },
+					headers: {},
+				};
+			}
+			throw new Error(`unexpected url ${url}`);
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+			lookupAttempts: 1,
+			lookupDelayMs: 0,
+		});
+		const result = await transport.submitAndResolve(xdr, {
+			networkPassphrase: passphrase,
+			skipMemoRequiredCheck: true,
+		});
+		expect(posts).toBe(0);
+		expect(result.submit.kind).toBe('duplicate');
+		expect(result.alreadyOnLedger).toBe(true);
+		expect(result.settled).toBe(false);
+	});
+
+	it('polling three full pages advances the cursor and returns each payment once', async () => {
+		const all = Array.from({ length: 6 }, (_, n) => ({
+			paging_token: String(1000 + n),
+			type: 'payment',
+			to: G_TEST,
+			amount: String(n + 1),
+		}));
+		const cursorsSeen: string[] = [];
+		const httpRequest = makeHttpMock(async (opts) => {
+			const qs = (opts.qs ?? {}) as Record<string, unknown>;
+			const cursor = String(qs.cursor ?? '0');
+			cursorsSeen.push(cursor);
+			const start = all.findIndex((r) => BigInt(r.paging_token) > BigInt(cursor));
+			const records = start === -1 ? [] : all.slice(start, start + 2);
+			return { _embedded: { records } };
+		});
+		const transport = new HorizonTransport({
+			httpRequest: httpRequest as never,
+			horizonUrl: 'https://horizon-testnet.stellar.org',
+		});
+		const polled = await transport.pollPayments(G_TEST, '999', 2, { maxPages: 3 });
+		const tokens = polled.records.map((r) => String(r.paging_token));
+		expect(tokens).toEqual(['1000', '1001', '1002', '1003', '1004', '1005']);
+		expect(new Set(tokens).size).toBe(tokens.length);
+		expect(polled.nextCursor).toBe('1005');
+		expect(cursorsSeen).toEqual(['999', '1001', '1003']);
+	});
+});
