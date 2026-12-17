@@ -36,7 +36,7 @@
     "check:scripts": "node --test \"scripts/checks/*.test.mjs\"",
     "scan": "scan-community-package . --output scanner-result.json",
     "prepublishOnly": "npm run build && npm run check:controls",
-    "ci": "npm run lint && npm run lint:n8n && npm run build && npm run check:xdr && npm run check:controls && npm test && npm run test:dist && npm run check:scripts && npm run scan"
+    "ci": "npm run build && npm run lint && npm run lint:n8n && npm run check:xdr && npm run check:controls && npm test && npm run test:dist && npm run check:scripts && npm run scan"
   },
   "files": [
     "dist",

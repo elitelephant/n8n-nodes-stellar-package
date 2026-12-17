@@ -8,7 +8,7 @@
 # bind this repo.
 #
 # Two jobs so devDependencies never run next to the publish credential:
-# - build: owner gate, full gate (`npm run ci`: lint → n8n-node lint → build → xdr → controls →
+# - build: owner gate, full gate (`npm run ci`: build → lint → n8n-node lint → xdr → controls →
 #   test → test:dist → check:scripts → scan), npm pack. No id-token. Uploads the
 #   tarball and its sha256.
 # - publish: id-token only here. No checkout, no npm ci, no cache. Checks the
@@ -94,7 +94,7 @@ jobs:
       - name: Install
         run: npm ci
 
-      # Same gate as CI and the README: lint (eslint and n8n-node lint), build, XDR parity, package
+      # Same gate as CI and the README: build, lint (eslint and n8n-node lint), XDR parity, package
       # controls, the suite on source and on dist/, scripts checks, scanner.
       - name: Gate (npm run ci)
         run: npm run ci

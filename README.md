@@ -81,7 +81,7 @@ Network calls today go to **Horizon** through one transport on n8n’s `httpRequ
 - `@stellar/stellar-sdk/base` **17.5.0** is bundled at build time (esbuild + `globalThis` shim; see `COMPLIANCE.md` / `THIRD_PARTY_NOTICES.md`). Deviation from the SOW (Deliverable 1 pins the bundled SDK at 17.1.0): this package bundles 17.5.0. Pending SDF; to be raised with SDF when the evidence is sent. Reason and status: `COMPLIANCE.md`.
 - `n8n.strict` is **`true`**; package ESLint is the exact `@n8n/node-cli` default (Cloud eligibility).
 - Network I/O goes through n8n’s `httpRequest` (`HorizonTransport`), not the SDK Horizon client and not `setTimeout` / `setInterval` in package source.
-- CI: `.github/workflows/ci.yml` runs `npm run ci` (lint → n8n-node lint → build → XDR parity → package controls → test → test:dist → check:scripts → community scanner, both passes). The result is in the CI run linked at the release tag.
+- CI: `.github/workflows/ci.yml` runs `npm run ci` (build → lint → n8n-node lint → XDR parity → package controls → test → test:dist → check:scripts → community scanner, both passes). The result is in the CI run linked at the release tag.
 
 ## Check Paid
 
