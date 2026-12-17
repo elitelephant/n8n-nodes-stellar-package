@@ -42,7 +42,7 @@ export const MAX_SIGN_TIME_WINDOW_SECONDS = 3600;
 /** Refuse Sign when minTime is further ahead than this slack (clock / griefing). */
 export const MIN_TIME_FUTURE_SLACK_SECONDS = MIN_TIME_SLACK_SECONDS;
 
-/** Build sets minTime to now minus this slack (mitigates tx_too_early). */
+/** Build sets minTime at least this slack before now (mitigates tx_too_early). */
 export const BUILD_MIN_TIME_SLACK_SECONDS = MIN_TIME_SLACK_SECONDS;
 
 /**
@@ -338,7 +338,7 @@ function checkTimeBounds(
 		if (minTime > minAllowed) {
 			return {
 				message: 'The transaction minTime is too far in the future',
-				description: `minTime must not be more than ${MIN_TIME_FUTURE_SLACK_SECONDS} seconds ahead of now (otherwise the envelope cannot be submitted yet). ${NOT_SIGNED} Rebuild with a nearer minTime (Build uses now minus ${BUILD_MIN_TIME_SLACK_SECONDS} seconds).`,
+				description: `minTime must not be more than ${MIN_TIME_FUTURE_SLACK_SECONDS} seconds ahead of now (otherwise the envelope cannot be submitted yet). ${NOT_SIGNED} Rebuild with a nearer minTime (Build sets minTime at least ${BUILD_MIN_TIME_SLACK_SECONDS} seconds before now).`,
 			};
 		}
 	}

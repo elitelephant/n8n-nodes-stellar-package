@@ -194,6 +194,42 @@ function toPolicyTx(parsed: ReturnType<typeof TransactionBuilder.fromXDR>): Poli
 }
 
 /**
+ * Hash of an unsigned envelope (signatures do not change it), or undefined when
+ * the text is not an envelope for this network passphrase. Keys the per-envelope
+ * debit record, so a second Sign of the same envelope is not debited twice.
+ */
+export function unsignedEnvelopeHash(unsignedXdr: unknown, networkPassphrase: string): string | undefined {
+	const xdrText = typeof unsignedXdr === 'string' ? unsignedXdr.trim() : '';
+	if (xdrText === '') return undefined;
+	try {
+		const decoded = TransactionBuilder.fromXDR(xdrText, networkPassphrase);
+		return Buffer.from(decoded.hash()).toString('hex');
+	} catch {
+		return undefined;
+	}
+}
+
+/**
+ * The account whose sequence number an envelope uses (the inner transaction's
+ * source for a fee-bump), or undefined when the text is not an envelope for this
+ * network passphrase.
+ */
+export function envelopeSequenceSource(xdr: unknown, networkPassphrase: string): string | undefined {
+	const xdrText = typeof xdr === 'string' ? xdr.trim() : '';
+	if (xdrText === '') return undefined;
+	try {
+		const decoded = TransactionBuilder.fromXDR(xdrText, networkPassphrase) as {
+			source?: string;
+			innerTransaction?: { source?: string };
+		};
+		const source = decoded.innerTransaction?.source ?? decoded.source;
+		return typeof source === 'string' && source !== '' ? source : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/**
  * Decode XDR and run policy with commitSpend:false (no spentByAsset mutation).
  * Does not load Keypair and does not sign.
  */

@@ -32,9 +32,18 @@
  * Values are stroops as decimal strings in the flow context (bigint is not
  * JSON-safe). Debits happen only after a valid sign; callers reload before each
  * commit so parallel branches cannot both spend the same remainder.
+ *
+ * Same envelope twice. Each debit is also recorded by the hash of the envelope
+ * it paid for, in the same two places. One envelope (one source, one sequence
+ * number) can be applied at most once, so a second Sign of the same envelope in
+ * the same run (Retry On Fail, an Agent calling again) is checked without its
+ * earlier debit and is not debited again.
  */
 
 export const EXECUTION_SPEND_KEY_PREFIX = 'stellarSpendByAsset:';
+
+/** Flow key prefix of the per-envelope debits (same wallet scope as the spend). */
+export const EXECUTION_DEBITS_KEY_PREFIX = 'stellarDebitByEnvelope:';
 
 /** Entries not read or written for this long are dropped (24 hours). */
 export const SHARED_SPEND_IDLE_MS = 24 * 60 * 60 * 1000;
@@ -46,7 +55,12 @@ export type FlowContextBag = Record<string, unknown>;
 
 type CredentialRef = { id?: string | null; name?: string };
 
-type SharedEntry = { spent: Map<string, bigint>; touchedAt: number };
+type SharedEntry = {
+	spent: Map<string, bigint>;
+	/** Envelope hash → stroops debited for it, per asset. */
+	debits: Map<string, Map<string, bigint>>;
+	touchedAt: number;
+};
 
 /** rootExecutionId → wallet scope key → entry. */
 const sharedRecord = new Map<string, Map<string, SharedEntry>>();
@@ -199,7 +213,7 @@ export function reserveSharedSpend(rootExecutionId: string, walletKey: string): 
 		wallets = new Map();
 		sharedRecord.set(rootExecutionId, wallets);
 	}
-	wallets.set(walletKey, { spent: new Map(), touchedAt: now });
+	wallets.set(walletKey, { spent: new Map(), debits: new Map(), touchedAt: now });
 	entryCount += 1;
 	return true;
 }
@@ -251,6 +265,10 @@ export type ExecutionSpend = {
 	 * False when the host gives no execution context: each execution keeps its own.
 	 */
 	sharedWithCallers: boolean;
+	/** Stroops per asset already debited in this run for this envelope hash, if any. */
+	debitedFor: (envelopeHash: string) => Map<string, bigint> | undefined;
+	/** Record what one envelope's sign debited (call after `persist`). */
+	recordDebit: (envelopeHash: string, amounts: Map<string, bigint>) => void;
 };
 
 function readParentExecutionId(host: SpendHost): { visible: boolean; parent?: string } {
@@ -346,8 +364,69 @@ export function openExecutionSpend(
 		if (entry === undefined) return;
 		entry.spent = maxPerAsset(entry.spent, spentByAsset);
 	};
+	const debitsKey = walletKey.replace(EXECUTION_SPEND_KEY_PREFIX, EXECUTION_DEBITS_KEY_PREFIX);
+	const debitedFor = (envelopeHash: string): Map<string, bigint> | undefined => {
+		const hash = envelopeHash.toLowerCase();
+		const shared =
+			rootId !== undefined ? liveEntry(rootId, walletKey, Date.now())?.debits.get(hash) : undefined;
+		const bag = flow[debitsKey];
+		const own =
+			bag !== null && typeof bag === 'object' && !Array.isArray(bag)
+				? loadExecutionSpend(bag as FlowContextBag, hash)
+				: undefined;
+		const found = maxPerAsset(shared, own);
+		return found.size > 0 ? found : undefined;
+	};
+	const recordDebit = (envelopeHash: string, amounts: Map<string, bigint>): void => {
+		const hash = envelopeHash.toLowerCase();
+		const positive = new Map([...amounts].filter(([, value]) => value > BigInt(0)));
+		if (positive.size === 0) return;
+		const current = flow[debitsKey];
+		const bag: FlowContextBag =
+			current !== null && typeof current === 'object' && !Array.isArray(current)
+				? (current as FlowContextBag)
+				: {};
+		saveExecutionSpend(bag, hash, positive);
+		flow[debitsKey] = bag;
+		if (rootId === undefined) return;
+		const entry = liveEntry(rootId, walletKey, Date.now());
+		if (entry !== undefined) entry.debits.set(hash, maxPerAsset(entry.debits.get(hash), positive));
+	};
 	reload();
-	return { spentByAsset, reload, persist, sharedWithCallers: rootId !== undefined };
+	return {
+		spentByAsset,
+		reload,
+		persist,
+		sharedWithCallers: rootId !== undefined,
+		debitedFor,
+		recordDebit,
+	};
+}
+
+/** `spent` minus one earlier debit, per asset, never below zero (a copy). */
+export function spendWithoutDebit(
+	spent: Map<string, bigint>,
+	debit: Map<string, bigint>,
+): Map<string, bigint> {
+	const out = new Map(spent);
+	for (const [asset, value] of debit) {
+		const current = out.get(asset) ?? BigInt(0);
+		out.set(asset, current > value ? current - value : BigInt(0));
+	}
+	return out;
+}
+
+/** What a commit added to `after` compared with `before`, per asset. */
+export function spendAdded(
+	before: Map<string, bigint>,
+	after: Map<string, bigint>,
+): Map<string, bigint> {
+	const out = new Map<string, bigint>();
+	for (const [asset, value] of after) {
+		const added = value - (before.get(asset) ?? BigInt(0));
+		if (added > BigInt(0)) out.set(asset, added);
+	}
+	return out;
 }
 
 /**

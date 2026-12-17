@@ -8,7 +8,11 @@ import {
 	type StellarAccount,
 	type StellarAsset,
 } from '../bundled/stellarBase';
-import { buildUniquenessSaltSeconds, SIGNER_MAX_WINDOW_SECONDS } from './batchTiming';
+import {
+	buildMinTimeSpreadSeconds,
+	buildUniquenessSaltSeconds,
+	SIGNER_MAX_WINDOW_SECONDS,
+} from './batchTiming';
 import {
 	DEFAULT_WALLET_MAX_FEE_STROOPS,
 	MIN_FEE_STROOPS,
@@ -357,9 +361,11 @@ export async function buildPayment(
 	// Salt is hash entropy only — not payment idempotency (F08/F09). Time Limit 3600
 	// ⇒ saltMax 0 ⇒ deterministic maxTime class.
 	const uniquenessSalt = buildUniquenessSaltSeconds(timeLimit);
-	// minTime = now - slack so minor clock skew does not yield tx_too_early.
+	// minTime = now - slack so minor clock skew does not yield tx_too_early, moved back
+	// further by a random spread (up to about 12 days) so same-second Builds of one
+	// payment almost never share a hash, also at Time Limit 3600 where the salt is 0.
 	const timebounds = transport.makeTimeBounds(
-		now - MIN_TIME_SLACK_SECONDS,
+		now - MIN_TIME_SLACK_SECONDS - buildMinTimeSpreadSeconds(),
 		now + timeLimit + uniquenessSalt,
 	);
 

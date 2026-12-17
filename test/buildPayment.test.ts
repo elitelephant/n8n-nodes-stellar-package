@@ -425,7 +425,7 @@ describe('buildPayment matrix (fake Horizon)', () => {
 		).rejects.toMatchObject({ kind: 'network_mismatch' });
 	});
 
-	it('emits minTime strictly before now (Build slack)', async () => {
+	it('emits minTime at least one second before now (upper bound only; Build moves it back by a random spread)', async () => {
 		const before = Math.floor(Date.now() / 1000);
 		const httpRequest = fakeHorizon((path) => {
 			if (path === `accounts/${SOURCE}`) {
@@ -458,8 +458,8 @@ describe('buildPayment matrix (fake Horizon)', () => {
 		) as { timeBounds?: { minTime?: string; maxTime?: string } };
 		const minTime = Number(decoded.timeBounds?.minTime ?? 0);
 		expect(minTime).toBeLessThan(before);
-		expect(minTime).toBeGreaterThanOrEqual(before - 60 - 1);
 		expect(minTime).toBeLessThanOrEqual(after - 60 + 1);
+		expect(minTime).toBeGreaterThan(0);
 	});
 
 	it('caps empty Fee at Wallet Maximum Fee default when p50 is high (N2B)', async () => {

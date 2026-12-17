@@ -56,6 +56,21 @@ export function buildUniquenessSaltSeconds(timeLimitSeconds: number): number {
 	return Math.floor(Math.random() * (saltMax + 1));
 }
 
+/**
+ * Build also moves minTime back by a random 0 … this many seconds (2^20 s, about
+ * 12 days), on top of the clock slack, so two Builds of the same payment in the
+ * same second almost never share a hash (at Time Limit 3600 the maxTime salt
+ * is 0). Sign refuses only a minTime too far in the future; an earlier minTime
+ * never makes a payment invalid. Still entropy, not idempotency: a Stellar
+ * envelope has no free nonce field.
+ */
+export const BUILD_MIN_TIME_SPREAD_SECONDS = 2 ** 20;
+
+/** Random minTime spread in [0, {@link BUILD_MIN_TIME_SPREAD_SECONDS}) (no Node globals). */
+export function buildMinTimeSpreadSeconds(): number {
+	return Math.floor(Math.random() * BUILD_MIN_TIME_SPREAD_SECONDS);
+}
+
 /** @deprecated Prefer {@link buildUniquenessSaltSeconds}(timeLimitSeconds). */
 export function buildUniquenessSaltSecondsForTimeLimit(timeLimitSeconds: number): number {
 	return buildUniquenessSaltSeconds(timeLimitSeconds);

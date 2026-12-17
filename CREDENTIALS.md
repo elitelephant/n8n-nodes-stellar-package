@@ -41,7 +41,7 @@ Sign requires all three before any use of the secret:
 
 Illegible policy text fails closed (not treated as “no limit”). Prefer static credential fields; expressions that resolve policy values are an expression risk — the node enforces whatever the expression resolves to.
 
-Sign also requires the envelope’s transaction source and each operation source (when set) to be the wallet’s G-address. Build pins Horizon’s network passphrase and sets `minTime` about 60 seconds before now; Sign refuses envelopes whose `minTime` is more than 60 seconds ahead of now.
+Sign also requires the envelope’s transaction source and each operation source (when set) to be the wallet’s G-address. Build pins Horizon’s network passphrase and sets `minTime` at least 60 seconds before now (moved back by a further random amount); Sign refuses envelopes whose `minTime` is more than 60 seconds ahead of now.
 
 ## Must not appear in outputs
 

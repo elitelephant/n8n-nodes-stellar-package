@@ -39,8 +39,9 @@ function buildPayment(opts: {
 	amount: string;
 	memo?: ReturnType<typeof sdk.Memo.text>;
 	maxTime?: number;
+	sequence?: string;
 }): { xdr: string; hash: string } {
-	const account = new sdk.Account(opts.source.publicKey(), '10');
+	const account = new sdk.Account(opts.source.publicKey(), opts.sequence ?? '10');
 	let builder = new sdk.TransactionBuilder(account, {
 		fee: '100',
 		networkPassphrase: PASSPHRASE,
@@ -206,8 +207,9 @@ describe('Signer policy control regressions', () => {
 	it('multi-item Sign accumulates Maximum Amounts across the run', async () => {
 		const source = sdk.Keypair.random();
 		const dest = sdk.Keypair.random().publicKey();
+		// Two different envelopes: a second Sign of the same envelope is not debited twice.
 		const a = buildPayment({ source, destination: dest, amount: '6' });
-		const b = buildPayment({ source, destination: dest, amount: '6' });
+		const b = buildPayment({ source, destination: dest, amount: '6', sequence: '11' });
 		const httpRequest = fakeHorizonHttp({
 			passphrase: PASSPHRASE,
 			accountId: dest,

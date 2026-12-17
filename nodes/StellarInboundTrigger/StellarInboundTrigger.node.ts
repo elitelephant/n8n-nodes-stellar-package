@@ -195,7 +195,9 @@ export class StellarInboundTrigger implements INodeType {
 		if (result.records.length === 0) return null;
 		return [
 			result.records.map((row, index) => ({
-				json: row as INodeExecutionData['json'],
+				// A manual run (Fetch Test Event, a manual test) returns a real past
+				// payment: mark it so a workflow can branch before any paying step.
+				json: (isManual ? { ...row, testEvent: true } : row) as INodeExecutionData['json'],
 				pairedItem: { item: index },
 			})),
 		];

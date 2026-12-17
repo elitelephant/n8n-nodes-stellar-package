@@ -303,6 +303,8 @@ describe('execution-scoped Maximum Amounts across Sign executes', () => {
 		const source = sdk.Keypair.random();
 		const dest = sdk.Keypair.random().publicKey();
 		const payment = buildPayment({ source, destination: dest, amount: '0.8', sequence: '51' });
+		// A different envelope: the same envelope signed again is not debited twice.
+		const other = buildPayment({ source, destination: dest, amount: '0.8', sequence: '52' });
 		const flowContext: Record<string, unknown> = {};
 		const httpRequest = fakeHorizonHttp({ passphrase: PASSPHRASE, accountId: dest });
 		const wallet = walletFor(source, dest, '1');
@@ -322,7 +324,7 @@ describe('execution-scoped Maximum Amounts across Sign executes', () => {
 		const outB = await node.execute.call(
 			createSignCtx({
 				wallet,
-				items: [{ xdr: payment.xdr }],
+				items: [{ xdr: other.xdr }],
 				httpRequest,
 				flowContext,
 				credentialId: 'cred-b',

@@ -40,12 +40,17 @@ import {
 import {
 	openExecutionSpend,
 	SEPARATE_BUDGET_NOTE,
+	spendAdded,
+	spendWithoutDebit,
+	type ExecutionSpend,
 	type SpendHost,
 } from './executionSpend';
 import {
 	commitAndSign,
 	dryCheckWithinPolicy,
+	envelopeSequenceSource,
 	publicKeyFromSecretSeed,
+	unsignedEnvelopeHash,
 } from './signWithinPolicy';
 import { isToolExecutionSignal } from './toolSignal';
 
@@ -301,11 +306,55 @@ export function parseSubmitToHorizonFlag(
 	);
 }
 
-/** Append already-submitted hashes so Stop-mode throws do not hide paid items. */
+const ALREADY_SUBMITTED = 'earlier item(s) in this run were already submitted';
+
+/** Append already-submitted hashes so Stop-mode throws do not hide paid items (once). */
 function withAlreadySubmittedContext(message: string, paidHashes: string[]): string {
-	if (paidHashes.length === 0) return message;
+	if (paidHashes.length === 0 || message.includes(ALREADY_SUBMITTED)) return message;
 	const n = paidHashes.length;
-	return `${message} ${n} earlier item(s) in this run were already submitted — hashes: ${paidHashes.join(', ')}. Do not rebuild or re-run those payments.`;
+	// Upstream texts such as "Service Unavailable" carry no full stop of their own.
+	const lead = /[.!?]\s*$/.test(message) ? message.trimEnd() : `${message.trimEnd()}.`;
+	return `${lead} ${n} ${ALREADY_SUBMITTED} — hashes: ${paidHashes.join(', ')}. Do not rebuild or re-run those payments.`;
+}
+
+/**
+ * Text for the later items of a batch after an item that would submit ended
+ * without using its sequence number (refused, rejected and not on the ledger,
+ * answered 429/403/415, tx_bad_seq, tx_too_late, or an error before its submit).
+ */
+function batchAbortMessage(firstUnpaidIndex: number): string {
+	return `Batch aborted: the item at 0-based index ${firstUnpaidIndex} was not paid and did not use its sequence number, so the later envelopes of this batch can no longer be applied. This item was not signed or submitted, and nothing was paid for it. The first unpaid item is 0-based index ${firstUnpaidIndex}: rebuild the items from that index on, then sign again.`;
+}
+
+/** Submit: the same rule, for later envelopes from the same source account only. */
+function submitBatchAbortMessage(firstUnpaidIndex: number): string {
+	return `Batch aborted for this source account: the envelope at 0-based index ${firstUnpaidIndex} from the same account was not paid and did not use its sequence number, so this later envelope from that account can no longer be applied. It was not submitted, and nothing was paid for it. The first unpaid envelope of that account is 0-based index ${firstUnpaidIndex}: rebuild its envelopes from that index on, then sign and submit again.`;
+}
+
+/**
+ * Add the hashes already paid in this run to an error that stops the run, keeping
+ * its class (NodeApiError or NodeOperationError), its body and its item index.
+ * Any other error (for example an expression error) becomes a NodeOperationError.
+ */
+function stopErrorWithPaidHashes(
+	node: INode,
+	error: unknown,
+	itemIndex: number,
+	paidHashes: string[],
+): Error {
+	if (error instanceof NodeApiError || error instanceof NodeOperationError) {
+		error.message = withAlreadySubmittedContext(error.message, paidHashes);
+		if (error.context.itemIndex === undefined) error.context.itemIndex = itemIndex;
+		return error;
+	}
+	const message = withAlreadySubmittedContext(
+		error instanceof Error ? error.message : String(error),
+		paidHashes,
+	);
+	return new NodeOperationError(node, error instanceof Error ? error : message, {
+		itemIndex,
+		message,
+	});
 }
 
 /** Hint when a refused item left a sequence hole for later envelopes in the same batch. */
@@ -371,13 +420,21 @@ function uncertainSubmitMessage(
  * Definitive text when the ledger lookup found this transaction as failed: the
  * payment did not happen; the fee was charged and the sequence number was used.
  */
-function failedOnLedgerMessage(lead: string, hash: string, lookup?: LookupByHashResult): string {
+function failedOnLedgerMessage(
+	lead: string,
+	hash: string,
+	lookup?: LookupByHashResult,
+	submitBody?: unknown,
+): string {
 	const fee = lookup?.transaction?.fee_charged;
 	const feeText =
 		fee !== undefined && fee !== null && String(fee).trim() !== ''
 			? ` (fee_charged ${String(fee)} stroops)`
 			: '';
-	return `${lead}: hash ${hash} is on the ledger as failed. The payment did not happen; only the network fee was charged${feeText} and this envelope's sequence number is used.`;
+	// A reject found on the ledger keeps Horizon's result codes (for example op_underfunded).
+	const codes = submitBody !== undefined ? formatResultCodes(submitBody) : '';
+	const codesText = codes ? ` (${codes})` : '';
+	return `${lead}: hash ${hash} is on the ledger as failed${codesText}. The payment did not happen; only the network fee was charged${feeText} and this envelope's sequence number is used.`;
 }
 
 function remainingSubmitWindowSeconds(maxTimeRaw: string | number | undefined | null): number | undefined {
@@ -425,6 +482,8 @@ type SignSetup = {
 	persistSpend: () => void;
 	/** False when sub-workflows cannot share the budget on this host (refusals say so). */
 	budgetShared: boolean;
+	debitedFor: ExecutionSpend['debitedFor'];
+	recordDebit: ExecutionSpend['recordDebit'];
 };
 
 /**
@@ -475,8 +534,20 @@ async function prepareSign(
 		reloadSpend: spend.reload,
 		persistSpend: spend.persist,
 		budgetShared: spend.sharedWithCallers,
+		debitedFor: spend.debitedFor,
+		recordDebit: spend.recordDebit,
 	};
 }
+
+/** What the loop-level catch needs to know about the item that failed. */
+type SignTurn = {
+	/** This item would submit (Sign and Submit, or the toggle on). */
+	willSubmit: boolean;
+	/** Set just before the submit call: from then on the POST may have been sent. */
+	postAttempted: boolean;
+	/** The success item once its payment is on the ledger (submitted and settled). */
+	paid?: Record<string, unknown>;
+};
 
 async function runSign(
 	this: IExecuteFunctions,
@@ -484,8 +555,18 @@ async function runSign(
 	opts: { forceSubmit: boolean },
 	setup: SignSetup,
 ): Promise<INodeExecutionData[][]> {
-	const { asTool, wallet, guarded, secretKey, spentByAsset, reloadSpend, persistSpend, budgetShared } =
-		setup;
+	const {
+		asTool,
+		wallet,
+		guarded,
+		secretKey,
+		spentByAsset,
+		reloadSpend,
+		persistSpend,
+		budgetShared,
+		debitedFor,
+		recordDebit,
+	} = setup;
 	/** Amount refusals say when sub-workflows cannot share the budget on this host. */
 	const scopeNote = (violation: { description: string; amountCap?: true }): string =>
 		violation.amountCap && !budgetShared
@@ -496,60 +577,49 @@ async function runSign(
 	/** 0-based indexes refused by policy/decode (sequence-gap context). */
 	const refusedIndexes: number[] = [];
 	/**
-	 * After a refuse (or seq-gap reject) while submitting, later pre-built envelopes are
-	 * invalid — abort without sign/submit (finding 7).
+	 * After an item that would submit ends without using its sequence number, later
+	 * pre-built envelopes are invalid: abort them without sign/submit.
 	 */
 	let abortRestMessage: string | undefined;
+	/** Some item of this batch would submit (decides the abort when an item's own toggle is unreadable). */
+	let submitIntentSeen = false;
 
 	const returnData: INodeExecutionData[] = [];
-
-	const stopMessage = (message: string): string =>
-		withAlreadySubmittedContext(message, paidHashes);
 
 	const markAbortRestAfterRefuse = (refusedIndex: number, willSubmit: boolean): void => {
 		if (!willSubmit || abortRestMessage) return;
 		if (refusedIndex >= items.length - 1) return;
-		abortRestMessage = withSeqGapContext(
-			`Batch aborted after refused item (0-based index ${refusedIndex}): later envelopes were not signed or submitted.`,
-			[...refusedIndexes],
-		);
+		abortRestMessage = batchAbortMessage(refusedIndex);
 	};
 
-	for (let i = 0; i < items.length; i++) {
-		if (abortRestMessage) {
-			const message = stopMessage(abortRestMessage);
-			if (this.continueOnFail()) {
-				const failed = continueFailErrorJson(message, {
-					refused: true,
-					asTool,
-					kind: 'batch_aborted_seq_gap',
-					submitted: false,
-				});
-				hideSecretsInItem(failed as Record<string, unknown>, secretKey);
-				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
-				continue;
-			}
-			throw new NodeOperationError(this.getNode(), message, { itemIndex: i });
-		}
+	/** Continue On Fail: one error item for this input item. */
+	const pushRefused = (i: number, message: string, extra: Record<string, unknown> = {}): void => {
+		const failed = continueFailErrorJson(message, { refused: true, asTool, ...extra });
+		hideSecretsInItem(failed as Record<string, unknown>, secretKey);
+		returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
+	};
 
+	/**
+	 * One item. Under Continue On Fail every expected failure becomes an error item
+	 * here; in Stop mode it is thrown. Anything thrown reaches the loop-level catch,
+	 * which adds the paid hashes (Stop) or makes an error item (Continue).
+	 */
+	const signItem = async (i: number, turn: SignTurn): Promise<void> => {
+		// Until this item's own toggle is read, its intent is unknown: fail closed
+		// when the batch already submits.
+		turn.willSubmit = opts.forceSubmit || submitIntentSeen;
 		const willSubmit = opts.forceSubmit
 			? true
-			: parseSubmitToHorizonFlag(
-					this.getNodeParameter('submit', i, false),
-					this.getNode(),
-					i,
-				);
+			: parseSubmitToHorizonFlag(this.getNodeParameter('submit', i, false), this.getNode(), i);
+		turn.willSubmit = willSubmit;
+		if (willSubmit) submitIntentSeen = true;
+
 		if (guarded.refuse) {
 			const why = guarded.why ?? WHY.incompletePolicy;
 			refusedIndexes.push(i);
 			markAbortRestAfterRefuse(i, willSubmit);
-			if (this.continueOnFail()) {
-				const failed = continueFailErrorJson(why, { refused: true, asTool });
-				hideSecretsInItem(failed as Record<string, unknown>, secretKey);
-				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
-				continue;
-			}
-			throw new NodeOperationError(this.getNode(), stopMessage(why), { itemIndex: i });
+			if (this.continueOnFail()) return pushRefused(i, why);
+			throw new NodeOperationError(this.getNode(), why, { itemIndex: i });
 		}
 
 		const parsedPolicy = parsePolicyFields(wallet);
@@ -557,13 +627,8 @@ async function runSign(
 			const message = formatPolicyProblem(parsedPolicy.invalid);
 			refusedIndexes.push(i);
 			markAbortRestAfterRefuse(i, willSubmit);
-			if (this.continueOnFail()) {
-				const failed = continueFailErrorJson(message, { refused: true, asTool });
-				hideSecretsInItem(failed as Record<string, unknown>, secretKey);
-				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
-				continue;
-			}
-			throw new NodeOperationError(this.getNode(), stopMessage(message), { itemIndex: i });
+			if (this.continueOnFail()) return pushRefused(i, message);
+			throw new NodeOperationError(this.getNode(), message, { itemIndex: i });
 		}
 
 		const secretFormat = parseSecretKeyFormat(wallet.secretKey);
@@ -571,13 +636,8 @@ async function runSign(
 			const message = formatPolicyProblem(secretFormat.invalid);
 			refusedIndexes.push(i);
 			markAbortRestAfterRefuse(i, willSubmit);
-			if (this.continueOnFail()) {
-				const failed = continueFailErrorJson(message, { refused: true, asTool });
-				hideSecretsInItem(failed as Record<string, unknown>, secretKey);
-				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
-				continue;
-			}
-			throw new NodeOperationError(this.getNode(), stopMessage(message), { itemIndex: i });
+			if (this.continueOnFail()) return pushRefused(i, message);
+			throw new NodeOperationError(this.getNode(), message, { itemIndex: i });
 		}
 
 		const transactionXdr = this.getNodeParameter('transactionXdr', i) as string;
@@ -598,30 +658,19 @@ async function runSign(
 			markAbortRestAfterRefuse(i, willSubmit);
 			if (error instanceof HorizonTransportError) {
 				if (this.continueOnFail()) {
-					const failed = continueFailErrorJson(error.message, {
-						refused: true,
-						asTool,
+					return pushRefused(i, error.message, {
 						kind: error.kind,
 						statusCode: error.statusCode,
 					});
-					hideSecretsInItem(failed as Record<string, unknown>, secretKey);
-					returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
-					continue;
 				}
 				throwHorizonNodeApiError(this.getNode(), error, i);
 			}
 			if (this.continueOnFail()) {
-				const failed = continueFailErrorJson(
-					error instanceof Error ? error.message : String(error),
-					{ refused: true, asTool },
-				);
-				hideSecretsInItem(failed as Record<string, unknown>, secretKey);
-				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
-				continue;
+				return pushRefused(i, error instanceof Error ? error.message : String(error));
 			}
 			throw new NodeOperationError(
 				this.getNode(),
-				stopMessage(error instanceof Error ? error.message : String(error)),
+				error instanceof Error ? error.message : String(error),
 				{ itemIndex: i },
 			);
 		}
@@ -638,23 +687,24 @@ async function runSign(
 			});
 			refusedIndexes.push(i);
 			markAbortRestAfterRefuse(i, willSubmit);
-			if (this.continueOnFail()) {
-				const failed = continueFailErrorJson(message, { refused: true, asTool });
-				hideSecretsInItem(failed as Record<string, unknown>, secretKey);
-				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
-				continue;
-			}
-			throw new NodeOperationError(this.getNode(), stopMessage(message), { itemIndex: i });
+			if (this.continueOnFail()) return pushRefused(i, message);
+			throw new NodeOperationError(this.getNode(), message, { itemIndex: i });
 		}
+
+		// One envelope can be paid at most once. A second Sign of the same envelope
+		// in this run (Retry On Fail, an Agent calling again) is checked without its
+		// earlier debit and is not debited again.
+		const envelopeHash = unsignedEnvelopeHash(transactionXdr, networkPassphrase);
 
 		// 1–2: decode + policy dry (no spend mutation, Keypair.fromSecret not loaded).
 		// Reload before dry so parallel branches see commits that landed during pin/await.
 		reloadSpend();
+		const earlierDebit = envelopeHash !== undefined ? debitedFor(envelopeHash) : undefined;
 		const dry = dryCheckWithinPolicy({
 			unsignedXdr: transactionXdr,
 			networkPassphrase,
 			policy: parsedPolicy.policy,
-			spentByAsset,
+			spentByAsset: earlierDebit ? spendWithoutDebit(spentByAsset, earlierDebit) : spentByAsset,
 			walletPublicKey,
 		});
 
@@ -666,17 +716,12 @@ async function runSign(
 			if (this.continueOnFail()) {
 				// Every unsigned item sets refused:true (including invalid_xdr), so IF on
 				// refused does not treat decode failures as signed successes.
-				const failed = continueFailErrorJson(message, {
-					refused: true,
-					asTool,
+				return pushRefused(i, message, {
 					kind: dry.kind,
 					...(description ? { description } : {}),
 				});
-				hideSecretsInItem(failed as Record<string, unknown>, secretKey);
-				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
-				continue;
 			}
-			throw new NodeOperationError(this.getNode(), stopMessage(message), {
+			throw new NodeOperationError(this.getNode(), message, {
 				itemIndex: i,
 				...(description ? { description } : {}),
 			});
@@ -690,17 +735,9 @@ async function runSign(
 				refusedIndexes.push(i);
 				markAbortRestAfterRefuse(i, true);
 				if (this.continueOnFail()) {
-					const failed = continueFailErrorJson(message, {
-						refused: true,
-						asTool,
-						kind: 'time_window_too_small',
-						submitted: false,
-					});
-					hideSecretsInItem(failed as Record<string, unknown>, secretKey);
-					returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
-					continue;
+					return pushRefused(i, message, { kind: 'time_window_too_small', submitted: false });
 				}
-				throw new NodeOperationError(this.getNode(), stopMessage(message), { itemIndex: i });
+				throw new NodeOperationError(this.getNode(), message, { itemIndex: i });
 			}
 		}
 
@@ -716,30 +753,19 @@ async function runSign(
 			markAbortRestAfterRefuse(i, willSubmit);
 			if (error instanceof MemoRequiredError || error instanceof HorizonTransportError) {
 				if (this.continueOnFail()) {
-					const failed = continueFailErrorJson(error.message, {
-						refused: true,
-						asTool,
+					return pushRefused(i, error.message, {
 						kind: error.kind,
 						statusCode: error.statusCode,
 					});
-					hideSecretsInItem(failed as Record<string, unknown>, secretKey);
-					returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
-					continue;
 				}
 				throwHorizonNodeApiError(this.getNode(), error, i);
 			}
 			if (this.continueOnFail()) {
-				const failed = continueFailErrorJson(
-					error instanceof Error ? error.message : String(error),
-					{ refused: true, asTool },
-				);
-				hideSecretsInItem(failed as Record<string, unknown>, secretKey);
-				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
-				continue;
+				return pushRefused(i, error instanceof Error ? error.message : String(error));
 			}
 			throw new NodeOperationError(
 				this.getNode(),
-				stopMessage(error instanceof Error ? error.message : String(error)),
+				error instanceof Error ? error.message : String(error),
 				{ itemIndex: i },
 			);
 		}
@@ -747,12 +773,15 @@ async function runSign(
 		// 4–5: reload spend (SEP-29 awaited) → re-check+commit+sign → persist immediately.
 		// Sync reload+commit+save (no await) so parallel branches cannot both pass the same remainder.
 		reloadSpend();
+		const debitAtCommit = envelopeHash !== undefined ? debitedFor(envelopeHash) : undefined;
+		const spentBefore = new Map(spentByAsset);
 		const signed = commitAndSign({
 			decoded: dry.decoded,
 			policyTx: dry.policyTx,
 			secretKey,
 			policy: parsedPolicy.policy,
-			spentByAsset,
+			// Same envelope again: check without its earlier debit, commit to a copy only.
+			spentByAsset: debitAtCommit ? spendWithoutDebit(spentByAsset, debitAtCommit) : spentByAsset,
 		});
 
 		if (!signed.ok) {
@@ -762,24 +791,25 @@ async function runSign(
 			refusedIndexes.push(i);
 			markAbortRestAfterRefuse(i, willSubmit);
 			if (this.continueOnFail()) {
-				const failed = continueFailErrorJson(message, {
-					refused: true,
-					asTool,
+				return pushRefused(i, message, {
 					kind: signed.kind,
 					...(description ? { description } : {}),
 				});
-				hideSecretsInItem(failed as Record<string, unknown>, secretKey);
-				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
-				continue;
 			}
-			throw new NodeOperationError(this.getNode(), stopMessage(message), {
+			throw new NodeOperationError(this.getNode(), message, {
 				itemIndex: i,
 				...(description ? { description } : {}),
 			});
 		}
 
-		// Persist budget to flow context only after a successful sign (Loop / Agent re-entry).
-		persistSpend();
+		// Persist budget only after a successful sign (Loop / Agent re-entry); a
+		// second Sign of an envelope already debited in this run debits nothing.
+		if (debitAtCommit === undefined) {
+			persistSpend();
+			if (envelopeHash !== undefined) {
+				recordDebit(envelopeHash, spendAdded(spentBefore, spentByAsset));
+			}
+		}
 
 		const json: Record<string, unknown> = {
 			signedXdr: signed.signedXdr,
@@ -797,12 +827,16 @@ async function runSign(
 		if (submit) {
 			let caught: unknown;
 			let result: Awaited<ReturnType<HorizonTransport['submitAndResolve']>> | undefined;
+			turn.postAttempted = true;
 			try {
 				result = await transport.submitAndResolve(signed.signedXdr, {
 					networkPassphrase,
 					expectedHash: signed.hash,
 					skipMemoRequiredCheck: true,
 					skipNetworkPassphraseCheck: true,
+					// A definitive reject is looked up once: on the ledger as failed means
+					// its sequence number was used and the batch can go on.
+					lookupAfterReject: true,
 				});
 			} catch (error) {
 				caught = error;
@@ -823,8 +857,9 @@ async function runSign(
 					submitted: false,
 				};
 				if (caught instanceof MemoRequiredError || caught instanceof HorizonTransportError) {
-					const submitErrMsg = stopMessage(
+					const submitErrMsg = withAlreadySubmittedContext(
 						withSeqGapContext(caught.message, refusedIndexes),
+						paidHashes,
 					);
 					if (this.continueOnFail()) {
 						const failed = continueFailErrorJson(submitErrMsg, {
@@ -834,7 +869,7 @@ async function runSign(
 						});
 						hideSecretsInItem(failed as Record<string, unknown>, secretKey);
 						returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
-						continue;
+						return;
 					}
 					throwSignedSubmitNodeApiError(
 						this.getNode(),
@@ -856,15 +891,13 @@ async function runSign(
 					});
 					hideSecretsInItem(failed as Record<string, unknown>, secretKey);
 					returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
-					continue;
+					return;
 				}
 				throwSignedSubmitNodeApiError(
 					this.getNode(),
-					stopMessage(
-						withSeqGapContext(
-							caught instanceof Error ? caught.message : String(caught),
-							refusedIndexes,
-						),
+					withSeqGapContext(
+						caught instanceof Error ? caught.message : String(caught),
+						refusedIndexes,
 					),
 					'submit_failed_after_sign',
 					i,
@@ -876,8 +909,9 @@ async function runSign(
 				json.submit = boundResponseBodies(result) as typeof json.submit;
 				// Fail-closed duplicate: hash already on ledger — not a fresh payment (finding 26).
 				if (result.alreadyOnLedger) {
-					const message = stopMessage(
+					const message = withAlreadySubmittedContext(
 						`Hash ${signed.hash} is already on ledger (duplicate submit; not a new payment). Do not treat this as a second success.`,
+						paidHashes,
 					);
 					const signedExtras = { signedXdr: signed.signedXdr, hash: signed.hash };
 					if (this.continueOnFail()) {
@@ -897,7 +931,7 @@ async function runSign(
 						});
 						hideSecretsInItem(failed as Record<string, unknown>, secretKey);
 						returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
-						continue;
+						return;
 					}
 					throwSignedSubmitNodeApiError(
 						this.getNode(),
@@ -917,7 +951,12 @@ async function runSign(
 					// Uncertain kinds keep may-have-been-paid — except tx_bad_seq / tx_too_late.
 					let message: string;
 					if (failedOnLedger) {
-						message = failedOnLedgerMessage('Signed successfully, but', signed.hash, result.lookup);
+						message = failedOnLedgerMessage(
+							'Signed successfully, but',
+							signed.hash,
+							result.lookup,
+							result.submit.body,
+						);
 					} else if (kind === 'transaction_failed' || kind === 'transaction_malformed') {
 						message = rejectedSignSubmitMessage(kind, signed.hash, result.submit.body);
 					} else if (uncertain) {
@@ -927,12 +966,17 @@ async function runSign(
 					}
 					if (kind === 'tx_bad_seq') {
 						message = withSeqGapContext(message, refusedIndexes);
-						refusedIndexes.push(i);
-						markAbortRestAfterRefuse(i, true);
 					}
 					// For uncertain outcomes that are NOT "may have been paid", treat submitted as false.
 					const outcomeUnknown =
 						!failedOnLedger && uncertain && kind !== 'tx_bad_seq' && kind !== 'tx_too_late';
+					// The outcome decides the abort, not a list of kinds: unless the envelope
+					// is on the ledger as failed (sequence used) or may have been paid, its
+					// sequence number is unused and the later envelopes cannot be applied.
+					if (!failedOnLedger && !outcomeUnknown) {
+						refusedIndexes.push(i);
+						markAbortRestAfterRefuse(i, true);
+					}
 					const signedExtras = { signedXdr: signed.signedXdr, hash: signed.hash };
 					if (this.continueOnFail()) {
 						const failed = continueFailErrorJson(message, {
@@ -953,11 +997,11 @@ async function runSign(
 						});
 						hideSecretsInItem(failed as Record<string, unknown>, secretKey);
 						returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
-						continue;
+						return;
 					}
 					throwSignedSubmitNodeApiError(
 						this.getNode(),
-						stopMessage(message),
+						message,
 						kind,
 						i,
 						signedExtras,
@@ -970,6 +1014,7 @@ async function runSign(
 				}
 				json.submitted = true;
 				paidHashes.push(signed.hash);
+				turn.paid = json;
 			}
 		}
 
@@ -978,6 +1023,58 @@ async function runSign(
 			json: json as INodeExecutionData['json'],
 			pairedItem: { item: i },
 		});
+	};
+
+	/**
+	 * The loop-level catch: every error that leaves one item comes here.
+	 * - The item is already paid: Continue returns its scrubbed success item; Stop
+	 *   rethrows with its hash among the paid hashes.
+	 * - The item would submit and its POST was not attempted: its sequence number
+	 *   is unused, so the later items are aborted (named from this index).
+	 * - Stop rethrows with the paid hashes and "do not re-run"; Continue returns one
+	 *   error item (refused when nothing was submitted).
+	 */
+	const itemFailure = (i: number, turn: SignTurn, error: unknown): void => {
+		if (turn.paid !== undefined) {
+			if (this.continueOnFail()) {
+				hideSecretsInItem(turn.paid, secretKey);
+				returnData.push({ json: turn.paid as INodeExecutionData['json'], pairedItem: { item: i } });
+				return;
+			}
+			throw stopErrorWithPaidHashes(this.getNode(), error, i, paidHashes);
+		}
+		if (turn.willSubmit && !turn.postAttempted) {
+			refusedIndexes.push(i);
+			markAbortRestAfterRefuse(i, true);
+		}
+		if (this.continueOnFail()) {
+			const message = error instanceof Error ? error.message : String(error);
+			if (turn.postAttempted) {
+				const failed = continueFailErrorJson(message, { refused: false, asTool });
+				hideSecretsInItem(failed as Record<string, unknown>, secretKey);
+				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
+				return;
+			}
+			return pushRefused(i, message, { submitted: false });
+		}
+		throw stopErrorWithPaidHashes(this.getNode(), error, i, paidHashes);
+	};
+
+	for (let i = 0; i < items.length; i++) {
+		if (abortRestMessage) {
+			const message = withAlreadySubmittedContext(abortRestMessage, paidHashes);
+			if (this.continueOnFail()) {
+				pushRefused(i, message, { kind: 'batch_aborted_seq_gap', submitted: false });
+				continue;
+			}
+			throw new NodeOperationError(this.getNode(), message, { itemIndex: i });
+		}
+		const turn: SignTurn = { willSubmit: opts.forceSubmit, postAttempted: false };
+		try {
+			await signItem(i, turn);
+		} catch (error) {
+			itemFailure(i, turn, error);
+		}
 	}
 
 	return [returnData];
@@ -1031,18 +1128,50 @@ async function executeSubmit(
 		return signerPreLoopFailure.call(this, items, error);
 	}
 
-	for (let i = 0; i < items.length; i++) {
+	/** Hashes settled on Horizon in this execute (Stop-mode context). */
+	const paidHashes: string[] = [];
+	/**
+	 * Source account → index of its envelope that ended without using its sequence
+	 * number: later envelopes from that account are not sent.
+	 */
+	const abortedSources = new Map<string, number>();
+
+	const submitItem = async (i: number): Promise<void> => {
 		let caught: unknown;
 		let result: Awaited<ReturnType<HorizonTransport['submitAndResolve']>> | undefined;
+		let source: string | undefined;
+		let abortedBy: number | undefined;
 		try {
 			const transactionXdr = this.getNodeParameter('transactionXdr', i) as string;
 			const transactionHash = this.getNodeParameter('transactionHash', i) as string;
-			result = await transport.submitAndResolve(transactionXdr, {
-				networkPassphrase,
-				expectedHash: transactionHash.trim() ? transactionHash : undefined,
-			});
+			source = envelopeSequenceSource(transactionXdr, networkPassphrase);
+			abortedBy = source !== undefined ? abortedSources.get(source) : undefined;
+			if (abortedBy === undefined) {
+				result = await transport.submitAndResolve(transactionXdr, {
+					networkPassphrase,
+					expectedHash: transactionHash.trim() ? transactionHash : undefined,
+					// A definitive reject is looked up once: on the ledger as failed means
+					// its sequence number was used.
+					lookupAfterReject: true,
+				});
+			}
 		} catch (error) {
 			caught = error;
+		}
+
+		if (abortedBy !== undefined) {
+			const message = submitBatchAbortMessage(abortedBy);
+			if (this.continueOnFail()) {
+				returnData.push({
+					json: continueFailErrorJson(message, {
+						kind: 'batch_aborted_seq_gap',
+						submitted: false,
+					}) as INodeExecutionData['json'],
+					pairedItem: { item: i },
+				});
+				return;
+			}
+			throw new NodeOperationError(this.getNode(), message, { itemIndex: i });
 		}
 
 		if (caught !== undefined) {
@@ -1055,7 +1184,7 @@ async function executeSubmit(
 						}) as INodeExecutionData['json'],
 						pairedItem: { item: i },
 					});
-					continue;
+					return;
 				}
 				throwHorizonNodeApiError(this.getNode(), caught, i);
 			}
@@ -1065,7 +1194,7 @@ async function executeSubmit(
 					json: continueFailErrorJson(message) as INodeExecutionData['json'],
 					pairedItem: { item: i },
 				});
-				continue;
+				return;
 			}
 			throw new NodeOperationError(
 				this.getNode(),
@@ -1074,7 +1203,7 @@ async function executeSubmit(
 			);
 		}
 
-		if (!result) continue;
+		if (!result) return;
 
 		if (result.alreadyOnLedger) {
 			const hash = result.derivedHash;
@@ -1095,7 +1224,7 @@ async function executeSubmit(
 					}) as INodeExecutionData['json'],
 					pairedItem: { item: i },
 				});
-				continue;
+				return;
 			}
 			throw new NodeApiError(
 				this.getNode(),
@@ -1110,9 +1239,17 @@ async function executeSubmit(
 			const codes = formatResultCodes(result.submit.body);
 			const uncertain = (UNCERTAIN_SUBMIT_KINDS as readonly string[]).includes(kind);
 			const failedOnLedger = result.failedOnLedger === true;
+			// The outcome decides the abort: unless the envelope is on the ledger as
+			// failed (sequence used) or may have been paid, its sequence number is
+			// unused and later envelopes from the same account cannot be applied.
+			const mayHaveBeenPaid =
+				!failedOnLedger && uncertain && kind !== 'tx_bad_seq' && kind !== 'tx_too_late';
+			if (!failedOnLedger && !mayHaveBeenPaid && source !== undefined && !abortedSources.has(source)) {
+				abortedSources.set(source, i);
+			}
 			let message: string;
 			if (failedOnLedger) {
-				message = failedOnLedgerMessage('Submit', hash, result.lookup);
+				message = failedOnLedgerMessage('Submit', hash, result.lookup, result.submit.body);
 			} else if (kind === 'transaction_failed' || kind === 'transaction_malformed' || !uncertain) {
 				const reason = codes || kind;
 				message = `Submit rejected (${reason}). Hash ${hash}. Nothing was paid for this envelope.`;
@@ -1135,7 +1272,7 @@ async function executeSubmit(
 					}) as INodeExecutionData['json'],
 					pairedItem: { item: i },
 				});
-				continue;
+				return;
 			}
 			throw new NodeApiError(
 				this.getNode(),
@@ -1150,11 +1287,29 @@ async function executeSubmit(
 			);
 		}
 
+		paidHashes.push(result.derivedHash);
 		returnData.push({
 			json: boundResponseBodies(scrubJsonValue(result)) as INodeExecutionData['json'],
 			pairedItem: { item: i },
 		});
+	};
+
+	for (let i = 0; i < items.length; i++) {
+		try {
+			await submitItem(i);
+		} catch (error) {
+			// Stop mode: every stop names the hashes this run already settled.
+			if (!this.continueOnFail()) {
+				throw stopErrorWithPaidHashes(this.getNode(), error, i, paidHashes);
+			}
+			const message = error instanceof Error ? error.message : String(error);
+			returnData.push({
+				json: continueFailErrorJson(message) as INodeExecutionData['json'],
+				pairedItem: { item: i },
+			});
+		}
 	}
+
 
 	return [returnData];
 }
