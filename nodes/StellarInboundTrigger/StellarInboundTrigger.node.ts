@@ -11,6 +11,7 @@ import {
 	HorizonTransportError,
 	normalizeHorizonUrl,
 } from '../../transport';
+import { scrubErrorInPlace, scrubSecretShapes } from '../../transport/redact';
 import { bridgeHttpRequest } from '../helpers/httpRequestBridge';
 import { throwHorizonNodeApiError } from '../helpers/nodeApiError';
 
@@ -69,6 +70,19 @@ export class StellarInboundTrigger implements INodeType {
 	};
 
 	async poll(this: IPollFunctions): Promise<INodeExecutionData[][] | null> {
+		// One exit for thrown errors: n8n saves and logs whatever leaves here.
+		let output: INodeExecutionData[][] | null = null;
+		let caught: unknown;
+		try {
+			output = await StellarInboundTrigger.pollOnce.call(this);
+		} catch (error) {
+			caught = error;
+		}
+		if (caught !== undefined) throw scrubErrorInPlace(caught);
+		return output;
+	}
+
+	static async pollOnce(this: IPollFunctions): Promise<INodeExecutionData[][] | null> {
 		const credentials = await this.getCredentials('stellarApi');
 		const networkPassphrase = String(credentials.networkPassphrase ?? '').trim();
 		const accountId = String(this.getNodeParameter('accountId') ?? '').trim();
@@ -87,10 +101,10 @@ export class StellarInboundTrigger implements INodeType {
 			throw new NodeApiError(
 				this.getNode(),
 				{
-					message: error instanceof Error ? error.message : String(error),
+					message: scrubSecretShapes(error instanceof Error ? error.message : String(error)),
 				} as never,
 				{
-					message: error instanceof Error ? error.message : String(error),
+					message: scrubSecretShapes(error instanceof Error ? error.message : String(error)),
 				},
 			);
 		}
@@ -164,10 +178,10 @@ export class StellarInboundTrigger implements INodeType {
 			throw new NodeApiError(
 				this.getNode(),
 				{
-					message: caught instanceof Error ? caught.message : String(caught),
+					message: scrubSecretShapes(caught instanceof Error ? caught.message : String(caught)),
 				} as never,
 				{
-					message: caught instanceof Error ? caught.message : String(caught),
+					message: scrubSecretShapes(caught instanceof Error ? caught.message : String(caught)),
 				},
 			);
 		}

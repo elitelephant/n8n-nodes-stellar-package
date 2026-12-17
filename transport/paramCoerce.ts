@@ -1,3 +1,4 @@
+import { looksLikeSecretSeed } from './redact';
 import { HorizonTransportError } from './types';
 
 /**
@@ -30,11 +31,26 @@ export function coerceToStringParam(
 		return numberToPlainDecimal(value);
 	}
 	if (typeof value === 'string') {
-		return value.trim();
+		const text = value.trim();
+		refuseSecretSeed(text, fieldName);
+		return text;
 	}
 	throw new HorizonTransportError(`${fieldName} must be text or a number`, {
 		kind: 'invalid_parameter',
 	});
+}
+
+/**
+ * Refuse a value that holds a Stellar secret seed, before any request and
+ * without repeating it. Secret seeds belong only in the Stellar Wallet credential.
+ */
+export function refuseSecretSeed(text: string, fieldName: string): void {
+	if (looksLikeSecretSeed(text)) {
+		throw new HorizonTransportError(
+			`${fieldName} looks like a secret seed. Secret keys belong only in the Stellar Wallet credential (the value was not sent and is not repeated).`,
+			{ kind: 'invalid_parameter' },
+		);
+	}
 }
 
 /** Require a non-empty coerced string. */
@@ -68,7 +84,7 @@ export function coerceTimeLimitSeconds(
 		const n = Number(value.trim());
 		if (!Number.isFinite(n)) {
 			throw new HorizonTransportError(
-				`${fieldName} must be a whole number of seconds (got ${JSON.stringify(value)})`,
+				`${fieldName} must be a whole number of seconds (the value is not repeated)`,
 				{ kind: 'invalid_time_bounds' },
 			);
 		}

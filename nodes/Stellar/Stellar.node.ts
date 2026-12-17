@@ -25,6 +25,7 @@ import {
 	coerceToStringParam,
 	requireStringParam,
 } from '../../transport/paramCoerce';
+import { scrubErrorInPlace } from '../../transport/redact';
 import { continueFailErrorJson } from '../helpers/continueFailError';
 import { bridgeHttpRequest } from '../helpers/httpRequestBridge';
 import { throwHorizonNodeApiError } from '../helpers/nodeApiError';
@@ -537,6 +538,19 @@ export class Stellar implements INodeType {
 	};
 
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
+		// One exit for thrown errors: n8n saves, logs and hands to a model whatever leaves here.
+		let output: INodeExecutionData[][] | undefined;
+		let caught: unknown;
+		try {
+			output = await Stellar.runOperations.call(this);
+		} catch (error) {
+			caught = error;
+		}
+		if (caught !== undefined) throw scrubErrorInPlace(caught);
+		return output ?? [[]];
+	}
+
+	static async runOperations(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
 		const items = this.getInputData();
 		const returnData: INodeExecutionData[] = [];
 		const credentials = await this.getCredentials('stellarApi');
@@ -808,9 +822,11 @@ export class Stellar implements INodeType {
 						if (used) checkPaidUsedOpIds.push(used);
 					}
 				} else {
-					throw new NodeOperationError(this.getNode(), `Unknown operation: ${operation}`, {
-						itemIndex: i,
-					});
+					throw new NodeOperationError(
+						this.getNode(),
+						'Unknown operation (the value is not repeated). Select an operation from the list.',
+						{ itemIndex: i },
+					);
 				}
 				returnData.push({
 					json: json as INodeExecutionData['json'],

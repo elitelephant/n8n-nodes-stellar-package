@@ -150,7 +150,21 @@ describe('M-SHAPE / seed / http URL', () => {
 	it('resolveAccountRef refuses seeds and non-G/M without echoing', () => {
 		const seed = sdk.Keypair.random().secret();
 		expect(() => resolveAccountRef(seed)).toThrow(/secret seed/);
-		expect(() => resolveAccountRef(seed)).not.toThrow(new RegExp(seed.slice(1, 12)));
+		for (const form of [seed, seed.toLowerCase(), ` ${seed} `]) {
+			let thrown: unknown;
+			try {
+				resolveAccountRef(form);
+			} catch (error) {
+				thrown = error;
+			}
+			const text = JSON.stringify({
+				message: (thrown as Error).message,
+				kind: (thrown as { kind?: unknown }).kind,
+			}).toLowerCase();
+			for (let start = 0; start + 11 <= seed.length; start += 11) {
+				expect(text).not.toContain(seed.slice(start, start + 11).toLowerCase());
+			}
+		}
 		expect(() => resolveAccountRef('C' + 'A'.repeat(55))).toThrow(/G-address or M-address/);
 		expect(resolveAccountRef(G_RECV).horizonAccountId).toBe(G_RECV);
 	});

@@ -302,10 +302,10 @@
 	},
 	{
 		"id": "M44",
-		"cat": "secret redaction (leak guard)",
-		"file": "nodes/StellarSigner/StellarSigner.node.ts",
-		"find": "return JSON.stringify(json).includes(secretKey);",
-		"replace": "return false;"
+		"cat": "secret redaction (Signer output guard returns the item unscrubbed)",
+		"file": "transport/redact.ts",
+		"find": "json[key] = scrubJsonValue(json[key], known);",
+		"replace": "json[key] = json[key] as unknown;"
 	},
 	{
 		"id": "M45",

@@ -1,6 +1,7 @@
 import { sleep } from 'n8n-workflow';
 
 import { MuxedAccount, StrKey, TransactionBuilder } from '../bundled/stellarBase';
+import { networkFailureText } from './redact';
 import {
 	HorizonTransportError,
 	MemoRequiredError,
@@ -404,11 +405,14 @@ export function formatResultCodes(body: unknown): string {
 export function amountToStroops(amount: string): bigint {
 	const trimmed = amount.trim();
 	if (!/^\d+(\.\d+)?$/.test(trimmed)) {
-		throw new HorizonTransportError(`Invalid amount: ${amount}`, { kind: 'invalid_amount' });
+		throw new HorizonTransportError(
+			'Invalid amount: use a decimal number such as 12.5 (the value is not repeated)',
+			{ kind: 'invalid_amount' },
+		);
 	}
 	const [wholeRaw, fracRaw = ''] = trimmed.split('.');
 	if (fracRaw.length > 7) {
-		throw new HorizonTransportError(`Amount has more than 7 decimal places: ${amount}`, {
+		throw new HorizonTransportError('Amount has more than 7 decimal places (the value is not repeated)', {
 			kind: 'invalid_amount',
 		});
 	}
@@ -645,9 +649,10 @@ export function normalizeTxHash(hash: string): string {
 export function assertTxHash(hash: string): string {
 	const normalized = normalizeTxHash(hash);
 	if (!/^[0-9a-f]{64}$/.test(normalized)) {
-		throw new HorizonTransportError(`Invalid transaction hash: ${hash}`, {
-			kind: 'invalid_hash',
-		});
+		throw new HorizonTransportError(
+			'Invalid transaction hash: use 64 hex characters (the value is not repeated)',
+			{ kind: 'invalid_hash' },
+		);
 	}
 	return normalized;
 }
@@ -1046,11 +1051,13 @@ export class HorizonTransport {
 		if (caught !== undefined) {
 			const statusCode = extractHttpStatus(caught);
 			const body = extractHttpBody(caught);
-			const err = caught as { message?: string };
+			// Never pass the low-level text through: it can hold the URL host.
 			const formatted = formatHorizonHttpError(
 				statusCode,
 				body,
-				err.message ?? 'Horizon request failed',
+				statusCode != null
+					? `${'Horizon request failed'} (HTTP ${statusCode})`
+					: networkFailureText(caught),
 			);
 			throw new HorizonTransportError(formatted.message, {
 				statusCode,
@@ -1096,11 +1103,13 @@ export class HorizonTransport {
 		if (caught !== undefined) {
 			const statusCode = extractHttpStatus(caught);
 			const body = extractHttpBody(caught);
-			const err = caught as { message?: string };
+			// Never pass the low-level text through: it can hold the URL host.
 			const formatted = formatHorizonHttpError(
 				statusCode,
 				body,
-				err.message ?? 'Horizon submit failed',
+				statusCode != null
+					? `${'Horizon submit failed'} (HTTP ${statusCode})`
+					: networkFailureText(caught),
 			);
 			throw new HorizonTransportError(formatted.message, {
 				statusCode,
@@ -1135,7 +1144,7 @@ export class HorizonTransport {
 				throw caught;
 			}
 			throw new HorizonTransportError(
-				caught instanceof Error ? caught.message : 'Horizon account request failed',
+				networkFailureText(caught),
 				{
 					statusCode: extractHttpStatus(caught),
 					body: extractHttpBody(caught),
@@ -1205,7 +1214,7 @@ export class HorizonTransport {
 				throw caught;
 			}
 			throw new HorizonTransportError(
-				caught instanceof Error ? caught.message : 'Horizon transaction request failed',
+				networkFailureText(caught),
 				{
 					statusCode: extractHttpStatus(caught),
 					body: extractHttpBody(caught),
@@ -1347,7 +1356,7 @@ export class HorizonTransport {
 		}
 		if (memoTypeWanted && !CHECK_PAID_MEMO_TYPES.has(memoTypeWanted)) {
 			throw new HorizonTransportError(
-				`Memo Type must be text, id, hash, or return (got ${JSON.stringify(memoTypeWanted)})`,
+				'Memo Type must be text, id, hash, or return (the value is not repeated)',
 				{ kind: 'invalid_memo' },
 			);
 		}
@@ -1386,7 +1395,7 @@ export class HorizonTransport {
 					throw pageError;
 				}
 				throw new HorizonTransportError(
-					pageError instanceof Error ? pageError.message : 'Check Paid payments request failed',
+					networkFailureText(pageError),
 					{
 						statusCode: extractHttpStatus(pageError),
 						body: extractHttpBody(pageError),
@@ -1546,9 +1555,7 @@ export class HorizonTransport {
 					throw txError;
 				}
 				throw new HorizonTransportError(
-					txError instanceof Error
-						? txError.message
-						: 'Since Transaction Hash lookup failed',
+					networkFailureText(txError),
 					{
 						statusCode: extractHttpStatus(txError),
 						body: extractHttpBody(txError),
@@ -1791,7 +1798,7 @@ export class HorizonTransport {
 					throw caught;
 				}
 				throw new HorizonTransportError(
-					caught instanceof Error ? caught.message : 'SEP-29 account lookup failed',
+					networkFailureText(caught),
 					{
 						statusCode: extractHttpStatus(caught),
 						body: extractHttpBody(caught),
@@ -1902,7 +1909,7 @@ export class HorizonTransport {
 				throw caught;
 			}
 			throw new HorizonTransportError(
-				caught instanceof Error ? caught.message : 'Horizon submit failed',
+				networkFailureText(caught),
 				{
 					statusCode: extractHttpStatus(caught),
 					body: extractHttpBody(caught),
@@ -1959,7 +1966,7 @@ export class HorizonTransport {
 				throw caught;
 			}
 			throw new HorizonTransportError(
-				caught instanceof Error ? caught.message : 'Horizon async submit failed',
+				networkFailureText(caught),
 				{
 					statusCode: extractHttpStatus(caught),
 					body: extractHttpBody(caught),
@@ -2109,7 +2116,7 @@ export class HorizonTransport {
 				expected !== normalizeTxHash(envelopeHash)
 			) {
 				throw new HorizonTransportError(
-					`Transaction hash does not match XDR (expected ${expected}, lookup ${normalizeTxHash(lookupHash)}, envelope ${normalizeTxHash(envelopeHash)})`,
+					`Transaction hash does not match XDR (the entered hash is not repeated; lookup ${normalizeTxHash(lookupHash)}, envelope ${normalizeTxHash(envelopeHash)})`,
 					{ kind: 'hash_mismatch' },
 				);
 			}

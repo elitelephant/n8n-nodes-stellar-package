@@ -104,22 +104,23 @@ function parseAsset(
 		);
 	}
 	if (!StrKey.isValidEd25519PublicKey(issuer)) {
-		throw new HorizonTransportError(`Invalid asset issuer: ${issuer}`, {
-			kind: 'invalid_asset',
-		});
+		throw new HorizonTransportError(
+			"Invalid asset issuer: use the issuer's G-address (the value is not repeated)",
+			{ kind: 'invalid_asset' },
+		);
 	}
 	let asset: StellarAsset | undefined;
-	let assetError: unknown;
 	try {
 		asset = new Asset(code, issuer);
-	} catch (error) {
-		assetError = error;
+	} catch {
+		// The SDK text is not passed on: the refusal below names the fields, not their values.
+		asset = undefined;
 	}
 	if (asset !== undefined) {
 		return { asset, name: `${asset.getCode()}:${asset.getIssuer()}` };
 	}
 	throw new HorizonTransportError(
-		assetError instanceof Error ? assetError.message : `Invalid asset: ${code}:${issuer}`,
+		'Invalid asset: check Asset Code (1-12 letters or digits) and Asset Issuer (the values are not repeated)',
 		{ kind: 'invalid_asset' },
 	);
 }

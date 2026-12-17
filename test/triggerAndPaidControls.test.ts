@@ -381,8 +381,8 @@ describe('35 Allowed Assets + secret leak guards', () => {
 	});
 
 	it('committed Signer refusal export carries no secretKey field', () => {
-		// The count of leak-guard call sites in the Signer source moved to
-		// scripts/checks/signerSecretGuard.test.mjs (it reads a source file).
+		// The Signer output guard is checked by behaviour in test/redact.test.ts,
+		// test/secretEcho.test.ts and test/signerSecretOutput.test.ts.
 		const refuse = JSON.stringify(refuseFixture).toLowerCase();
 		expect(refuse).not.toMatch(/"secretkey"\s*:/);
 	});

@@ -15,6 +15,7 @@ import {
 	MIN_REMAINING_SUBMIT_SECONDS,
 	UNCERTAIN_SUBMIT_KINDS,
 } from '../../transport';
+import { hideSecretsInItem, scrubErrorInPlace, scrubJsonValue } from '../../transport/redact';
 import { continueFailErrorJson } from '../helpers/continueFailError';
 import { bridgeHttpRequest } from '../helpers/httpRequestBridge';
 import {
@@ -212,24 +213,37 @@ export class StellarSigner implements INodeType {
 	};
 
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
-		const items = this.getInputData();
-		const operation = this.getNodeParameter('operation', 0) as string;
-
-		if (operation === 'sign') {
-			return await executeSign.call(this, items, { forceSubmit: false });
+		// One exit for thrown errors: n8n saves, logs and hands to a model whatever leaves here.
+		let output: INodeExecutionData[][] | undefined;
+		let caught: unknown;
+		try {
+			output = await executeOperation.call(this);
+		} catch (error) {
+			caught = error;
 		}
-		if (operation === 'signAndSubmit') {
-			return await executeSign.call(this, items, { forceSubmit: true });
-		}
-		if (operation === 'submit') {
-			return await executeSubmit.call(this, items);
-		}
-
-		throw new NodeOperationError(
-			this.getNode(),
-			'Select Operation Sign, Sign and Submit, or Submit.',
-		);
+		if (caught !== undefined) throw scrubErrorInPlace(caught);
+		return output ?? [[]];
 	}
+}
+
+async function executeOperation(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
+	const items = this.getInputData();
+	const operation = this.getNodeParameter('operation', 0) as string;
+
+	if (operation === 'sign') {
+		return await executeSign.call(this, items, { forceSubmit: false });
+	}
+	if (operation === 'signAndSubmit') {
+		return await executeSign.call(this, items, { forceSubmit: true });
+	}
+	if (operation === 'submit') {
+		return await executeSubmit.call(this, items);
+	}
+
+	throw new NodeOperationError(
+		this.getNode(),
+		'Select Operation Sign, Sign and Submit, or Submit.',
+	);
 }
 
 /**
@@ -249,7 +263,7 @@ export function parseSubmitToHorizonFlag(
 		if (t === 'true' || t === '1' || t === 'yes') return true;
 		throw new NodeOperationError(
 			node,
-			`'Submit to Horizon' must be true or false (got ${JSON.stringify(raw)}).`,
+			"'Submit to Horizon' must be true or false (the value is not repeated).",
 			{ itemIndex },
 		);
 	}
@@ -398,7 +412,7 @@ async function executeSign(
 					kind: 'batch_aborted_seq_gap',
 					submitted: false,
 				});
-				assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+				hideSecretsInItem(failed as Record<string, unknown>, secretKey);
 				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 				continue;
 			}
@@ -418,7 +432,7 @@ async function executeSign(
 			markAbortRestAfterRefuse(i, willSubmit);
 			if (this.continueOnFail()) {
 				const failed = continueFailErrorJson(why, { refused: true, asTool });
-				assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+				hideSecretsInItem(failed as Record<string, unknown>, secretKey);
 				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 				continue;
 			}
@@ -432,7 +446,7 @@ async function executeSign(
 			markAbortRestAfterRefuse(i, willSubmit);
 			if (this.continueOnFail()) {
 				const failed = continueFailErrorJson(message, { refused: true, asTool });
-				assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+				hideSecretsInItem(failed as Record<string, unknown>, secretKey);
 				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 				continue;
 			}
@@ -446,7 +460,7 @@ async function executeSign(
 			markAbortRestAfterRefuse(i, willSubmit);
 			if (this.continueOnFail()) {
 				const failed = continueFailErrorJson(message, { refused: true, asTool });
-				assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+				hideSecretsInItem(failed as Record<string, unknown>, secretKey);
 				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 				continue;
 			}
@@ -477,7 +491,7 @@ async function executeSign(
 						kind: error.kind,
 						statusCode: error.statusCode,
 					});
-					assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+					hideSecretsInItem(failed as Record<string, unknown>, secretKey);
 					returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 					continue;
 				}
@@ -488,7 +502,7 @@ async function executeSign(
 					error instanceof Error ? error.message : String(error),
 					{ refused: true, asTool },
 				);
-				assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+				hideSecretsInItem(failed as Record<string, unknown>, secretKey);
 				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 				continue;
 			}
@@ -513,7 +527,7 @@ async function executeSign(
 			markAbortRestAfterRefuse(i, willSubmit);
 			if (this.continueOnFail()) {
 				const failed = continueFailErrorJson(message, { refused: true, asTool });
-				assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+				hideSecretsInItem(failed as Record<string, unknown>, secretKey);
 				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 				continue;
 			}
@@ -545,7 +559,7 @@ async function executeSign(
 					kind: dry.kind,
 					...(description ? { description } : {}),
 				});
-				assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+				hideSecretsInItem(failed as Record<string, unknown>, secretKey);
 				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 				continue;
 			}
@@ -569,7 +583,7 @@ async function executeSign(
 						kind: 'time_window_too_small',
 						submitted: false,
 					});
-					assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+					hideSecretsInItem(failed as Record<string, unknown>, secretKey);
 					returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 					continue;
 				}
@@ -595,7 +609,7 @@ async function executeSign(
 						kind: error.kind,
 						statusCode: error.statusCode,
 					});
-					assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+					hideSecretsInItem(failed as Record<string, unknown>, secretKey);
 					returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 					continue;
 				}
@@ -606,7 +620,7 @@ async function executeSign(
 					error instanceof Error ? error.message : String(error),
 					{ refused: true, asTool },
 				);
-				assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+				hideSecretsInItem(failed as Record<string, unknown>, secretKey);
 				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 				continue;
 			}
@@ -641,7 +655,7 @@ async function executeSign(
 					kind: signed.kind,
 					...(description ? { description } : {}),
 				});
-				assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+				hideSecretsInItem(failed as Record<string, unknown>, secretKey);
 				returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 				continue;
 			}
@@ -705,7 +719,7 @@ async function executeSign(
 							kind: caught.kind,
 							statusCode: caught.statusCode,
 						});
-						assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+						hideSecretsInItem(failed as Record<string, unknown>, secretKey);
 						returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 						continue;
 					}
@@ -727,7 +741,7 @@ async function executeSign(
 					const failed = continueFailErrorJson(withSeqGapContext(errMessage, refusedIndexes), {
 						...safeMeta,
 					});
-					assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+					hideSecretsInItem(failed as Record<string, unknown>, secretKey);
 					returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 					continue;
 				}
@@ -768,7 +782,7 @@ async function executeSign(
 							kind: 'duplicate',
 							submit: result,
 						});
-						assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+						hideSecretsInItem(failed as Record<string, unknown>, secretKey);
 						returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 						continue;
 					}
@@ -819,7 +833,7 @@ async function executeSign(
 							kind,
 							submit: result,
 						});
-						assertNoSecretLeak(failed as Record<string, unknown>, secretKey, this.getNode(), i);
+						hideSecretsInItem(failed as Record<string, unknown>, secretKey);
 						returnData.push({ json: failed as INodeExecutionData['json'], pairedItem: { item: i } });
 						continue;
 					}
@@ -841,7 +855,7 @@ async function executeSign(
 			}
 		}
 
-		assertNoSecretLeak(json, secretKey, this.getNode(), i);
+		hideSecretsInItem(json, secretKey);
 		returnData.push({
 			json: json as INodeExecutionData['json'],
 			pairedItem: { item: i },
@@ -871,33 +885,6 @@ async function requireSignerCredential(
 		throw new NodeOperationError(this.getNode(), `${purpose} ${hint}`, {
 			description: detail,
 		});
-	}
-}
-
-/** Defense in depth: never ship the credential secret string in execution json. */
-function executionJsonLeaksSecret(json: Record<string, unknown>, secretKey: string): boolean {
-	if (!secretKey) return false;
-	if (
-		Object.prototype.hasOwnProperty.call(json, 'secretKey') ||
-		Object.prototype.hasOwnProperty.call(json, 'seed')
-	) {
-		return true;
-	}
-	return JSON.stringify(json).includes(secretKey);
-}
-
-function assertNoSecretLeak(
-	json: Record<string, unknown>,
-	secretKey: string,
-	node: INode,
-	itemIndex: number,
-): void {
-	if (executionJsonLeaksSecret(json, secretKey)) {
-		throw new NodeOperationError(
-			node,
-			'Refusing to return execution data that contains wallet secret material',
-			{ itemIndex },
-		);
 	}
 }
 
@@ -1041,7 +1028,7 @@ async function executeSubmit(
 		}
 
 		returnData.push({
-			json: result as unknown as INodeExecutionData['json'],
+			json: scrubJsonValue(result) as INodeExecutionData['json'],
 			pairedItem: { item: i },
 		});
 	}
