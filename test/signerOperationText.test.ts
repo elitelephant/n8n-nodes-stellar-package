@@ -16,4 +16,21 @@ describe('Signer operation texts', () => {
 		expect(signAndSubmit, 'Sign and Submit operation is listed').toBeDefined();
 		expect(String(signAndSubmit!.action)).toMatch(/submit/i);
 	});
+
+	it('does not tell the model that Sign does not submit while its Submit to Horizon switch can be on', () => {
+		const description = new StellarSigner().description;
+		const operation = description.properties.find((property) => property.name === 'operation');
+		const options = (operation?.options ?? []) as OperationOption[];
+		const sign = options.find((option) => option.value === 'sign');
+		const switchOnSign = description.properties.some(
+			(property) =>
+				property.name === 'submit' &&
+				property.type === 'boolean' &&
+				(property.displayOptions?.show?.operation ?? []).includes('sign'),
+		);
+		expect(switchOnSign, 'Sign still carries the Submit to Horizon switch').toBe(true);
+		expect(String(sign!.action)).not.toMatch(/without\s+submit/i);
+		expect(String(sign!.action)).toMatch(/only if|when/i);
+		expect(String(sign!.action)).toMatch(/submit/i);
+	});
 });

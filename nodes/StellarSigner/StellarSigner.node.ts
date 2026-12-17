@@ -84,7 +84,7 @@ export class StellarSigner implements INodeType {
 		version: 1,
 		subtitle: '={{$parameter["operation"]}}',
 		description:
-			'Sign a transaction within wallet policy (optional Horizon submit) or submit an already-signed XDR',
+			'Stellar Signer. Sign signs a transaction within wallet policy and submits it only if its Submit to Horizon switch is on. Sign and Submit signs and pays. Submit sends an already signed transaction.',
 		defaults: {
 			name: 'Stellar Signer',
 		},
@@ -141,7 +141,7 @@ export class StellarSigner implements INodeType {
 					{
 						name: 'Sign',
 						value: 'sign',
-						action: 'Sign within wallet policy without submitting',
+						action: 'Sign within wallet policy and submit to horizon only if the submit switch is on',
 						description:
 							'Requires Maximum Amounts, Allowed Destinations, and a positive Maximum Fee. Checks policy and SEP-29 memo rules, then signs within those limits. Does not submit to Horizon unless the Submit to Horizon toggle is enabled (default off — Sign alone does not pay).',
 					},

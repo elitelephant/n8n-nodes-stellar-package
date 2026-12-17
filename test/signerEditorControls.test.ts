@@ -347,7 +347,12 @@ describe('Operation not 1:1 with credentials (signAndSubmit keeps Operation visi
 		const signSubmitAction =
 			signSubmit && 'action' in signSubmit ? String(signSubmit.action) : '';
 		const submitAction = submit && 'action' in submit ? String(submit.action) : '';
-		expect(signAction).toMatch(/without submitting/i);
+		// Sign can pay when its Submit to Horizon switch is on, so its text must not say it
+		// does not submit; it names the switch instead.
+		expect(signAction).not.toMatch(/without\s+submit/i);
+		expect(signAction).toMatch(/submit/i);
+		expect(signAction).toMatch(/only if|when/i);
+		expect(signAction).toMatch(/switch|toggle/i);
 		expect(signAction).not.toMatch(/\bpays\b/i);
 		expect(signSubmitAction).toMatch(/submit to Horizon/i);
 		expect(signSubmitAction).not.toMatch(/horizon pays/i);
@@ -364,6 +369,18 @@ describe('Operation not 1:1 with credentials (signAndSubmit keeps Operation visi
 			expect(c.displayOptions?.show?.operation).toBeUndefined();
 			expect(c.displayOptions?.hide).toBeUndefined();
 		}
+	});
+});
+
+describe('Manual default tool text names what each operation does', () => {
+	it('the node description names all three operations and says which one pays', () => {
+		const text = String(new StellarSigner().description.description);
+		expect(text).toMatch(/\bSign\b/);
+		expect(text).toMatch(/Sign and Submit/);
+		expect(text).toMatch(/\bSubmit\b[^]*already signed/i);
+		expect(text).toMatch(/Submit to Horizon/i);
+		expect(text).toMatch(/Sign and Submit[^.]*(pays|submits)/i);
+		expect(text.length).toBeLessThan(400);
 	});
 });
 
