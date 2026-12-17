@@ -171,17 +171,19 @@ describe('classifySubmitResponse', () => {
 		expect(UNCERTAIN_SUBMIT_KINDS.includes(o.kind)).toBe(true);
 	});
 
-	it('maps HTTP 200 with successful:false to transaction_failed', () => {
+	it('maps HTTP 200 with successful:false to the uncertain kind (the lookup decides)', () => {
 		const o = transport.classifySubmitResponse(200, { successful: false });
-		expect(o.kind).toBe('transaction_failed');
-		expect(UNCERTAIN_SUBMIT_KINDS.includes(o.kind)).toBe(false);
+		expect(o.kind).toBe('unknown');
+		expect(UNCERTAIN_SUBMIT_KINDS.includes(o.kind)).toBe(true);
 	});
 
-	it('maps HTTP 200 without successful:true to transaction_failed (fail closed)', () => {
+	it('maps HTTP 200 without successful:true and a hash to the uncertain kind, never success', () => {
 		const missing = transport.classifySubmitResponse(200, { hash: 'aa' });
-		expect(missing.kind).toBe('transaction_failed');
+		expect(missing.kind).toBe('unknown');
 		const truthyString = transport.classifySubmitResponse(200, { successful: 'true' });
-		expect(truthyString.kind).toBe('transaction_failed');
+		expect(truthyString.kind).toBe('unknown');
+		const noHash = transport.classifySubmitResponse(200, { successful: true });
+		expect(noHash.kind).toBe('unknown');
 		const ok = transport.classifySubmitResponse(200, { successful: true, hash: 'aa' });
 		expect(ok.kind).toBe('success');
 	});
@@ -1464,7 +1466,7 @@ describe('guards that decide a payment outcome', () => {
 	});
 
 	it('a 200 success whose hash belongs to another transaction never settles as success', async () => {
-		const { xdr, passphrase } = buildPaymentXdr({ withMemo: true });
+		const { xdr, hash, passphrase } = buildPaymentXdr({ withMemo: true });
 		const foreignHash = 'cd'.repeat(32);
 		const httpRequest = makeHttpMock(async (opts) => {
 			const url = String(opts.url);
@@ -1489,18 +1491,20 @@ describe('guards that decide a payment outcome', () => {
 			lookupAttempts: 1,
 			lookupDelayMs: 0,
 		});
-		const outcome = await transport
-			.submitAndResolve(xdr, { networkPassphrase: passphrase, skipMemoRequiredCheck: true })
-			.then(
-				(result) => ({ result }),
-				(error: unknown) => ({ error }),
-			);
-		if ('result' in outcome) {
-			expect(outcome.result.settled).not.toBe(true);
-			expect(outcome.result.submit.kind).not.toBe('success');
-		} else {
-			expect(outcome.error).toBeInstanceOf(Error);
-		}
+		const result = await transport.submitAndResolve(xdr, {
+			networkPassphrase: passphrase,
+			skipMemoRequiredCheck: true,
+		});
+		// Uncertain, not a hash mismatch thrown after the POST: the lookup of our hash runs.
+		expect(result.settled).toBe(false);
+		expect(result.submit.kind).toBe('unknown');
+		const postIndex = httpRequest.mock.calls.findIndex(
+			(call) => String(call[0].url).endsWith('/transactions') && call[0].method === 'POST',
+		);
+		const lookupsAfterPost = httpRequest.mock.calls
+			.slice(postIndex + 1)
+			.filter((call) => String(call[0].url).includes(`/transactions/${hash}`));
+		expect(lookupsAfterPost.length).toBe(1);
 	});
 
 	it('a payment already on ledger is reported as a duplicate and not posted again', async () => {

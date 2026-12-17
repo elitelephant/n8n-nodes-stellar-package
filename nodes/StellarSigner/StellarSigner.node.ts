@@ -8,12 +8,15 @@ import type {
 import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
 import {
+	boundResponseBodies,
 	formatResultCodes,
 	HorizonTransport,
 	HorizonTransportError,
 	MemoRequiredError,
 	MIN_REMAINING_SUBMIT_SECONDS,
 	UNCERTAIN_SUBMIT_KINDS,
+	type LookupByHashResult,
+	type SubmitOutcome,
 } from '../../transport';
 import { hideSecretsInItem, scrubErrorInPlace, scrubJsonValue } from '../../transport/redact';
 import { continueFailErrorJson } from '../helpers/continueFailError';
@@ -325,21 +328,58 @@ function rejectedSignSubmitMessage(
 }
 
 function unsettledSignSubmitMessage(
-	kind: string,
+	submit: SubmitOutcome,
 	hash: string,
-	lookup?: { found?: boolean; statusCode?: number; successful?: boolean },
+	lookup?: LookupByHashResult,
 ): string {
+	const kind = submit.kind;
 	// tx_bad_seq / tx_too_late after lookup miss are not "may have been paid" for this envelope.
 	if (kind === 'tx_bad_seq' || kind === 'tx_too_late') {
 		return `Signed successfully but Horizon rejected the submit (${kind}). Hash ${hash}. Nothing was paid for this envelope.`;
 	}
+	return uncertainSubmitMessage('Signed successfully but submit', submit, hash, lookup);
+}
+
+/**
+ * Text for an uncertain submit that the lookup did not settle. It always says the
+ * payment may have been paid, names the hash, and says "do not rebuild" only with
+ * its condition. After a timeout or a dropped connection with no record found, it
+ * also names the same-sequence case (two runs that used the same sequence number:
+ * the losing one never lands). For the kind `unknown` it repeats why the answer was
+ * not taken as a result (for example HTTP 200 without a transaction record).
+ */
+function uncertainSubmitMessage(
+	lead: string,
+	submit: SubmitOutcome,
+	hash: string,
+	lookup?: LookupByHashResult,
+): string {
+	const kind = submit.kind;
 	const lookupStatus = lookup?.statusCode != null ? ` HTTP ${lookup.statusCode}` : '';
 	const detail = lookup?.found
-		? `lookup successful=${String(lookup.successful)}`
+		? 'lookup found a record that does not say successful'
 		: lookup
-			? `lookup not found yet${lookupStatus} (do not rebuild; Horizon may still be ingesting)`
+			? `lookup not found yet${lookupStatus}`
 			: 'no lookup';
-	return `Signed successfully but submit did not settle (${kind}; ${detail}). Hash ${hash} may have been paid — do not rebuild; look up this hash on Horizon before retrying.`;
+	const why = kind === 'unknown' && submit.message ? `: ${submit.message}` : '';
+	const sameSequence =
+		(kind === 'timeout' || kind === 'network_error') && lookup !== undefined && !lookup.found
+			? ' It may also never land: another transaction from this account may have used the same sequence number (for example two runs started together).'
+			: '';
+	return `${lead} did not settle (${kind}${why}; ${detail}). Hash ${hash} may have been paid: Horizon may still be ingesting it.${sameSequence} Do not rebuild until a lookup of this hash on Horizon shows it is not on the ledger after the envelope's time limit has passed.`;
+}
+
+/**
+ * Definitive text when the ledger lookup found this transaction as failed: the
+ * payment did not happen; the fee was charged and the sequence number was used.
+ */
+function failedOnLedgerMessage(lead: string, hash: string, lookup?: LookupByHashResult): string {
+	const fee = lookup?.transaction?.fee_charged;
+	const feeText =
+		fee !== undefined && fee !== null && String(fee).trim() !== ''
+			? ` (fee_charged ${String(fee)} stroops)`
+			: '';
+	return `${lead}: hash ${hash} is on the ledger as failed. The payment did not happen; only the network fee was charged${feeText} and this envelope's sequence number is used.`;
 }
 
 function remainingSubmitWindowSeconds(maxTimeRaw: string | number | undefined | null): number | undefined {
@@ -824,7 +864,7 @@ async function runSign(
 			}
 
 			if (result) {
-				json.submit = result;
+				json.submit = boundResponseBodies(result) as typeof json.submit;
 				// Fail-closed duplicate: hash already on ledger — not a fresh payment (finding 26).
 				if (result.alreadyOnLedger) {
 					const message = stopMessage(
@@ -862,13 +902,17 @@ async function runSign(
 				if (!result.settled) {
 					const kind = result.submit.kind;
 					const uncertain = (UNCERTAIN_SUBMIT_KINDS as readonly string[]).includes(kind);
+					const failedOnLedger = result.failedOnLedger === true;
 					// Definitive rejects (incl. underfunded): show result_codes + hash (finding 21).
+					// Found failed on the ledger: definitive, nothing paid.
 					// Uncertain kinds keep may-have-been-paid — except tx_bad_seq / tx_too_late.
 					let message: string;
-					if (kind === 'transaction_failed' || kind === 'transaction_malformed') {
+					if (failedOnLedger) {
+						message = failedOnLedgerMessage('Signed successfully, but', signed.hash, result.lookup);
+					} else if (kind === 'transaction_failed' || kind === 'transaction_malformed') {
 						message = rejectedSignSubmitMessage(kind, signed.hash, result.submit.body);
 					} else if (uncertain) {
-						message = unsettledSignSubmitMessage(kind, signed.hash, result.lookup);
+						message = unsettledSignSubmitMessage(result.submit, signed.hash, result.lookup);
 					} else {
 						message = rejectedSignSubmitMessage(kind, signed.hash, result.submit.body);
 					}
@@ -879,7 +923,7 @@ async function runSign(
 					}
 					// For uncertain outcomes that are NOT "may have been paid", treat submitted as false.
 					const outcomeUnknown =
-						uncertain && kind !== 'tx_bad_seq' && kind !== 'tx_too_late';
+						!failedOnLedger && uncertain && kind !== 'tx_bad_seq' && kind !== 'tx_too_late';
 					const signedExtras = { signedXdr: signed.signedXdr, hash: signed.hash };
 					if (this.continueOnFail()) {
 						const failed = continueFailErrorJson(message, {
@@ -894,6 +938,7 @@ async function runSign(
 							// Uncertain (timeout etc.): not a plain false (payment may still land).
 							submitted: outcomeUnknown ? null : false,
 							...(outcomeUnknown ? { outcomeUnknown: true } : {}),
+							...(failedOnLedger ? { failedOnLedger: true } : {}),
 							kind,
 							submit: result,
 						});
@@ -1045,7 +1090,7 @@ async function executeSubmit(
 			}
 			throw new NodeApiError(
 				this.getNode(),
-				{ message, description: 'duplicate', body: result } as never,
+				{ message, description: 'duplicate', body: boundResponseBodies(result) } as never,
 				{ message, description: 'duplicate', itemIndex: i },
 			);
 		}
@@ -1054,28 +1099,25 @@ async function executeSubmit(
 			const kind = result.submit.kind;
 			const hash = result.derivedHash;
 			const codes = formatResultCodes(result.submit.body);
-			const lookupStatus =
-				result.lookup?.statusCode != null ? ` HTTP ${result.lookup.statusCode}` : '';
 			const uncertain = (UNCERTAIN_SUBMIT_KINDS as readonly string[]).includes(kind);
+			const failedOnLedger = result.failedOnLedger === true;
 			let message: string;
-			if (kind === 'transaction_failed' || kind === 'transaction_malformed' || !uncertain) {
+			if (failedOnLedger) {
+				message = failedOnLedgerMessage('Submit', hash, result.lookup);
+			} else if (kind === 'transaction_failed' || kind === 'transaction_malformed' || !uncertain) {
 				const reason = codes || kind;
 				message = `Submit rejected (${reason}). Hash ${hash}. Nothing was paid for this envelope.`;
 			} else if (kind === 'tx_bad_seq' || kind === 'tx_too_late') {
 				message = `Submit rejected (${kind}). Hash ${hash}. Nothing was paid for this envelope.`;
 			} else {
-				const detail = result.lookup?.found
-					? `lookup successful=${String(result.lookup.successful)}`
-					: result.lookup
-						? `lookup not found yet${lookupStatus} (do not rebuild; Horizon may still be ingesting)`
-						: 'no lookup';
-				message = `Submit did not settle (${kind}; ${detail}). Hash ${hash} may have been paid — do not rebuild; look up this hash on Horizon before retrying.`;
+				message = uncertainSubmitMessage('Submit', result.submit, hash, result.lookup);
 			}
 			if (this.continueOnFail()) {
 				returnData.push({
 					json: continueFailErrorJson(message, {
 						kind,
 						hash,
+						...(failedOnLedger ? { submitted: false, failedOnLedger: true } : {}),
 						settled: result.settled,
 						alreadyOnLedger: result.alreadyOnLedger,
 						derivedHash: result.derivedHash,
@@ -1091,14 +1133,16 @@ async function executeSubmit(
 				{
 					message,
 					description: kind,
-					body: result,
+					body: boundResponseBodies(
+						failedOnLedger ? { ...result, submitted: false } : result,
+					),
 				} as never,
 				{ message, description: kind, itemIndex: i },
 			);
 		}
 
 		returnData.push({
-			json: scrubJsonValue(result) as INodeExecutionData['json'],
+			json: boundResponseBodies(scrubJsonValue(result)) as INodeExecutionData['json'],
 			pairedItem: { item: i },
 		});
 	}

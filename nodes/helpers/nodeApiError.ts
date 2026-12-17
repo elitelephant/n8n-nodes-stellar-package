@@ -2,6 +2,7 @@ import type { INode } from 'n8n-workflow';
 import { NodeApiError } from 'n8n-workflow';
 
 import type { HorizonTransportError } from '../../transport';
+import { boundBody, boundResponseBodies } from '../../transport/boundBody';
 import { scrubJsonValue, scrubSecretShapes } from '../../transport/redact';
 
 export type SignedXdrErrorExtras = {
@@ -14,7 +15,8 @@ export type SignedXdrErrorExtras = {
  * (n8n setDefaultStatusCodeMessage).
  * Optional signedXdrExtras attach the already-signed envelope on the error body
  * (submit-after-sign failures) so hosts that expose error JSON can recover it.
- * Message, description and body pass the secret scrub before the error is built.
+ * Message, description and body pass the secret scrub before the error is built;
+ * then the Horizon response body is size-bounded (see `boundBody`).
  */
 export function throwHorizonNodeApiError(
 	node: INode,
@@ -22,9 +24,10 @@ export function throwHorizonNodeApiError(
 	itemIndex?: number,
 	signedXdrExtras?: SignedXdrErrorExtras,
 ): never {
+	const responseBody = boundBody(error.body);
 	const body: Record<string, unknown> =
-		error.body !== undefined && typeof error.body === 'object' && error.body !== null
-			? { ...(error.body as Record<string, unknown>) }
+		responseBody !== undefined && typeof responseBody === 'object' && responseBody !== null
+			? { ...(responseBody as Record<string, unknown>) }
 			: {};
 	if (signedXdrExtras !== undefined) {
 		body.signedXdr = signedXdrExtras.signedXdr;
@@ -36,7 +39,7 @@ export function throwHorizonNodeApiError(
 		description: error.kind,
 	};
 	if (error.statusCode != null) errorResponse.httpCode = String(error.statusCode);
-	if (Object.keys(body).length > 0) errorResponse.body = scrubJsonValue(body);
+	if (Object.keys(body).length > 0) errorResponse.body = boundResponseBodies(scrubJsonValue(body));
 	const description =
 		signedXdrExtras !== undefined
 			? `${error.kind}; signedXdr in error body (hash ${signedXdrExtras.hash})`
@@ -68,7 +71,7 @@ export function throwSignedSubmitNodeApiError(
 			message: cleanMessage,
 			description: cleanDescription,
 			body: {
-				...((scrubJsonValue(extraBody ?? {}) as Record<string, unknown>)),
+				...(boundResponseBodies(scrubJsonValue(extraBody ?? {})) as Record<string, unknown>),
 				signedXdr: signedXdrExtras.signedXdr,
 				hash: signedXdrExtras.hash,
 			},

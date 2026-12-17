@@ -1,3 +1,4 @@
+import { boundResponseBodies } from '../../transport/boundBody';
 import { scrubJsonValue, scrubSecretShapes } from '../../transport/redact';
 
 /**
@@ -9,6 +10,8 @@ import { scrubJsonValue, scrubSecretShapes } from '../../transport/redact';
  *
  * The message and every string under details (Horizon bodies included, at any
  * depth) pass the secret scrub; envelope and hash fields are left as they are.
+ * Then every `body` and `lookup.transaction` under details is size-bounded
+ * (see `boundBody`).
  */
 export const CONTINUE_FAIL_ERROR_KEYS = ['error', 'message', 'details'] as const;
 
@@ -24,10 +27,12 @@ export function continueFailErrorJson(
 ): ContinueFailErrorJson {
 	const out: ContinueFailErrorJson = { error: scrubSecretShapes(message) };
 	if (details) {
-		const cleaned: Record<string, unknown> = {};
+		const scrubbed: Record<string, unknown> = {};
 		for (const [k, v] of Object.entries(details)) {
-			if (v !== undefined) cleaned[k] = scrubJsonValue(v);
+			if (v !== undefined) scrubbed[k] = scrubJsonValue(v);
 		}
+		// Scrub first, then bound every Horizon body and lookup record (at any depth).
+		const cleaned = boundResponseBodies(scrubbed) as Record<string, unknown>;
 		if (Object.keys(cleaned).length > 0) {
 			out.details = cleaned;
 		}

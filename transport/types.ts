@@ -1,3 +1,5 @@
+import { boundBody } from './boundBody';
+
 /**
  * Narrow HTTP helper shape used by HorizonTransport.
  * Matches the options n8n documents for this.helpers.httpRequest.
@@ -102,6 +104,11 @@ export const FINAL_SUBMIT_KINDS: readonly SubmitOutcomeKind[] = [
 export interface SubmitOutcome {
 	kind: SubmitOutcomeKind;
 	statusCode?: number;
+	/**
+	 * Full response body: the outcome is decided from it (success hash, result
+	 * codes). Bounded only where it leaves the code. A `network_error` outcome
+	 * carries the bounded copy of its caught error.
+	 */
 	body?: unknown;
 	headers?: Record<string, string>;
 	message: string;
@@ -116,6 +123,10 @@ export interface LookupByHashResult {
 
 export class HorizonTransportError extends Error {
 	readonly statusCode?: number;
+	/**
+	 * The response body, bounded (see `boundBody`): a stored copy for error
+	 * output. No outcome decision reads it.
+	 */
 	readonly body?: unknown;
 	readonly kind: string;
 
@@ -123,7 +134,7 @@ export class HorizonTransportError extends Error {
 		super(message);
 		this.name = 'HorizonTransportError';
 		this.statusCode = opts.statusCode;
-		this.body = opts.body;
+		this.body = boundBody(opts.body);
 		this.kind = opts.kind ?? 'horizon_error';
 	}
 }

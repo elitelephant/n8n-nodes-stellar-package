@@ -199,8 +199,8 @@
 		"id": "M29",
 		"cat": "hash check (success body hash vs XDR)",
 		"file": "transport/horizonTransport.ts",
-		"find": "\t\t\t\t\tbodyHash !== normalizeTxHash(lookupHash) &&\n",
-		"replace": "\t\t\t\t\tfalse &&\n"
+		"find": "\t\tbodyHash !== normalizeTxHash(lookupHash) &&\n",
+		"replace": "\t\tfalse &&\n"
 	},
 	{
 		"id": "M30",

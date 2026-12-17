@@ -59,6 +59,28 @@ export const BOOTSTRAP_CATCHUP_MS = 5 * 60 * 1000;
  */
 export const BOOTSTRAP_RECENT_MS = BOOTSTRAP_CATCHUP_MS;
 
+/** Result of {@link HorizonTransport.submitAndResolve}. */
+export type SubmitAndResolveResult = {
+	submit: SubmitOutcome;
+	lookup?: LookupByHashResult;
+	derivedHash: string;
+	envelopeHash: string;
+	settled?: boolean;
+	/** True when this hash was already successful on ledger — not a new payment. */
+	alreadyOnLedger?: boolean;
+	/**
+	 * True when the identity-checked lookup found this transaction on the ledger as
+	 * failed (`successful: false`): definitive, the payment did not happen, the fee
+	 * was charged and the sequence number was used.
+	 */
+	failedOnLedger?: boolean;
+	/**
+	 * Only with `lookupAfterReject`: after a definitive reject, the lookup did not
+	 * find this transaction (404, a failed lookup, or another transaction's record).
+	 */
+	notOnLedger?: boolean;
+};
+
 export type PollPaymentsOptions = {
 	inboundOnly?: boolean;
 	/** Fetch Test Event: return one recent inbound; caller must not persist nextCursor. */
@@ -305,6 +327,58 @@ function asRecord(value: unknown): HorizonJson {
 		return value as HorizonJson;
 	}
 	return {};
+}
+
+/** A Horizon transaction record: an object with successful === true and a non-empty text hash. */
+function isTransactionRecord(body: unknown): boolean {
+	const record = asRecord(body);
+	return (
+		record.successful === true && typeof record.hash === 'string' && record.hash.trim() !== ''
+	);
+}
+
+/** A ledger record that says the transaction failed (successful is exactly false). */
+function isFailedRecord(transaction: HorizonJson | undefined): boolean {
+	return transaction !== undefined && transaction.successful === false;
+}
+
+/**
+ * A success answer counts only when its hash is this envelope's (lookup or
+ * envelope hash). Otherwise it is rewritten to the uncertain kind `unknown`,
+ * with status and body kept and a message that names both hashes.
+ */
+function successHashCheck(
+	submit: SubmitOutcome,
+	lookupHash: string,
+	envelopeHash: string,
+): SubmitOutcome {
+	const body = asRecord(submit.body);
+	const bodyHash = body.hash != null ? normalizeTxHash(String(body.hash)) : '';
+	const ours = normalizeTxHash(lookupHash);
+	if (!bodyHash) {
+		return {
+			...submit,
+			kind: 'unknown',
+			message: `Horizon answered HTTP ${submit.statusCode ?? 200} without a transaction hash (possible redirect or a body that is not a submit answer); the payment may have landed under hash ${ours}. Use an https:// Horizon URL`,
+		};
+	}
+	if (
+		bodyHash !== normalizeTxHash(lookupHash) &&
+		bodyHash !== normalizeTxHash(envelopeHash)
+	) {
+		return {
+			...submit,
+			kind: 'unknown',
+			message: `Horizon answered success for hash ${bodyHash}, not this envelope's hash ${ours} (envelope ${normalizeTxHash(envelopeHash)}); check network passphrase`,
+		};
+	}
+	return submit;
+}
+
+/** True when a body carries Horizon's `extras.result_codes` object. */
+function hasResultCodes(body: unknown): boolean {
+	const codes = asRecord(asRecord(body).extras).result_codes;
+	return codes != null && typeof codes === 'object' && !Array.isArray(codes);
 }
 
 function headerMap(headers: unknown): Record<string, string> {
@@ -1823,18 +1897,29 @@ export class HorizonTransport {
 	 */
 	classifySubmitResponse(statusCode: number, body: unknown): SubmitOutcome {
 		const record = asRecord(body);
-		const title = String(record.title ?? '');
-		const detail = formatDetail(record);
+		const rawTitle = String(record.title ?? '');
+		// The message repeats at most 200 characters of Horizon's title and 300 of its detail
+		// (an answer can be megabytes long); the kind is decided from the full values.
+		const title = rawTitle.slice(0, 200);
+		const detail = formatDetail(record).slice(0, 300);
 		const type = String(record.type ?? '');
 		// Sync uses `status`; async submit uses `tx_status` (Horizon OpenAPI).
 		const asyncStatus = String(record.tx_status ?? record.status ?? '');
 		const txCode = transactionResultCode(body);
 
 		let kind: SubmitOutcomeKind = 'unknown';
+		let note = '';
 		if (statusCode === 200) {
-			// Require successful === true (fail closed when missing/false/other).
-			if (record.successful === true) kind = 'success';
-			else kind = 'transaction_failed';
+			// Success only for a transaction record: successful === true and a hash.
+			// Any other 200 (empty, HTML, a list page, a pending status, no hash,
+			// successful false) is not a Horizon answer to this submit: the payment may
+			// have landed, so it stays uncertain and the hash lookup decides.
+			if (isTransactionRecord(body)) kind = 'success';
+			else {
+				kind = 'unknown';
+				note =
+					'Horizon answered HTTP 200 but not with a transaction record; the payment may have landed (look up the hash)';
+			}
 		} else if (statusCode === 201 || asyncStatus === 'PENDING') kind = 'pending';
 		else if (statusCode === 409 || asyncStatus === 'DUPLICATE') kind = 'duplicate';
 		else if (statusCode === 429) kind = 'rate_limited';
@@ -1844,24 +1929,31 @@ export class HorizonTransport {
 		else if (statusCode === 503 && asyncStatus === 'TRY_AGAIN_LATER') kind = 'try_again_later';
 		else if (statusCode === 503) kind = 'stale_history';
 		else if (statusCode === 400) {
-			if (type.includes('transaction_malformed') || title.includes('Malformed')) {
+			if (type.includes('transaction_malformed') || rawTitle.includes('Malformed')) {
 				kind = 'transaction_malformed';
 			} else if (txCode === 'tx_bad_seq') {
 				kind = 'tx_bad_seq';
 			} else if (txCode === 'tx_too_late') {
 				kind = 'tx_too_late';
-			} else if (asyncStatus === 'ERROR') {
+			} else if (hasResultCodes(body)) {
 				kind = 'transaction_failed';
 			} else {
-				kind = 'transaction_failed';
+				// A 400 without Horizon result codes (a gateway page, an empty body) is not
+				// Horizon's reject of this transaction: uncertain, the hash lookup decides.
+				kind = 'unknown';
+				note =
+					'Horizon answered HTTP 400 without result codes; the payment may have landed (look up the hash)';
 			}
 		} else if (statusCode >= 500) kind = 'server_error';
 
+		const base = `Horizon submit ${kind} (HTTP ${statusCode})`;
 		return {
 			kind,
 			statusCode,
 			body,
-			message: `Horizon submit ${kind} (HTTP ${statusCode})${title ? `: ${title}` : ''}${detail ? ` — ${detail}` : ''}`,
+			message: note
+				? `${note}${title ? `: ${title}` : ''}`
+				: `${base}${title ? `: ${title}` : ''}${detail ? ` — ${detail}` : ''}`,
 		};
 	}
 
@@ -2094,16 +2186,15 @@ export class HorizonTransport {
 			skipMemoRequiredCheck?: boolean;
 			skipNetworkPassphraseCheck?: boolean;
 			timeoutMs?: number;
+			/**
+			 * After a definitive reject (`transaction_failed`, `transaction_malformed`),
+			 * run one lookup by hash with the identity check, and report whether the
+			 * transaction is on the ledger as failed (`failedOnLedger`, its sequence
+			 * number was used) or not there (`notOnLedger`). Off by default.
+			 */
+			lookupAfterReject?: boolean;
 		},
-	): Promise<{
-		submit: SubmitOutcome;
-		lookup?: LookupByHashResult;
-		derivedHash: string;
-		envelopeHash: string;
-		settled?: boolean;
-		/** True when this hash was already successful on ledger — not a new payment. */
-		alreadyOnLedger?: boolean;
-	}> {
+	): Promise<SubmitAndResolveResult> {
 		if (!opts.skipNetworkPassphraseCheck) {
 			await this.assertNetworkPassphrase(opts.networkPassphrase);
 		}
@@ -2158,32 +2249,22 @@ export class HorizonTransport {
 			};
 		}
 
-		const submit = await this.submitTransactionXdr(xdrBase64, {
+		let submit = await this.submitTransactionXdr(xdrBase64, {
 			timeoutMs: opts.timeoutMs,
 		});
 
+		if (submit.kind === 'success') {
+			// The POST was sent, so a success answer whose hash is missing or another
+			// transaction's is uncertain, never an error with no lookup: the payment may
+			// have landed. The identity-checked lookup below decides.
+			submit = successHashCheck(submit, lookupHash, envelopeHash);
+		}
+
 		if (!UNCERTAIN_SUBMIT_KINDS.includes(submit.kind)) {
-			if (submit.kind === 'success') {
-				const body = asRecord(submit.body);
-				const bodyHash =
-					body.hash != null ? normalizeTxHash(String(body.hash)) : '';
-				// Require a real matching hash — HTTP 200 list bodies (e.g. http→https redirect
-				// turned POST into GET /transactions) must not count as settled success.
-				if (!bodyHash) {
-					throw new HorizonTransportError(
-						'Horizon returned HTTP 200 without a transaction hash; refusing to treat as success (possible redirect or non-submit body). Use https:// Horizon URL and confirm the payment hash on Horizon before retrying.',
-						{ kind: 'hash_mismatch', body: submit.body, statusCode: submit.statusCode },
-					);
-				}
-				if (
-					bodyHash !== normalizeTxHash(lookupHash) &&
-					bodyHash !== normalizeTxHash(envelopeHash)
-				) {
-					throw new HorizonTransportError(
-						`Horizon success hash (${bodyHash}) does not match XDR lookup (${normalizeTxHash(lookupHash)}) or envelope (${normalizeTxHash(envelopeHash)}); check network passphrase`,
-						{ kind: 'hash_mismatch', body: submit.body, statusCode: submit.statusCode },
-					);
-				}
+			const definitiveReject =
+				submit.kind === 'transaction_failed' || submit.kind === 'transaction_malformed';
+			if (opts.lookupAfterReject && definitiveReject) {
+				return await this.resolveAfterReject(submit, lookupHash, envelopeHash, allowedHashes);
 			}
 			return {
 				submit,
@@ -2208,6 +2289,39 @@ export class HorizonTransport {
 			envelopeHash,
 			settled: alreadyOnLedger ? false : ledgerSuccess,
 			alreadyOnLedger: alreadyOnLedger || undefined,
+			failedOnLedger: identityOk && isFailedRecord(lookup.transaction) ? true : undefined,
 		};
+	}
+
+	/**
+	 * One lookup by hash after a definitive reject (see `lookupAfterReject`).
+	 * Found and failed: the sequence number was used. Found and successful should
+	 * not happen after a reject; it is returned as uncertain, never as nothing paid.
+	 */
+	private async resolveAfterReject(
+		submit: SubmitOutcome,
+		lookupHash: string,
+		envelopeHash: string,
+		allowedHashes: readonly string[],
+	): Promise<SubmitAndResolveResult> {
+		const lookup = await this.lookupByHash(lookupHash, { allowedHashes });
+		const identityOk =
+			lookup.found === true &&
+			lookupResponseMatchesIdentity(lookup.transaction, allowedHashes);
+		const base = { lookup, derivedHash: lookupHash, envelopeHash, settled: false };
+		if (identityOk && isFailedRecord(lookup.transaction)) {
+			return { ...base, submit, failedOnLedger: true };
+		}
+		if (identityOk && lookup.successful === true) {
+			return {
+				...base,
+				submit: {
+					...submit,
+					kind: 'unknown',
+					message: `Horizon rejected the submit (${submit.kind}), but the ledger lookup found hash ${normalizeTxHash(lookupHash)} as successful`,
+				},
+			};
+		}
+		return { ...base, submit, notOnLedger: true };
 	}
 }

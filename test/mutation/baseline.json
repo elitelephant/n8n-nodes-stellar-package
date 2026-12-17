@@ -9,7 +9,7 @@
 		{
 			"id": "M30",
 			"kind": "equivalent",
-			"reason": "A 200 answer without a hash still fails as a hash mismatch, so it never counts as settled. Only the hint in the message changes; the outcome handling after submit is being reworked, so the text is not pinned."
+			"reason": "A 200 success answer without a hash is already classed uncertain before this check, and if one reached it the next check (hash differs from this envelope) gives the same uncertain outcome and lookup. Only the wording of the message changes."
 		},
 		{
 			"id": "M56",

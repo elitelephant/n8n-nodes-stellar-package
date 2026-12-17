@@ -224,15 +224,17 @@ describe('Require matching hash; https Horizon', () => {
 		const transport = new HorizonTransport({
 			httpRequest: httpRequest as never,
 			horizonUrl: 'https://horizon-testnet.stellar.org',
+			lookupDelayMs: 0,
 		});
-		// Fail-closed classify: HTTP 200 without successful:true is transaction_failed
-		// (not success), so the redirect-shaped list body cannot settle as paid.
+		// HTTP 200 without a transaction record for this hash is uncertain (not success,
+		// not a final reject): the redirect-shaped list body cannot settle as paid, and
+		// the hash lookup decides.
 		const result = await transport.submitAndResolve(signed.signedXdr, {
 			networkPassphrase: PASSPHRASE,
 			expectedHash: hash,
 			skipMemoRequiredCheck: true,
 		});
-		expect(result.submit.kind).toBe('transaction_failed');
+		expect(result.submit.kind).toBe('unknown');
 		expect(result.settled).toBe(false);
 	});
 
