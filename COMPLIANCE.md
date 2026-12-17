@@ -5,12 +5,14 @@ This package ships a build-time bundle of `@stellar/stellar-sdk/base` **17.5.0**
 ### Cloud eligibility — `strict` + default ESLint
 
 - `package.json` → `n8n.strict` is **`true`** (matches SOW PDF §3 / working copy §4).
-- `eslint.config.mjs` is the exact `@n8n/node-cli` default template (`import { config } from '@n8n/node-cli/eslint'; export default config;`) — no custom ignores, no folder-wide eslint-disable.
+- `eslint.config.mjs` is the exact `@n8n/node-cli` default template (`import { config } from '@n8n/node-cli/eslint'; export default config;`) — no custom ignores, no folder-wide eslint-disable, and no `eslint-disable` comment in `nodes/`, `credentials/`, `transport/` or `bundled/` (a check fails if one appears).
 - Tests import TypeScript sources (and JSON fixtures) instead of `node:fs` / `node:path` / `node:url` / `node:module`, which the Cloud rule `@n8n/community-nodes/no-restricted-imports` bans (builtins are not allowlisted; only `crypto` / `node:crypto`, listed modules, and package.json **devDependency** names).
 
-### SDK pin deviation (CAP-84)
+### SDK version deviation
 
-The submitted SOW pin of SDK `/base` **17.1.0** (SOW PDF §3 / working copy §4) is superseded here by **17.5.0** for CAP-84 / protocol 30 Address support (`Address`, muxed-contract StrKey helpers). Raise with SDF if the SOW pin must win over the CAP-84 need.
+Deviation from the SOW (Deliverable 1 pins the bundled SDK at 17.1.0): this package bundles 17.5.0. Pending SDF; to be raised with SDF when the evidence is sent.
+
+Reason: the SDK's CAP-84 / protocol 30 `Address` support, including muxed-contract StrKey helpers. No node uses those helpers today: a search of `nodes/`, `transport/` and `credentials/` finds none, and only the SDK smoke test (`test/sdkSmoke.test.ts`) does. This deviation stays open until SDF agrees to it in writing or the bundle goes back to the SOW's version; nothing here calls it met.
 
 ## Bundle
 
@@ -68,15 +70,13 @@ Build may add 0…`saltMax` seconds to `maxTime` where `saltMax = min(31, max(0,
 
 `BOOTSTRAP_CATCHUP_MS` is **5 minutes** of `created_at` catch-up on first poll — not XDR TTL. Separately, a ~20×200 page cap can stop catch-up early; `incompleteBootstrap: true` marks that case. Do not widen the 5-minute window to compensate for page-cap loss.
 
-## Credential Test and `helpers.request`
+## Credential Test
 
-n8n credential Test helpers expose **`helpers.request` only** (`ICredentialTestFunctions`), not `httpRequest`. Using `httpRequest` in a credential test throws `is not a function`.
+**Stellar API** uses n8n's declarative test: n8n sends one GET to the credential's Horizon URL (`/`) and reports a refused or failed connection in its own words. A rule fails the test when the answer has no `network_passphrase` at its root, so a URL that is not Horizon (for example `https://example.com`) fails with "This URL did not answer like Horizon". The package has no code in this path. It does **not** compare the credential's Network Passphrase with Horizon's: a wrong passphrase passes the Test button. Build, Sign, Submit and the Trigger pin the passphrase against Horizon when they run, and refuse on a mismatch.
 
-**StellarApi** cannot use a pure declarative `ICredentialTestRequest` for the product check: `rules` only support `responseCode` (HTTP error codes) and `responseSuccessBody` (fail when `body[key] ===` a **static** value — meant for error payloads on 2xx). Rules do **not** compare Horizon’s `network_passphrase` to the credential’s Network Passphrase, so passphrase match and Horizon-shaped JSON stay in a function test.
+**Stellar Wallet API** uses a function test with local checks only and no network call. The Secret Key must be a checksum-valid `S…` seed (an empty field, a public G-address and a bad checksum each get their own text); the signing policy minimum must be complete (the same *why* texts as Sign); Horizon URL and Network Passphrase must not be empty. It never reaches Horizon, so a wrong URL or passphrase on a Wallet credential passes the Test button and is refused when Sign runs. It never echoes the Secret Key.
 
-**StellarWalletApi** uses the same Horizon GET via literal `this.helpers.request(...)`, plus StrKey secret checksum (G-address / bad checksum / missing are distinct) and incomplete-policy refuse using the same WHY strings as Sign (`policyGuard`).
-
-The community scanner rule `no-deprecated-workflow-functions` flags literal `.request`. That is a **false positive for this credential-test-only path**: there is no `httpRequest` on the credential helper surface. Do **not** obfuscate the helper name (no `['re','quest'].join('')`). Leave the literal call; treat a scanner hit as documented evidence here, not as a reason to hide the call. Package `npm run lint` allows this line via an adjacent `eslint-disable-next-line` with that rationale; local `scan-community-package` may still report it (and the compiled `dist/` copy) — that is expected under Cloud eligibility, not a reason to change the helper.
+Why no network call in a function test: n8n gives a function credential test one network helper, `helpers.request`, which n8n marks deprecated, and the community scanner reports every access to it (`no-deprecated-workflow-functions`). The scanner must report no errors on either pass, and the package keeps no lint-disable comment, so no credential test here touches that helper. `httpRequest` is not available to credential tests (it throws `is not a function`), and nothing here works around the rule by hiding the helper's name.
 
 ## One credential per Signer operation
 
@@ -87,7 +87,7 @@ The conditions read Operation through the root path `/operation`, not through a 
 ## Wallet credential and expression risk
 
 - `stellarApi` holds Horizon URL + network passphrase only (read/build). It must not store a secret seed.
-- `stellarWalletApi` holds the secret seed, Horizon URL + network passphrase (credential reachability / future submit), and signing policy fields (Allowed Operations, Maximum Amounts, Allowed Assets, Allowed Destinations, Maximum Fee, Allow Message Signing). Its credential `test` checks StrKey secret validity, incomplete policy (Amounts / Destinations / positive Maximum Fee), then Horizon root + passphrase match, and must not surface `secretKey`.
+- `stellarWalletApi` holds the secret seed, Horizon URL + network passphrase (used by Sign with Submit to Horizon on), and signing policy fields (Allowed Operations, Maximum Amounts, Allowed Assets, Allowed Destinations, Maximum Fee, Allow Message Signing). Its credential `test` checks StrKey secret validity and the incomplete-policy minimum (Amounts / Destinations / positive Maximum Fee) locally, makes no network call, and must not surface `secretKey`.
 - Store the secret only in the credential password field. Never paste it into node parameters, workflow JSON, tests outputs, or docs.
 - Policy parsing is fail-closed: an illegible policy field invalidates the whole policy (it is never treated as “no limit”). Parser error text names the field and how to fix it; it must not echo the entered value.
 - A credential policy is enforced only by node code on the paths that run it — not by Stellar or by n8n itself. n8n expressions that resolve credential field values are an expression risk: whatever the expression resolves to is what the node reads. Prefer static credential fields for policy bounds.
@@ -96,7 +96,7 @@ The conditions read Operation through the root path `/operation`, not through a 
 ## What this package runs (from 0.0.3)
 
 - Unsigned **Payment › Build**, Signer **refuse** without a complete policy, within-policy **Sign** (+ optional submit), Submit of already-signed XDR, Horizon reads / Check Paid / Trigger.
-- Gate, locally and in CI, in this order: `lint` → `build` → `check:xdr` → `check:controls` → `test` → `scan` (build runs before the tests and before the published-files scanner pass).
+- Gate, locally and in CI: `npm run ci` runs `lint`, `lint:n8n` (n8n's own `n8n-node lint`), `build`, `check:xdr`, `check:controls`, `test`, `test:dist`, `check:scripts` and `scan`, in that order (build runs before the tests and before the published-files scanner pass). The result of each run is in the CI run linked at the release tag.
 - Scanner layout: `nodes/` and `credentials/` at the package root (not under `src/`), as required for scanner 1.5.0 local source glob.
 
 ## How releases are published

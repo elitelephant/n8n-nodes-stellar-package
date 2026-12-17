@@ -1,25 +1,16 @@
-import { describe, expect, it, vi } from 'vitest';
-import {
-	testStellarApiCredential,
-	testStellarWalletCredential,
-	evaluateHorizonRoot,
-} from '../credentials/horizonCredentialTest';
+import { describe, expect, it } from 'vitest';
+import { StellarApi } from '../credentials/StellarApi.credentials';
+import { StellarWalletApi } from '../credentials/StellarWalletApi.credentials';
+import { testStellarWalletCredential } from '../credentials/horizonCredentialTest';
 import { WHY } from '../nodes/StellarSigner/policyGuard';
 import * as sdk from '@stellar/stellar-sdk/base';
 
 const PASSPHRASE = 'Test SDF Network ; September 2015';
 /** Checksum-valid throwaway seed (not a funded account). Regenerated each process. */
 const VALID_SEED = sdk.Keypair.random().secret();
-/** Well-formed S-shape that fails StrKey checksum (Problem 23). */
+/** Well-formed S-shape that fails StrKey checksum. */
 const BAD_CHECKSUM_SEED = `S${'A'.repeat(55)}`;
 const G_ADDRESS = sdk.Keypair.random().publicKey();
-
-function makeCtx(request: ReturnType<typeof vi.fn>) {
-	return {
-		helpers: { request },
-		logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-	};
-}
 
 const completePolicy = {
 	maxAmounts: 'XLM=10',
@@ -27,237 +18,160 @@ const completePolicy = {
 	maxFee: 1000,
 };
 
-describe('evaluateHorizonRoot', () => {
-	it('accepts Horizon-shaped body with matching passphrase', () => {
-		expect(evaluateHorizonRoot({ network_passphrase: PASSPHRASE }, PASSPHRASE)).toEqual({
-			status: 'OK',
-			message: 'Connection tested successfully',
-		});
+const baseWalletData = {
+	horizonUrl: 'https://horizon-testnet.stellar.org',
+	networkPassphrase: PASSPHRASE,
+	secretKey: VALID_SEED,
+	...completePolicy,
+};
+
+/**
+ * What the credential Test gets as `this`. Any property read means the test
+ * reached for a helper (network or otherwise); the Wallet test must not.
+ */
+function untouchableContext(touched: string[]) {
+	return new Proxy(
+		{},
+		{
+			get(_target, prop) {
+				touched.push(String(prop));
+				throw new Error(`credential Test touched this.${String(prop)}`);
+			},
+		},
+	);
+}
+
+describe('Stellar API credential Test is declarative', () => {
+	const credential = new StellarApi();
+
+	it('is a request description, not a function', () => {
+		expect(typeof credential.test).toBe('object');
 	});
 
-	it('rejects missing network_passphrase', () => {
-		const result = evaluateHorizonRoot({ hello: 'world' }, PASSPHRASE);
-		expect(result.status).toBe('Error');
-		expect(result.message).toMatch(/missing network_passphrase/);
+	it('asks the credential Horizon URL for its root', () => {
+		const test = credential.test as { request?: { baseURL?: string; url?: string } };
+		expect(test.request?.baseURL).toBe('={{$credentials.horizonUrl}}');
+		expect(test.request?.url).toBe('/');
+	});
+
+	it('fails a URL whose root answer has no network_passphrase, with a Horizon-specific text', () => {
+		const test = credential.test as {
+			rules?: Array<{ type: string; properties: { key: string; value: unknown; message: string } }>;
+		};
+		expect(test.rules).toHaveLength(1);
+		const rule = test.rules![0]!;
+		expect(rule.type).toBe('responseSuccessBody');
+		expect(rule.properties.key).toBe('network_passphrase');
+		expect(rule.properties.value).toBeUndefined();
+		expect(rule.properties.message).toMatch(/did not answer like Horizon/);
+	});
+
+	it('does not carry the network passphrase check any more (nodes pin it when they run)', () => {
+		const text = JSON.stringify(credential.properties.map((p) => p.description));
+		expect(text).not.toMatch(/Credential Test compares/i);
+		expect(text).not.toMatch(/Credential Test checks Horizon-shaped JSON and that Network Passphrase matches/i);
 	});
 });
 
-describe('testStellarApiCredential (literal helpers.request)', () => {
-	it('succeeds with Horizon-shaped root and matching passphrase', async () => {
-		const request = vi.fn(async () => ({ network_passphrase: PASSPHRASE }));
-		const ctx = makeCtx(request);
-		const result = await testStellarApiCredential.call(ctx as never, {
-			data: {
-				horizonUrl: 'https://horizon-testnet.stellar.org',
-				networkPassphrase: PASSPHRASE,
-			},
+describe('Stellar Wallet credential Test makes no network call', () => {
+	const credential = new StellarWalletApi();
+
+	it('is a function (local checks only)', () => {
+		expect(typeof credential.test).toBe('function');
+	});
+
+	it('succeeds for a checksum-valid secret key and a complete policy, touching nothing on this', async () => {
+		const touched: string[] = [];
+		const result = await testStellarWalletCredential.call(untouchableContext(touched) as never, {
+			data: { ...baseWalletData },
 		});
 		expect(result).toEqual({ status: 'OK', message: 'Connection tested successfully' });
-		expect(request).toHaveBeenCalledOnce();
-		expect(request.mock.calls[0]?.[0]).toMatchObject({
-			uri: 'https://horizon-testnet.stellar.org/',
-			method: 'GET',
-			json: true,
-		});
+		expect(touched).toEqual([]);
 	});
 
-	it('fails distinctly when helpers.request throws (bad URL / unreachable)', async () => {
-		const request = vi.fn(async () => {
-			throw new Error('connect ECONNREFUSED');
-		});
-		const ctx = makeCtx(request);
-		const result = await testStellarApiCredential.call(ctx as never, {
-			data: {
-				horizonUrl: 'https://not-horizon.example',
-				networkPassphrase: PASSPHRASE,
-			},
+	it('is the function the credential type exposes', () => {
+		expect(credential.test).toBe(testStellarWalletCredential);
+	});
+
+	it('fails distinctly for a missing Horizon URL', async () => {
+		const result = await testStellarWalletCredential.call(untouchableContext([]) as never, {
+			data: { ...baseWalletData, horizonUrl: '  ' },
 		});
 		expect(result.status).toBe('Error');
-		expect(result.message).toMatch(/Could not reach Horizon/);
-		expect(result.message).toMatch(/ECONNREFUSED/);
+		expect(result.message).toMatch(/Horizon URL is required/);
 	});
 
-	it('fails distinctly when body is not Horizon JSON', async () => {
-		const request = vi.fn(async () => ({ hello: 'world' }));
-		const ctx = makeCtx(request);
-		const result = await testStellarApiCredential.call(ctx as never, {
-			data: {
-				horizonUrl: 'https://example.com',
-				networkPassphrase: PASSPHRASE,
-			},
+	it('fails distinctly for a missing Network Passphrase', async () => {
+		const result = await testStellarWalletCredential.call(untouchableContext([]) as never, {
+			data: { ...baseWalletData, networkPassphrase: '' },
 		});
 		expect(result.status).toBe('Error');
-		expect(result.message).toMatch(/missing network_passphrase/);
+		expect(result.message).toMatch(/Network Passphrase is required/);
 	});
 
-	it('fails distinctly when passphrase does not match Horizon', async () => {
-		const request = vi.fn(async () => ({ network_passphrase: PASSPHRASE }));
-		const ctx = makeCtx(request);
-		const result = await testStellarApiCredential.call(ctx as never, {
-			data: {
-				horizonUrl: 'https://horizon-testnet.stellar.org',
-				networkPassphrase: 'Public Global Stellar Network ; September 2015',
-			},
-		});
-		expect(result.status).toBe('Error');
-		expect(result.message).toMatch(/does not match/);
-	});
-
-	it('does not call httpRequest (credential helpers expose request only)', async () => {
-		const request = vi.fn(async () => ({ network_passphrase: PASSPHRASE }));
-		const httpRequest = vi.fn(async () => {
-			throw new Error('httpRequest must not be used in credential test');
-		});
-		const ctx = {
-			helpers: { request, httpRequest },
-			logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-		};
-		const result = await testStellarApiCredential.call(ctx as never, {
-			data: {
-				horizonUrl: 'https://horizon-testnet.stellar.org',
-				networkPassphrase: PASSPHRASE,
-			},
-		});
-		expect(result.status).toBe('OK');
-		expect(request).toHaveBeenCalled();
-		expect(httpRequest).not.toHaveBeenCalled();
-	});
-});
-
-describe('testStellarWalletCredential (StrKey + policy + Horizon)', () => {
-	it('succeeds when secret checksum, policy, and Horizon match', async () => {
-		const request = vi.fn(async () => ({ network_passphrase: PASSPHRASE }));
-		const ctx = makeCtx(request);
-		const result = await testStellarWalletCredential.call(ctx as never, {
-			data: {
-				horizonUrl: 'https://horizon-testnet.stellar.org/',
-				networkPassphrase: PASSPHRASE,
-				secretKey: VALID_SEED,
-				...completePolicy,
-			},
-		});
-		expect(result.status).toBe('OK');
-		expect(request).toHaveBeenCalledOnce();
-	});
-
-	it('fails distinctly for missing secret before calling request', async () => {
-		const request = vi.fn(async () => ({ network_passphrase: PASSPHRASE }));
-		const ctx = makeCtx(request);
-		const result = await testStellarWalletCredential.call(ctx as never, {
-			data: {
-				horizonUrl: 'https://horizon-testnet.stellar.org',
-				networkPassphrase: PASSPHRASE,
-				secretKey: '',
-				...completePolicy,
-			},
+	it('fails distinctly for a missing secret key', async () => {
+		const result = await testStellarWalletCredential.call(untouchableContext([]) as never, {
+			data: { ...baseWalletData, secretKey: '' },
 		});
 		expect(result.status).toBe('Error');
 		expect(result.message).toMatch(/Secret Key is required/);
-		expect(request).not.toHaveBeenCalled();
 	});
 
-	it('fails distinctly for G-address before calling request', async () => {
-		const request = vi.fn(async () => ({ network_passphrase: PASSPHRASE }));
-		const ctx = makeCtx(request);
-		const result = await testStellarWalletCredential.call(ctx as never, {
-			data: {
-				horizonUrl: 'https://horizon-testnet.stellar.org',
-				networkPassphrase: PASSPHRASE,
-				secretKey: G_ADDRESS,
-				...completePolicy,
-			},
+	it('fails distinctly for a public G-address in the secret key field', async () => {
+		const result = await testStellarWalletCredential.call(untouchableContext([]) as never, {
+			data: { ...baseWalletData, secretKey: G_ADDRESS },
 		});
 		expect(result.status).toBe('Error');
 		expect(result.message).toMatch(/public G-address/i);
-		expect(request).not.toHaveBeenCalled();
 	});
 
-	it('fails distinctly for well-formed but invalid S-key checksum (Problem 23)', async () => {
+	it('fails distinctly for a well-formed secret key with a bad checksum, without echoing it', async () => {
 		expect(sdk.StrKey.isValidEd25519SecretSeed(BAD_CHECKSUM_SEED)).toBe(false);
-		const request = vi.fn(async () => ({ network_passphrase: PASSPHRASE }));
-		const ctx = makeCtx(request);
-		const result = await testStellarWalletCredential.call(ctx as never, {
-			data: {
-				horizonUrl: 'https://horizon-testnet.stellar.org',
-				networkPassphrase: PASSPHRASE,
-				secretKey: BAD_CHECKSUM_SEED,
-				...completePolicy,
-			},
+		const result = await testStellarWalletCredential.call(untouchableContext([]) as never, {
+			data: { ...baseWalletData, secretKey: BAD_CHECKSUM_SEED },
 		});
 		expect(result.status).toBe('Error');
 		expect(result.message).toMatch(/checksum|malformed/i);
-		expect(request).not.toHaveBeenCalled();
+		expect(result.message).not.toContain(BAD_CHECKSUM_SEED);
 	});
 
-	it('fails with combined WHY when several policy bounds are missing', async () => {
-		const request = vi.fn(async () => ({ network_passphrase: PASSPHRASE }));
-		const ctx = makeCtx(request);
-		const result = await testStellarWalletCredential.call(ctx as never, {
-			data: {
-				horizonUrl: 'https://horizon-testnet.stellar.org',
-				networkPassphrase: PASSPHRASE,
-				secretKey: VALID_SEED,
-				maxAmounts: '',
-				allowedDestinations: '',
-				maxFee: 0,
-			},
+	it('never echoes a valid secret key, whatever else fails', async () => {
+		const result = await testStellarWalletCredential.call(untouchableContext([]) as never, {
+			data: { ...baseWalletData, maxAmounts: '' },
+		});
+		expect(result.status).toBe('Error');
+		expect(JSON.stringify(result)).not.toContain(VALID_SEED);
+	});
+
+	it('fails with the combined WHY when several policy bounds are missing', async () => {
+		const result = await testStellarWalletCredential.call(untouchableContext([]) as never, {
+			data: { ...baseWalletData, maxAmounts: '', allowedDestinations: '', maxFee: 0 },
 		});
 		expect(result.status).toBe('Error');
 		expect(result.message).toBe(WHY.incompletePolicy);
-		expect(request).not.toHaveBeenCalled();
 	});
 
-	it('fails with missingMaxAmounts WHY when only amounts are blank', async () => {
-		const request = vi.fn(async () => ({ network_passphrase: PASSPHRASE }));
-		const ctx = makeCtx(request);
-		const result = await testStellarWalletCredential.call(ctx as never, {
-			data: {
-				horizonUrl: 'https://horizon-testnet.stellar.org',
-				networkPassphrase: PASSPHRASE,
-				secretKey: VALID_SEED,
-				maxAmounts: '',
-				allowedDestinations: G_ADDRESS,
-				maxFee: 1000,
-			},
+	it('fails with the missing-Maximum-Amounts WHY when only amounts are blank', async () => {
+		const result = await testStellarWalletCredential.call(untouchableContext([]) as never, {
+			data: { ...baseWalletData, maxAmounts: '' },
 		});
 		expect(result.status).toBe('Error');
 		expect(result.message).toBe(WHY.missingMaxAmounts);
-		expect(request).not.toHaveBeenCalled();
 	});
 
-	it('fails with missingAllowedDestinations WHY when only destinations are blank', async () => {
-		const request = vi.fn(async () => ({ network_passphrase: PASSPHRASE }));
-		const ctx = makeCtx(request);
-		const result = await testStellarWalletCredential.call(ctx as never, {
-			data: {
-				horizonUrl: 'https://horizon-testnet.stellar.org',
-				networkPassphrase: PASSPHRASE,
-				secretKey: VALID_SEED,
-				maxAmounts: 'XLM=10',
-				allowedDestinations: '',
-				maxFee: 1000,
-			},
+	it('fails with the missing-Allowed-Destinations WHY when only destinations are blank', async () => {
+		const result = await testStellarWalletCredential.call(untouchableContext([]) as never, {
+			data: { ...baseWalletData, allowedDestinations: '' },
 		});
 		expect(result.status).toBe('Error');
 		expect(result.message).toBe(WHY.missingAllowedDestinations);
-		expect(request).not.toHaveBeenCalled();
 	});
 
-	it('fails with missingMaxFee WHY when fee is zero', async () => {
-		const request = vi.fn(async () => ({ network_passphrase: PASSPHRASE }));
-		const ctx = makeCtx(request);
-		const result = await testStellarWalletCredential.call(ctx as never, {
-			data: {
-				horizonUrl: 'https://horizon-testnet.stellar.org',
-				networkPassphrase: PASSPHRASE,
-				secretKey: VALID_SEED,
-				maxAmounts: 'XLM=10',
-				allowedDestinations: G_ADDRESS,
-				maxFee: 0,
-			},
+	it('fails with the missing-Maximum-Fee WHY when the fee is zero', async () => {
+		const result = await testStellarWalletCredential.call(untouchableContext([]) as never, {
+			data: { ...baseWalletData, maxFee: 0 },
 		});
 		expect(result.status).toBe('Error');
 		expect(result.message).toBe(WHY.missingMaxFee);
-		expect(request).not.toHaveBeenCalled();
 	});
 });

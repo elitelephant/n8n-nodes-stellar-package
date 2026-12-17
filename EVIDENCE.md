@@ -96,7 +96,7 @@ Four Horizon Testnet payments (2026-12-12) on clean n8n with `@elitelephant/n8n-
 | Signer refuse without a complete policy + English *why* | Present; suite + local tip every-ops (2.x + 3.x). Fixture `test/fixtures/signer-refuse-execution.json` is a sanitized CI shape from prior registry `0.0.4` Agent-tool refuse — not tip Agent verification. |
 | Signer Sign within policy (+ optional submit) | Present; suite + local tip every-ops (2.x + 3.x). |
 | `usableAsTool` Stellar + Signer; Trigger outside | Present in node defs; asserted by `check:controls` and the suite. Live Agent tools on tip-pack: **PASS** (OpenRouter `openai/gpt-4o-mini`, both channels). Prior npm `0.0.4` Agent hashes remain stub/prior-registry. |
-| Suite: lint → build → check:xdr → check:controls → test → scan | Passes on tip when `npm run ci` is run (local tip includes control tests; local scan still lists skippedChecks: provenance, source). |
+| Suite: lint → n8n-node lint → build → check:xdr → check:controls → test → test:dist → check:scripts → scan | Result: see the CI run linked at the release tag (a local scan lists skippedChecks: provenance, source). |
 | Provenance publish from GHA | **0.0.3** and **0.0.4** as above |
 | Every-operations matrix on tip-pack (2.x + 3.x) | **local-tip-verification PASS** for exercised ops including sign-no-submit and SEP-29 / StrictSend-path / source / budget refuses — see table above and `evidence/every-ops-matrix.md`. Not registry PASS. |
 | Agent real verification on tip-pack (in-repo workflow + execution) | **local-tip-verification PASS** both channels — `evidence/agent/{2.x,3.x}/` (community node types for reimport). Not registry PASS. |
@@ -109,7 +109,8 @@ Four Horizon Testnet payments (2026-12-12) on clean n8n with `@elitelephant/n8n-
 
 | Check | Link / command |
 |---|---|
-| Scanner 0 findings (source + published file set) | Tip CI or `npm run ci` |
+| Scanner result (source + published file set) | See the CI run linked at the release tag |
+| Bundled SDK version | 17.5.0. Deviation from the SOW (Deliverable 1 pins the bundled SDK at 17.1.0): this package bundles 17.5.0. Pending SDF; to be raised with SDF when the evidence is sent. |
 | Empty runtime dependencies (repo) | No `dependencies` field in `package.json` |
 | Empty runtime dependencies (npm) | `npm view @elitelephant/n8n-nodes-stellar dependencies` prints nothing (checked on **0.0.4**, 2026-12-12) |
 | No `Horizon.Server(` / `setTimeout(` / `setInterval(` call sites in package source | Search `nodes/`, `credentials/`, `transport/`, `bundled/` (exclude `stellar-base.js`); also asserted in CI |

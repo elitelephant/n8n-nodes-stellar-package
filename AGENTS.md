@@ -39,7 +39,7 @@ Credential: `stellarApi` only. Submits already-signed XDR. No wallet secret on t
 ## Agent checklist
 
 1. Create `stellarWalletApi` with a complete policy for **Sign** and **Sign and Submit**, and `stellarApi` for Stellar reads, Build and Signer **Submit**. Each Signer operation asks for only its own credential.
-2. Pass the credential test (Horizon reachability + network passphrase match; wallet also checks StrKey secret checksum and incomplete-policy minimum).
+2. Pass the credential test (Stellar API: the Horizon URL answers like Horizon; Stellar Wallet API: StrKey secret checksum and incomplete-policy minimum, checked locally). Neither compares the network passphrase; nodes pin it when they run.
 3. Build unsigned XDR with Stellar, then use separate tools: **Sign** (`action`: without submitting — does not pay unless the Submit to Horizon toggle is on), **Sign and Submit** (`action`: submit to Horizon — always pays after policy), and **Submit** (already-signed). Prefer **Sign and Submit** when the agent must pay; do not rely on the Sign toggle alone.
 4. If Sign refuses, read the English message, fix the credential or the XDR, and retry — do not paste the secret into the workflow.
 5. On AI Agent **v1.7–v2.2**, a tool failure may return an **empty** tool result to the model (n8n behaviour; core nodes do the same). Prefer Agent **v3+**, or set On Error = Continue so the refusal text reaches the model.

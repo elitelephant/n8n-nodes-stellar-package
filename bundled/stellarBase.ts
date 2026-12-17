@@ -3,8 +3,7 @@
  * Node source must not import `@stellar/stellar-sdk` directly (scanner /
  * empty dependencies).
  */
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const stellarBase = require('./stellar-base.js') as StellarBaseModule;
+import stellarBase from './stellar-base.js';
 
 export interface StellarAsset {
 	isNative: () => boolean;

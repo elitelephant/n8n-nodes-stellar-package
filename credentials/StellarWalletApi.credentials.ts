@@ -43,7 +43,7 @@ export class StellarWalletApi implements ICredentialType {
 			default: 'https://horizon-testnet.stellar.org',
 			required: true,
 			description:
-				'Horizon endpoint for this wallet (credential reachability test and optional Sign+Submit). Cleartext http upgrades to https except localhost / 127.0.0.1 / ::1 (e.g. Raven http://localhost:8000). Read/build without a secret still uses stellarApi.',
+				'Horizon endpoint for this wallet (used by Sign with Submit to Horizon on). Cleartext http upgrades to https except localhost / 127.0.0.1 / ::1 (e.g. Raven http://localhost:8000). Read/build without a secret still uses stellarApi.',
 		},
 		{
 			displayName: 'Network Passphrase',
@@ -126,9 +126,9 @@ export class StellarWalletApi implements ICredentialType {
 	];
 
 	/**
-	 * Secret Key checksum (StrKey) + incomplete-policy refuse (same WHY family as
-	 * Sign) + Horizon-shaped root + passphrase match. Does not echo secretKey.
-	 * Uses literal `helpers.request` (credential-test surface; see COMPLIANCE.md).
+	 * Local checks only, no network call: Secret Key checksum (StrKey) and the
+	 * incomplete-policy refuse (same WHY family as Sign). Does not echo
+	 * secretKey. Horizon URL and passphrase are checked when a node runs.
 	 */
 	test: ICredentialTestFunction = testStellarWalletCredential;
 }

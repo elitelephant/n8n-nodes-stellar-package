@@ -1,6 +1,6 @@
 # Package CI. The gate is one step, `npm run ci`, the same command a reviewer
 # runs locally and the publish workflow runs before packing:
-# lint → build → check:xdr → check:controls → test → test:dist → check:scripts → scan.
+# lint → lint:n8n (n8n-node lint) → build → check:xdr → check:controls → test → test:dist → check:scripts → scan.
 # test:dist runs the whole suite again against the compiled dist/ build.
 # check:scripts runs the scripts/checks/*.test.mjs checks (node --test).
 # Scanner: @n8n/scan-community-package 1.5.0 (devDependency). Local mode runs both

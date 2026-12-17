@@ -28,6 +28,7 @@
     "check:xdr": "node scripts/check-xdr-parity.mjs",
     "check:controls": "node scripts/assert-package-controls.mjs",
     "lint": "eslint .",
+    "lint:n8n": "n8n-node lint",
     "test": "vitest run",
     "test:dist": "vitest run --config vitest.dist.config.mjs",
     "test:mutation": "node scripts/mutate.mjs && node scripts/mutsum.mjs",
@@ -35,7 +36,7 @@
     "check:scripts": "node --test \"scripts/checks/*.test.mjs\"",
     "scan": "scan-community-package . --output scanner-result.json",
     "prepublishOnly": "npm run build && npm run check:controls",
-    "ci": "npm run lint && npm run build && npm run check:xdr && npm run check:controls && npm test && npm run test:dist && npm run check:scripts && npm run scan"
+    "ci": "npm run lint && npm run lint:n8n && npm run build && npm run check:xdr && npm run check:controls && npm test && npm run test:dist && npm run check:scripts && npm run scan"
   },
   "files": [
     "dist",

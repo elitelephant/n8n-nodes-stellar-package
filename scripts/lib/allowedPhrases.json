@@ -1,0 +1,14 @@
+{
+	"note": "Phrases that more than one check reads. Edit here, not in the checks.",
+	"sdkPinDeviation": {
+		"pinnedBySow": "17.1.0",
+		"label": "Deviation from the SOW (Deliverable 1 pins the bundled SDK at 17.1.0): this package bundles 17.5.0. Pending SDF; to be raised with SDF when the evidence is sent.",
+		"files": ["README.md", "COMPLIANCE.md", "EVIDENCE.md", "CHANGELOG.md"]
+	},
+	"testnetPassphrase": "Test SDF Network ; September 2015",
+	"sowAndSdfWords": {
+		"allowedInFiles": ["README.md", "COMPLIANCE.md", "EVIDENCE.md", "CHANGELOG.md"],
+		"bannedInFolders": ["nodes", "credentials", "transport", "dist", "examples", "evidence"],
+		"neverBannedInFolders": ["test"]
+	}
+}

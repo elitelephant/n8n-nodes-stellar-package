@@ -11,7 +11,7 @@ This package defines two credentials. Use English field values as shown in the n
 | Horizon URL | Horizon base URL for this network (default Testnet). Cleartext `http://` upgrades to `https://` except local hosts (`localhost`, `127.0.0.1`, `::1`) — e.g. Raven/quickstart `http://localhost:8000` stays http. |
 | Network Passphrase | Public network identifier. Must match that Horizon. Not a wallet secret (shown as a password field only because n8n treats `passphrase` names that way). |
 
-No secret seed. Credential **Test** requires Horizon-shaped JSON on `/` and that Network Passphrase equals Horizon’s `network_passphrase`. Sign/Build/Submit still pin again before money moves. Check Paid **Received After** / **Since Transaction Hash** / **Since Cursor** are node parameters (not credential fields); they bound which inbound payments can count as paid. **Match Any Memo** requires at least one of those since bounds (fail closed).
+No secret seed. Credential **Test** sends one GET to the Horizon URL and fails when the URL does not answer or its root has no `network_passphrase` (not Horizon). It does not compare Network Passphrase with Horizon’s; Sign/Build/Submit pin it when they run, before money moves. Check Paid **Received After** / **Since Transaction Hash** / **Since Cursor** are node parameters (not credential fields); they bound which inbound payments can count as paid. **Match Any Memo** requires at least one of those since bounds (fail closed).
 
 ## Stellar Wallet API (`stellarWalletApi`)
 
@@ -20,7 +20,7 @@ No secret seed. Credential **Test** requires Horizon-shaped JSON on `/` and that
 | Field | Purpose |
 |---|---|
 | Secret Key | Stellar secret seed (`S…`). Password field. Store only here. |
-| Horizon URL | Horizon for the credential test and optional Sign+Submit. Same http→https rule as stellarApi (local `http://localhost:8000` kept). |
+| Horizon URL | Horizon for Sign with Submit to Horizon on. Same http→https rule as stellarApi (local `http://localhost:8000` kept). |
 | Network Passphrase | Public network identifier; must match that Horizon. |
 | Allowed Operations | One operation type per line: `payment`, `pathPaymentStrictSend`, `pathPaymentStrictReceive`, or `createAccount`. Empty → `payment` only. Other Stellar ops are always refused. StrictSend is signed only when send and destination assets are the same (delivery must be capped by Maximum Amounts). |
 | Maximum Amounts | Highest amount per asset for one **workflow execution** (all Sign items, Loop turns, and Agent tool calls that use this wallet credential in that run), one per line (`XLM=100` or `CODE:ISSUER=100`). An asset without a line is refused. A new workflow run starts a fresh budget; concurrent runs and other workflows are not shared. Required (non-empty). |
@@ -29,7 +29,7 @@ No secret seed. Credential **Test** requires Horizon-shaped JSON on `/` and that
 | Maximum Fee | Highest transaction fee in stroops. Must be greater than 0. Default **1000**. Build caps a blank Fee at that default so default Build→Sign works; raise this and set Fee under congestion. |
 | Allow Message Signing | Reserved. Sign Message is not implemented — leave off. |
 
-Credential **Test** requires: a checksum-valid Secret Key (`S…` via StrKey — not a G-address and not a well-formed but invalid checksum), a complete policy minimum (Maximum Amounts, Allowed Destinations, and a positive Maximum Fee — same WHY family as Sign refuse), Horizon-shaped JSON on `/`, and a matching Network Passphrase. It must not surface `secretKey`.
+Credential **Test** checks locally, with no network call: a checksum-valid Secret Key (`S…` via StrKey — not a G-address and not a well-formed but invalid checksum), a complete policy minimum (Maximum Amounts, Allowed Destinations, and a positive Maximum Fee — same WHY family as Sign refuse), and a non-empty Horizon URL and Network Passphrase. It does not reach Horizon: a wrong URL or passphrase is refused when Sign runs. It must not surface `secretKey`.
 
 ## Complete policy (Sign)
 

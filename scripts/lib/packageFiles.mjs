@@ -3,11 +3,12 @@
  * package.json and the build output. Tests under test/ never read files;
  * checks that do (packed docs, dist/, lint, scanner) use this module.
  */
-import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { runTool } from './spawnTool.mjs';
 
 export const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -76,16 +77,9 @@ export function registeredNodes() {
 
 /** Paths `npm pack` would put in the tarball (dry run, no scripts, offline). */
 export function packedFiles() {
-	// A parent test runner sets NODE_ENV and VITEST*; npm pack must not see them.
-	const env = {};
-	for (const [key, value] of Object.entries(process.env)) {
-		if (value != null && key !== 'NODE_ENV' && !key.startsWith('VITEST')) env[key] = value;
-	}
-	const run = spawnSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], {
+	const run = runTool('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], {
 		cwd: PACKAGE_ROOT,
-		encoding: 'utf8',
 		timeout: 90_000,
-		env,
 	});
 	let parsed;
 	try {
@@ -96,4 +90,19 @@ export function packedFiles() {
 		);
 	}
 	return parsed[0].files.map((file) => file.path);
+}
+
+/** Every file under a package folder (relative paths, sorted), skipping node_modules. */
+export function filesUnder(rel, extensions) {
+	const out = [];
+	const walk = (dirRel) => {
+		for (const entry of readdirSync(packagePath(dirRel), { withFileTypes: true })) {
+			if (entry.name === 'node_modules') continue;
+			const childRel = `${dirRel}/${entry.name}`;
+			if (entry.isDirectory()) walk(childRel);
+			else if (extensions.some((ext) => entry.name.endsWith(ext))) out.push(childRel);
+		}
+	};
+	walk(rel);
+	return out.sort();
 }

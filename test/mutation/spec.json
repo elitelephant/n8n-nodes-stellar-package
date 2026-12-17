@@ -421,9 +421,9 @@
 	},
 	{
 		"id": "M60",
-		"cat": "credential test (passphrase compare)",
+		"cat": "credential test (secret key checksum)",
 		"file": "credentials/horizonCredentialTest.ts",
-		"find": "if (record.network_passphrase !== wantPass) {",
+		"find": "if (!StrKey.isValidEd25519SecretSeed(secret)) {",
 		"replace": "if (false) {"
 	},
 	{
