@@ -1,9 +1,19 @@
 #!/usr/bin/env node
 /**
- * Move saved Stellar Trigger nodes from the type used by 0.0.3 and 0.0.4
- * (`@elitelephant/n8n-nodes-stellar.stellarTrigger`) to the type the package
- * registers now (`...stellarInboundTrigger`), keeping each node id so the
- * Trigger resumes from its stored position.
+ * Migrate workflows saved with 0.0.3 or 0.0.4 to this version:
+ * - Stellar Trigger nodes move from the type used by 0.0.3 and 0.0.4
+ *   (`@elitelephant/n8n-nodes-stellar.stellarTrigger`) to the type the package
+ *   registers now (`...stellarInboundTrigger`), keeping each node id so the
+ *   Trigger resumes from its stored position.
+ * - Stellar Get Payments and Get Account nodes saved before the update get
+ *   Simplify off (the full Horizon records, as 0.0.4 returned), and each saved
+ *   Get Payments node with a step after it gets a Code step, "<name> (0.0.4
+ *   shape)", that groups its one-item-per-payment output back into one
+ *   `{ _embedded: { records } }` item per input item, as 0.0.4 returned. A
+ *   sticky note marks the workflow; while it is there, later runs leave its Get
+ *   Payments and Get Account nodes alone. The command also lists the steps that
+ *   read fields of the 0.0.4 shape (`_embedded`, `_links`, `last_modified`,
+ *   `sequence_ledger`) so they can be checked.
  *
  * Against a running n8n (public API; create an API key in Settings > n8n API):
  *   N8N_URL=http://localhost:5678 N8N_API_KEY=... node scripts/migrate-trigger-type.mjs --check
@@ -12,7 +22,7 @@
  * On an exported workflow file (before importing it):
  *   node scripts/migrate-trigger-type.mjs --file workflow.json [--out migrated.json]
  *
- * What it does with each workflow that holds the old type:
+ * What it does with each workflow that needs the migration:
  * - published, and the draft is the published version: saves the change and
  *   publishes it once;
  * - not published: saves the change and leaves it unpublished;
@@ -22,18 +32,36 @@
  * Every workflow is written to the backup folder before it is changed.
  * Running it again changes nothing.
  *
- * Exit code: 0 when no workflow is left on the old type, 1 otherwise, 2 on
- * a usage or connection error. Node built-ins only.
+ * Exit code: 0 when no workflow is left to migrate, 1 otherwise, 2 on a usage
+ * or connection error. Node built-ins only.
  */
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { createPublicApi, migrateExport, runMigration } from './lib/workflowMigrations.mjs';
+import { createPublicApi, migrateExport, readShapeFindings, runMigration } from './lib/workflowMigrations.mjs';
 
 const USAGE = `Usage:
   N8N_URL=<base url> N8N_API_KEY=<key> node scripts/migrate-trigger-type.mjs [--check] [--backup-dir DIR]
   node scripts/migrate-trigger-type.mjs --file <export.json> [--out <file>]`;
+
+function describeChange(n) {
+	if (n.from) return `node "${n.nodeName}" (${n.nodeId}) ${n.from} -> ${n.to}`;
+	if (n.rule === 'simplify-off') return `node "${n.nodeName}" (${n.nodeId}) Simplify off`;
+	if (n.rule === 'adapter') return `step "${n.nodeName}" added after "${n.after}"`;
+	if (n.rule === 'note') return `note "${n.nodeName}" added`;
+	return `node "${n.nodeName}" (${n.nodeId}) ${n.rule ?? 'changed'}`;
+}
+
+function printFindings(workflows) {
+	for (const workflow of workflows) {
+		for (const f of readShapeFindings(workflow)) {
+			console.log(
+				`${workflow?.name ?? workflow?.id}: check step "${f.nodeName}" (${f.via === 'after' ? 'after' : 'reads'} "${f.readNodeName}"): it mentions ${f.fields.join(', ')}`,
+			);
+		}
+	}
+}
 
 function fail(message) {
 	console.error(message);
@@ -65,16 +93,17 @@ if (args.file) {
 	const json = JSON.parse(readFileSync(input, 'utf8'));
 	const { json: migrated, changes } = migrateExport(json);
 	const nodes = changes.reduce((sum, c) => sum + c.changes.length, 0);
+	for (const c of changes) {
+		for (const n of c.changes) console.log(`${c.workflowName ?? c.workflowId}: ${describeChange(n)}`);
+	}
+	printFindings(Array.isArray(migrated) ? migrated : [migrated]);
 	if (args.check) {
-		console.log(`${input}: ${nodes} Stellar Trigger node(s) on the old type in ${changes.length} workflow(s)`);
+		console.log(`${input}: ${nodes} node change(s) in ${changes.length} workflow(s). Nothing was written.`);
 		process.exit(nodes > 0 ? 1 : 0);
 	}
 	const output = resolve(args.out ?? input.replace(/\.json$/i, '') + '.migrated.json');
 	writeFileSync(output, `${JSON.stringify(migrated, null, 2)}\n`);
-	for (const c of changes) {
-		for (const n of c.changes) console.log(`${c.workflowName ?? c.workflowId}: node "${n.nodeName}" (${n.nodeId}) ${n.from} -> ${n.to}`);
-	}
-	console.log(`${nodes} node(s) retyped; written to ${output}`);
+	console.log(`${nodes} node change(s); written to ${output}`);
 	process.exit(0);
 }
 
@@ -113,15 +142,20 @@ const label = {
 	'skip-archived': 'archived; NOT changed',
 };
 for (const w of report.workflows) {
-	const nodes = w.oldTypeNodes.map((n) => `"${n.name}" (${n.id})`).join(', ');
+	const nodes = w.changedNodes.map((n) => `"${n.name}" (${n.id})`).join(', ');
 	const result = w.result ? ` -> ${w.result}${w.error ? `: ${w.error}` : ''}` : '';
 	console.log(`${w.id} "${w.name}": ${label[w.action] ?? w.action}; node(s) ${nodes}${result}`);
+	for (const f of w.findings ?? []) {
+		console.log(
+			`  check step "${f.nodeName}" (${f.via === 'after' ? 'after' : 'reads'} "${f.readNodeName}"): it mentions ${f.fields.join(', ')}`,
+		);
+	}
 }
 if (args.check) {
-	console.log(`${report.workflows.length} workflow(s) hold the old Stellar Trigger type. Nothing was changed.`);
+	console.log(`${report.workflows.length} workflow(s) need the migration. Nothing was changed.`);
 } else {
 	console.log(
-		`${report.migrated} migrated, ${report.failed} failed, ${report.remaining} still on the old type.` +
+		`${report.migrated} migrated, ${report.failed} failed, ${report.remaining} still to migrate.` +
 			(backupDirMade ? ` Backups: ${backupDir}` : ''),
 	);
 }

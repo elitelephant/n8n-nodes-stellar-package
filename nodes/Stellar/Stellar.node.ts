@@ -9,11 +9,11 @@ import { NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 import {
 	assertTimeLimitCoversBatch,
 	buildPayment,
-	enrichPaymentRecord,
+	createBuildRequestCache,
+	enrichPaymentRecords,
 	hasCheckPaidSinceBound,
 	HorizonTransport,
 	HorizonTransportError,
-	isInboundToAccount,
 	requireHorizonRecords,
 	resolveAccountRef,
 	type HorizonJson,
@@ -574,6 +574,10 @@ export class Stellar implements INodeType {
 			return preLoopFailure(this, items, error);
 		}
 		const sourceCache: SourceAccountCache = new Map();
+		// Build reads the network, the suggested fee and each destination once per execute;
+		// the pin above already checked this passphrase.
+		const buildRequests = createBuildRequestCache();
+		buildRequests.networkCheckedFor = networkPassphrase;
 		// Within one execute, an operation id already returned as paid cannot pay a later item
 		// (N9: two equal payments in one tx have distinct op ids).
 		const checkPaidUsedOpIds: string[] = [];
@@ -618,28 +622,33 @@ export class Stellar implements INodeType {
 						);
 					}
 					const simplify = this.getNodeParameter('simplify', i, true) as boolean;
-					const body = await transport.getPayments(accountId, {
-						order: 'desc',
-						limit,
-						join: 'transactions',
-					});
-					const records = requireHorizonRecords(body, 'getPayments');
 					const ref = resolveAccountRef(accountId);
-					const filtered =
+					// G-address: one page of Limit rows. M-address: older pages are read until
+					// Limit rows to that customer are found (Limit counts payment operations).
+					const records =
 						ref.muxedAddress != null
-							? records.filter((op) =>
-									isInboundToAccount(op, ref.horizonAccountId, ref),
-								)
-							: records;
-					for (const op of filtered) {
-						const enriched = enrichPaymentRecord(op);
-						const row = simplify
-							? pickSimplifyFields(enriched, SIMPLIFY_PAYMENT_KEYS)
-							: enriched;
-						returnData.push({
-							json: row as INodeExecutionData['json'],
-							pairedItem: { item: i },
-						});
+							? await transport.getMuxedPayments(ref, limit)
+							: requireHorizonRecords(
+									await transport.getPayments(accountId, {
+										order: 'desc',
+										limit,
+										join: 'transactions',
+									}),
+									'getPayments',
+								);
+					// An M-address row reports the change to that customer (a contract row can list
+					// another account's change first). A G-address row keeps its first change.
+					const watched = ref.muxedAddress != null ? ref : undefined;
+					for (const op of records) {
+						for (const enriched of enrichPaymentRecords(op, watched)) {
+							const row = simplify
+								? pickSimplifyFields(enriched, SIMPLIFY_PAYMENT_KEYS)
+								: enriched;
+							returnData.push({
+								json: row as INodeExecutionData['json'],
+								pairedItem: { item: i },
+							});
+						}
 					}
 					continue;
 				} else if (operation === 'getTransaction') {
@@ -701,6 +710,7 @@ export class Stellar implements INodeType {
 							fee: fee || undefined,
 						},
 						sourceCache,
+						buildRequests,
 					);
 				} else if (operation === 'checkPaid') {
 					const accountId = requireStringParam(

@@ -66,6 +66,27 @@ export interface BuildPaymentResult {
 /** Cached source Account objects so multi-item runs advance sequence in order. */
 export type SourceAccountCache = Map<string, StellarAccount>;
 
+/**
+ * What one Build run reads from Horizon once instead of once per item. Create one
+ * per execution ({@link createBuildRequestCache}); never keep it across executions.
+ *
+ * - `networkCheckedFor`: the passphrase whose network check already passed in this
+ *   run. Build skips its own check only for that same passphrase.
+ * - `destinations`: destination account records that were found. A missing
+ *   destination is not kept, so the next item to it asks again. The memo-required
+ *   and trustline checks still run per item on the kept record.
+ * - `fees`: the suggested fee per cap, so every item of one run uses one fee read.
+ */
+export type BuildRequestCache = {
+	networkCheckedFor?: string;
+	destinations: Map<string, HorizonJson>;
+	fees: Map<number, string>;
+};
+
+export function createBuildRequestCache(): BuildRequestCache {
+	return { destinations: new Map(), fees: new Map() };
+}
+
 function asRecord(value: unknown): HorizonJson {
 	if (value && typeof value === 'object' && !Array.isArray(value)) {
 		return value as HorizonJson;
@@ -186,6 +207,7 @@ async function resolveBuildFee(
 	transport: HorizonTransport,
 	feeRaw: string | undefined,
 	maxFeeCap: number | undefined,
+	requestCache?: BuildRequestCache,
 ): Promise<string> {
 	const trimmed = feeRaw?.trim() ?? '';
 	if (trimmed === '') {
@@ -193,7 +215,11 @@ async function resolveBuildFee(
 			maxFeeCap !== undefined && Number.isFinite(maxFeeCap) && maxFeeCap > 0
 				? Math.floor(maxFeeCap)
 				: DEFAULT_WALLET_MAX_FEE_STROOPS;
-		return transport.suggestFee(1, { maxFee: cap });
+		const known = requestCache?.fees.get(cap);
+		if (known !== undefined) return known;
+		const suggested = await transport.suggestFee(1, { maxFee: cap });
+		requestCache?.fees.set(cap, suggested);
+		return suggested;
 	}
 	if (!/^\d+$/.test(trimmed)) {
 		throw new HorizonTransportError(
@@ -284,6 +310,7 @@ export async function buildPayment(
 	transport: HorizonTransport,
 	params: BuildPaymentParams,
 	sourceCache?: SourceAccountCache,
+	requestCache?: BuildRequestCache,
 ): Promise<BuildPaymentResult> {
 	const sourceAccount = requireGAccount(params.sourceAccount, 'Source Account');
 	const destination = requireGAccount(params.destination, 'Destination');
@@ -313,7 +340,11 @@ export async function buildPayment(
 	}
 
 	// Same pin as Sign/Submit: refuse when Horizon root ≠ credential passphrase.
-	await transport.assertNetworkPassphrase(passphrase);
+	// Skipped only when this run already pinned the same passphrase.
+	if (requestCache?.networkCheckedFor !== passphrase) {
+		await transport.assertNetworkPassphrase(passphrase);
+		if (requestCache) requestCache.networkCheckedFor = passphrase;
+	}
 
 	let sourceSdkAccount = sourceCache?.get(sourceAccount);
 	if (!sourceSdkAccount) {
@@ -335,12 +366,16 @@ export async function buildPayment(
 		sourceCache?.set(sourceAccount, sourceSdkAccount);
 	}
 
-	const destinationRecord = await loadAccountOrThrow(
-		transport,
-		destination,
-		'destination_not_found',
-		`Destination account does not exist on Horizon: ${destination}`,
-	);
+	let destinationRecord = requestCache?.destinations.get(destination);
+	if (!destinationRecord) {
+		destinationRecord = await loadAccountOrThrow(
+			transport,
+			destination,
+			'destination_not_found',
+			`Destination account does not exist on Horizon: ${destination}`,
+		);
+		requestCache?.destinations.set(destination, destinationRecord);
+	}
 	if (!destinationCanReceive(destinationRecord, destination, asset, assetName)) {
 		throw new HorizonTransportError(`Destination has no trustline for ${assetName}`, {
 			kind: 'no_trustline',
@@ -354,7 +389,7 @@ export async function buildPayment(
 		);
 	}
 
-	const fee = await resolveBuildFee(transport, params.fee, params.maxFee);
+	const fee = await resolveBuildFee(transport, params.fee, params.maxFee, requestCache);
 	const now = Math.floor(Date.now() / 1000);
 	// Salt maxTime (within Sign window headroom) so two Builds in the same wall-clock
 	// second (same amount/memo/seq) can get distinct hashes when saltMax > 0.

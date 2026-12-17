@@ -41,6 +41,9 @@ export interface HorizonTransportOptions {
 
 const CHECK_PAID_MEMO_TYPES = new Set(['text', 'id', 'hash', 'return']);
 const DEFAULT_POLL_MAX_PAGES = 20;
+/** Get Payments for an M-address: Horizon page size and page cap of its walk. */
+export const MUXED_PAYMENTS_PAGE_SIZE = 200;
+export const MUXED_PAYMENTS_MAX_PAGES = DEFAULT_POLL_MAX_PAGES;
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 
 /**
@@ -1365,6 +1368,56 @@ export class HorizonTransport {
 		// Validate shape; callers that need the array use requireHorizonRecords.
 		requireHorizonRecords(body, 'payments');
 		return asRecord(body);
+	}
+
+	/**
+	 * Get Payments for an M-address: the newest `limit` payments to that muxed customer.
+	 *
+	 * Horizon lists payments per G account, so the customer's rows can sit behind many
+	 * rows of other customers. Reads pages of {@link MUXED_PAYMENTS_PAGE_SIZE} rows,
+	 * newest first (`join=transactions`), keeping rows inbound to the customer
+	 * ({@link isInboundToAccount}), until it has `limit` rows, a page comes back short or
+	 * empty (the history ended), or it has read `maxPages` pages. In the last case it
+	 * throws, naming the pages read and how many of `limit` it found, rather than return
+	 * a shorter list that looks complete. Returns Horizon's raw rows; the caller enriches
+	 * them. Used by the Get Payments node only.
+	 */
+	async getMuxedPayments(
+		ref: AccountRef,
+		limit: number,
+		maxPages = MUXED_PAYMENTS_MAX_PAGES,
+	): Promise<HorizonJson[]> {
+		if (!ref.muxedAddress) {
+			throw new HorizonTransportError('getMuxedPayments needs an M-address', {
+				kind: 'invalid_account',
+			});
+		}
+		const found: HorizonJson[] = [];
+		let cursor: string | undefined;
+		for (let page = 0; page < maxPages; page++) {
+			const qs: Record<string, string | number | boolean | undefined> = {
+				order: 'desc',
+				limit: MUXED_PAYMENTS_PAGE_SIZE,
+				join: 'transactions',
+			};
+			if (cursor) qs.cursor = cursor;
+			const body = await this.getPayments(ref.horizonAccountId, qs);
+			const records = requireHorizonRecords(body, 'getPayments');
+			for (const op of records) {
+				if (!isInboundToAccount(op, ref.horizonAccountId, ref)) continue;
+				found.push(op);
+				if (found.length >= limit) return found;
+			}
+			if (records.length < MUXED_PAYMENTS_PAGE_SIZE) return found;
+			const last = records[records.length - 1]!;
+			const next = last.paging_token != null ? String(last.paging_token) : undefined;
+			if (!next || next === cursor) return found;
+			cursor = next;
+		}
+		throw new HorizonTransportError(
+			`Get Payments read the newest ${maxPages} pages (${maxPages * MUXED_PAYMENTS_PAGE_SIZE} payments) of the base account of this M-address and found ${found.length} of the ${limit} payments to it that Limit asks for. Lower Limit, or read the base G-address and filter by muxed id.`,
+			{ kind: 'search_exhausted' },
+		);
 	}
 
 	/** GET /transactions/{hash} (normalized lowercase hex, no 0x). */

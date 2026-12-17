@@ -55,12 +55,13 @@ export {
 	numberToPlainDecimal,
 	requireStringParam,
 } from './paramCoerce';
-export { buildPayment } from './buildPayment';
+export { buildPayment, createBuildRequestCache } from './buildPayment';
 export { BODY_BOUND_BYTES, boundBody, boundResponseBodies } from './boundBody';
 export type { BoundedBody } from './boundBody';
 export type {
 	BuildPaymentParams,
 	BuildPaymentResult,
+	BuildRequestCache,
 	SourceAccountCache,
 } from './buildPayment';
 export {
