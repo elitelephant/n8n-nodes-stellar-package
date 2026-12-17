@@ -1,5 +1,5 @@
 /**
- * Batch / time-window guards for Build + Sign submit (findings 26/27).
+ * Batch / time-window guards for Build + Sign submit.
  * No runtime deps — constants only.
  */
 
@@ -19,8 +19,8 @@ export const MIN_SECONDS_PER_BATCH_ITEM = 8;
 export const MIN_REMAINING_SUBMIT_SECONDS = 15;
 
 /**
- * Extra seconds that may be added to maxTime for hash diversity (finding 26 / F09).
- * Salt is entropy only — not payment idempotency (F08). Same economic intent in the
+ * Extra seconds that may be added to maxTime for hash diversity.
+ * Salt is entropy only — not payment idempotency. Same economic intent in the
  * same second can still collide when saltMax is 0 or when salts collide.
  *
  * Cap is also bounded by Sign's maxTime window ({@link SIGNER_MAX_WINDOW_SECONDS})

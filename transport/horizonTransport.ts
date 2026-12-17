@@ -47,14 +47,14 @@ export const MUXED_PAYMENTS_MAX_PAGES = DEFAULT_POLL_MAX_PAGES;
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 
 /**
- * Bootstrap catch-up window for the first poll with no cursor (N6).
+ * Bootstrap catch-up window for the first poll with no cursor.
  *
  * Pattern (n8n Outlook Trigger + Horizon paging): do not replay ancient history; emit
  * only inbound ops whose `created_at` falls inside this window, then park the cursor at
  * the newest raw tip. Covers the common publish→first-poll gap when the first scheduled
  * poll runs soon after activate. Prefer a poll interval ≤ this window.
  *
- * This is **not** XDR/transaction TTL and **not** the F21 page-cap
+ * This is **not** XDR/transaction TTL and **not** the bootstrap page cap
  * (`incompleteBootstrap`). Do not widen this constant to compensate for page-cap loss.
  *
  * Note: if the first successful poll is delayed beyond this window, older gap
@@ -230,7 +230,7 @@ export function normalizeHorizonUrl(horizonUrl: string): string {
 }
 
 /**
- * True when Check Paid has at least one exclusive since bound (H-REUSE across runs).
+ * True when Check Paid has at least one exclusive since bound (reuse across runs).
  * Used when Match Any Memo is on — empty memo + no bound would sticky-reuse the first hit.
  */
 export function hasCheckPaidSinceBound(params: {
@@ -932,7 +932,7 @@ export function hashFromXdr(xdrBase64: string, networkPassphrase: string): strin
  * Whether a Horizon transaction JSON identity intersects the intended hashes.
  * Collects top-level `hash` plus fee-bump `inner_transaction.hash` /
  * `fee_bump_transaction.hash` (Horizon fee-bump resource shape). Missing or
- * non-overlapping identity must not authorize settlement (F07).
+ * non-overlapping identity must not authorize settlement.
  */
 export function lookupResponseMatchesIdentity(
 	transaction: HorizonJson | undefined,
@@ -1072,7 +1072,7 @@ function formatHorizonHttpError(
  * Horizon client replacement: all network I/O goes through n8n's httpRequest.
  * It does not use the SDK's Horizon client or timer globals; delays use n8n's sleep.
  */
-/** Exclusive lower bound for Check Paid since/reuse filters (H-REUSE). */
+/** Exclusive lower bound for Check Paid since/reuse filters. */
 export type CheckPaidSinceBound = {
 	/** Only match ops with created_at strictly after this instant (ms). */
 	afterCreatedAtMs?: number;
@@ -1081,7 +1081,7 @@ export type CheckPaidSinceBound = {
 	/** Never match these transaction hashes (normalized lowercase hex). */
 	excludeHashes: Set<string>;
 	/**
-	 * Never match these Horizon operation ids (N9: two equal payments in one tx
+	 * Never match these Horizon operation ids (two equal payments in one tx
 	 * must be distinguishable; hash-only exclusion collapses them).
 	 */
 	excludeOperationIds: Set<string>;
@@ -1522,7 +1522,7 @@ export class HorizonTransport {
 	 * matching amount/asset/memo. Muxed M… queries the G account and filters muxed id.
 	 * account_merge skipped (no amount on Horizon). Native = create_account or asset_type native.
 	 *
-	 * Optional since filters (H-REUSE): Received After / Since Transaction Hash / Since Cursor
+	 * Optional since filters: Received After / Since Transaction Hash / Since Cursor
 	 * and excludeTransactionHashes — a payment already used (or older than the bound) cannot
 	 * mark a later order paid.
 	 */
@@ -1545,10 +1545,10 @@ export class HorizonTransport {
 		/**
 		 * Extra transaction hashes never to match (Since Transaction Hash semantics /
 		 * whole-tx exclusion). Prefer {@link excludeOperationIds} for per-execute reuse
-		 * so two equal payments in one transaction can each mark an order paid (N9).
+		 * so two equal payments in one transaction can each mark an order paid.
 		 */
 		excludeTransactionHashes?: string[];
-		/** Extra Horizon operation ids never to match (per-execute reuse; N9). */
+		/** Extra Horizon operation ids never to match (per-execute reuse). */
 		excludeOperationIds?: string[];
 	}): Promise<{ paid: boolean; match?: HorizonJson; searchExhausted?: boolean }> {
 		const pageSize = params.limit ?? 50;
@@ -1826,8 +1826,8 @@ export class HorizonTransport {
 	 * deliver multiple deposits — not only the tip. Older tips are skipped (no 26h
 	 * pre-publish flood). Pages desc until an op is older than the catch-up cutoff or
 	 * `maxPages` is hit. When the page cap stops the walk before the catch-up cutoff,
-	 * `incompleteBootstrap` is true (F21 — older in-window history may be dropped;
-	 * distinct from the N6 5-minute catch-up window itself). Unfunded accounts
+	 * `incompleteBootstrap` is true (older in-window history may be dropped;
+	 * distinct from the 5-minute catch-up window itself). Unfunded accounts
 	 * (Horizon 404) bootstrap to cursor `"0"`. Non-Horizon JSON fails via
 	 * {@link requireHorizonRecords}.
 	 *
@@ -1842,7 +1842,7 @@ export class HorizonTransport {
 		records: HorizonJson[];
 		nextCursor?: string;
 		bootstrapped?: boolean;
-		/** True when bootstrap stopped at the page cap before the catch-up cutoff (F21). */
+		/** True when bootstrap stopped at the page cap before the catch-up cutoff. */
 		incompleteBootstrap?: boolean;
 	}> {
 		const inboundOnly = opts.inboundOnly !== false;
@@ -1941,7 +1941,7 @@ export class HorizonTransport {
 				const next =
 					last.paging_token != null ? String(last.paging_token) : undefined;
 				if (!next || next === pageCursor) break;
-				// Next loop iteration would exceed maxPages — page-cap incomplete (F21).
+				// Next loop iteration would exceed maxPages — page-cap incomplete.
 				if (pageNum + 1 >= maxPages) {
 					stoppedForPageCap = true;
 					break;
@@ -2231,7 +2231,7 @@ export class HorizonTransport {
 	/**
 	 * Lookup by hash. 404 means not yet ingested / not found — not proof of failure.
 	 * HTTP 200 bodies whose identity does not intersect `allowedHashes` (default: the
-	 * requested hash) are treated as not found for settlement (F07). Fee-bump
+	 * requested hash) are treated as not found for settlement. Fee-bump
 	 * resources may identify via top-level, inner, or fee_bump_transaction hashes.
 	 */
 	async lookupByHash(
@@ -2266,7 +2266,7 @@ export class HorizonTransport {
 				opts?.allowedHashes != null && opts.allowedHashes.length > 0
 					? opts.allowedHashes
 					: [hash];
-			// Foreign / missing / ambiguous identity must never count as found (F07).
+			// Foreign / missing / ambiguous identity must never count as found.
 			if (!lookupResponseMatchesIdentity(transaction, allowed)) {
 				return { found: false, statusCode };
 			}
@@ -2383,9 +2383,9 @@ export class HorizonTransport {
 		// Intended identity for preflight + recovery settlement (fee-bump: inner and/or outer).
 		const allowedHashes = [lookupHash, envelopeHash];
 
-		// Fail-closed idempotency (finding 26): if this hash is already successful on
+		// Fail-closed idempotency: if this hash is already successful on
 		// ledger, do not POST again and do not report a fresh settled payment.
-		// Foreign successful bodies must not authorize alreadyOnLedger (F07).
+		// Foreign successful bodies must not authorize alreadyOnLedger.
 		const prior = await this.lookupByHash(lookupHash, { allowedHashes });
 		if (
 			prior.found &&
@@ -2433,7 +2433,7 @@ export class HorizonTransport {
 		}
 
 		const lookup = await this.lookupByHashWithRetry(lookupHash, { allowedHashes });
-		// Identity-gated settlement only (F07 / flow-probes delayedMismatchedLookup).
+		// Identity-gated settlement only (a delayed lookup that names another hash does not settle).
 		const identityOk =
 			lookup.found === true &&
 			lookupResponseMatchesIdentity(lookup.transaction, allowedHashes);

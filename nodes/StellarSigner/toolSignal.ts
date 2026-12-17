@@ -3,7 +3,7 @@
  *
  * Product: `isToolExecution() || name.endsWith('Tool') || rewireOutputLogTo === 'ai_tool'`
  * when the third field is reachable on the runtime node. Under refuse scope `always`
- * the signal does not change incomplete-policy refuse; it is still wired for SOW §6
+ * the signal does not change incomplete-policy refuse; it is still wired for
  * “as a tool” checks and for future as-tool-only contrast.
  *
  * Pure relative to n8n: callers pass a narrow context (typically `this` from execute).

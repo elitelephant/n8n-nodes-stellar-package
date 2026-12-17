@@ -3,10 +3,10 @@
  *
  * Wallet credential default Maximum Fee is {@link DEFAULT_WALLET_MAX_FEE_STROOPS}.
  * When Build leaves Fee blank, suggestFee is capped at that default (or at an
- * explicit `maxFee` passed into buildPayment) so default Build→Sign works (N2B).
+ * explicit `maxFee` passed into buildPayment) so default Build→Sign works.
  * Build’s node path only has the API credential — it cannot read the wallet
  * Maximum Fee. If the wallet Maximum Fee is below this default (e.g. 100), set
- * Fee (Stroops) explicitly or raise Maximum Fee, or Sign will refuse (F29).
+ * Fee (Stroops) explicitly or raise Maximum Fee, or Sign will refuse.
  */
 
 /** Stellar network minimum fee per operation (stroops). */

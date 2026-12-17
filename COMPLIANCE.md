@@ -4,7 +4,7 @@ This package ships a build-time bundle of `@stellar/stellar-sdk/base` **17.5.0**
 
 ### Cloud eligibility — `strict` + default ESLint
 
-- `package.json` → `n8n.strict` is **`true`** (matches SOW PDF §3 / working copy §4).
+- `package.json` → `n8n.strict` is **`true`** (matches SOW PDF §3).
 - `eslint.config.mjs` is the exact `@n8n/node-cli` default template (`import { config } from '@n8n/node-cli/eslint'; export default config;`) — no custom ignores, no folder-wide eslint-disable, and no `eslint-disable` comment in `nodes/`, `credentials/`, `transport/` or `bundled/` (a check fails if one appears).
 - Tests import TypeScript sources (and JSON fixtures) instead of `node:fs` / `node:path` / `node:url` / `node:module`, which the Cloud rule `@n8n/community-nodes/no-restricted-imports` bans (builtins are not allowlisted; only `crypto` / `node:crypto`, listed modules, and package.json **devDependency** names).
 

@@ -727,7 +727,7 @@ async function runSign(
 			});
 		}
 
-		// Before spend/sign+submit: refuse when the remaining time window is too small (finding 27).
+		// Before spend/sign+submit: refuse when the remaining time window is too small.
 		if (submit) {
 			const remaining = remainingSubmitWindowSeconds(dry.policyTx.timeBounds?.maxTime);
 			if (remaining !== undefined && remaining < MIN_REMAINING_SUBMIT_SECONDS) {
@@ -907,7 +907,7 @@ async function runSign(
 
 			if (result) {
 				json.submit = boundResponseBodies(result) as typeof json.submit;
-				// Fail-closed duplicate: hash already on ledger — not a fresh payment (finding 26).
+				// Fail-closed duplicate: hash already on ledger — not a fresh payment.
 				if (result.alreadyOnLedger) {
 					const message = withAlreadySubmittedContext(
 						`Hash ${signed.hash} is already on ledger (duplicate submit; not a new payment). Do not treat this as a second success.`,
@@ -946,7 +946,7 @@ async function runSign(
 					const kind = result.submit.kind;
 					const uncertain = (UNCERTAIN_SUBMIT_KINDS as readonly string[]).includes(kind);
 					const failedOnLedger = result.failedOnLedger === true;
-					// Definitive rejects (incl. underfunded): show result_codes + hash (finding 21).
+					// Definitive rejects (incl. underfunded): show result_codes + hash.
 					// Found failed on the ledger: definitive, nothing paid.
 					// Uncertain kinds keep may-have-been-paid — except tx_bad_seq / tx_too_late.
 					let message: string;
@@ -1209,7 +1209,7 @@ async function executeSubmit(
 			const hash = result.derivedHash;
 			const message = `Hash ${hash} is already on ledger (duplicate submit; not a new payment). Do not treat this as a second success.`;
 			if (this.continueOnFail()) {
-				// F28: recovery fields under details only — never spread ...result at top level
+				// Recovery fields under details only — never spread ...result at top level
 				// (extra keys keep the item on Success in n8n Error routing).
 				returnData.push({
 					json: continueFailErrorJson(message, {

@@ -1,7 +1,8 @@
 /**
  * The README (always in the npm tarball) must tell a user who updates from
  * 0.0.4 that the Trigger type changed, how to migrate saved workflows while
- * keeping each node id, and not to repair by delete and re-add or paste.
+ * keeping each node's name (n8n stores the poll position under it), and not to
+ * repair by delete and re-add, paste or rename.
  * Reads files, so it lives here and not in test/.
  */
 import assert from 'node:assert/strict';
@@ -27,10 +28,12 @@ test('one README note names the old and the new Trigger type', () => {
 	assert.ok(triggerUpgradeNote(), 'no README paragraph names both `stellarTrigger` and `stellarInboundTrigger`');
 });
 
-test('the note gives the migration step that keeps the node id', () => {
+test('the note gives the migration step that keeps the node name', () => {
 	const note = triggerUpgradeNote() ?? '';
 	assert.match(note, /migrate-trigger-type/, 'the note does not name the migration command');
-	assert.match(note, /keep\w*\s+(each|the)\s+node(\s+id|'s id)|same node id/i, 'the note does not say the node id is kept');
+	assert.match(note, /keep\w*\s+(each|the)\s+node(\s+name|'s name)|same node name/i, 'the note does not say the node name is kept');
+	assert.match(note, /under the node's name|per workflow and node name/i, 'the note does not say n8n stores the position under the node name');
+	assert.match(note, /rename/i, 'no warning against renaming the Trigger');
 	assert.ok(existsSync(packagePath('scripts/migrate-trigger-type.mjs')), 'the migration script named by the note is missing');
 });
 
@@ -41,12 +44,12 @@ test('the note warns against delete and re-add or paste, and names the symptom',
 	assert.match(note, /not currently installed|"\?"|`\?`/i, 'the note does not name the "?" node symptom');
 });
 
-test('the README does not promise the 0.0.4 cursor survives without the node id', () => {
+test('the README does not promise the 0.0.4 cursor survives without the node name', () => {
 	const sentences = readme()
 		.split(/(?<=\.)\s+/)
 		.filter((s) => /0\.0\.4/.test(s) && /paymentCursor/.test(s));
 	assert.ok(sentences.length > 0, 'no README sentence about the 0.0.4 cursor');
-	for (const s of sentences) assert.match(s, /node id/i, `sentence without the node-id condition: ${s}`);
+	for (const s of sentences) assert.match(s, /node name/i, `sentence without the node-name condition: ${s}`);
 });
 
 // Get Payments and Get Account: workflows saved with 0.0.4 get another output

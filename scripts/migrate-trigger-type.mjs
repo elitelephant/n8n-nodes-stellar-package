@@ -3,8 +3,9 @@
  * Migrate workflows saved with 0.0.3 or 0.0.4 to this version:
  * - Stellar Trigger nodes move from the type used by 0.0.3 and 0.0.4
  *   (`@elitelephant/n8n-nodes-stellar.stellarTrigger`) to the type the package
- *   registers now (`...stellarInboundTrigger`), keeping each node id so the
- *   Trigger resumes from its stored position.
+ *   registers now (`...stellarInboundTrigger`), keeping each node's name and
+ *   id. n8n stores the poll position under the node's name, so the Trigger
+ *   resumes from its stored position.
  * - Stellar Get Payments and Get Account nodes saved before the update get
  *   Simplify off (the full Horizon records, as 0.0.4 returned), and each saved
  *   Get Payments node with a step after it gets a Code step, "<name> (0.0.4

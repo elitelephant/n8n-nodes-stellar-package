@@ -23,3 +23,6 @@ pack-dry-run.json
 
 # Mutation job output (scripts/mutate.mjs)
 mutation-out/
+
+# Editor settings
+.cursor/

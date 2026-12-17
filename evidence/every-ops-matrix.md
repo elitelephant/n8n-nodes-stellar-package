@@ -1,15 +1,15 @@
-# Every-ops matrix — pre-release local tip 0.0.5
+# Every-ops matrix — 0.0.5 build candidates (commits a5b21b2 and f2af9b5)
 
 - **Label:** local-tip-verification (NOT npm-registry PASS)
-- **Package:** `@elitelephant/n8n-nodes-stellar@0.0.5`
-- **Tip pack SHA:** `f2af9b59075769fac667b5c3f74c808d7903f51c`
+- **Package:** `@elitelephant/n8n-nodes-stellar@0.0.5`, build candidates packed from commits `a5b21b2` and `f2af9b5` (2026-12-12; the last column says which), not the published 0.0.5 code
+- **Pack commit of the last re-pack:** `f2af9b59075769fac667b5c3f74c808d7903f51c`
 - **Tarball sha256:** `95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8`
-- **Docs note:** Agent verification recorded at `ade58c07a85a7a85b7011c58788295605be43c60`; later docs-only commits may advance HEAD without re-packing. Evidence frozen at tip pack SHA above.
+- **Later changes:** commits after `f2af9b5` changed `nodes/`, `credentials/` and `transport/`; those changes are not in these runs. They are covered by the unit suite, the dist suite (tests on the compiled build) and runs in real n8n 2.50.9 and 3.5.5 (SQLite, one process, mock AI model, Testnet). A real-model Agent run of the published 0.0.5 and a public-network payment are not done.
 - **Install:** `local-tip-tarball-custom-extensions` (local tip pack; not community-packages registry)
 - **Public key:** `GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS`
 - **Date:** 2026-12-12
 
-Portable public proof: tip pack SHA + tarball sha256 + explorer hashes below (and `EVIDENCE.md`).
+Portable public proof: pack commit + tarball sha256 + explorer hashes below (and `EVIDENCE.md`).
 
 | op | channel | result | hash-or-readonly | tip sha |
 |---|---|---|---|---|
@@ -49,9 +49,9 @@ Portable public proof: tip pack SHA + tarball sha256 + explorer hashes below (an
 ## Honesty
 
 - Do **not** treat this file as registry Agent verification for published npm.
-- Agent local tip verification: **PASS** both channels with real OpenRouter model `openai/gpt-4o-mini` — public in-repo `evidence/agent/{2.x,3.x}/`. Stub Agent history is prior-registry only in `EVIDENCE.md`.
+- Agent run of the f2af9b5 build candidate: **PASS** both channels with real OpenRouter model `openai/gpt-4o-mini` — public in-repo `evidence/agent/{2.x,3.x}/`. Stub Agent history is prior-registry only in `EVIDENCE.md`.
 - Mainnet still **Not done**.
-- Optional refuses (SEP-29 / path / source / budget) **PASS** on local tip verification (2.x + 3.x). Portable executions: `evidence/signer-refuse/`.
+- Optional refuses (SEP-29 / path / source / budget) **PASS** on the 0.0.5 build candidates (2.x + 3.x). Portable executions: `evidence/signer-refuse/`.
 - **sign-no-submit** **PASS** both channels (Sign within policy, submit off; on-chain hash is the signed envelope hash from the tip exercise).
 - Matrix tip pack SHA tracks the refuse-pack / Agent exercise (`f2af9b5…`); earlier every-ops rows still cite `a5b21b2…`. Docs note at Agent verification record: `ade58c0…`.
 

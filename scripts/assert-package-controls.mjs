@@ -157,6 +157,55 @@ for (const k of ALL_SUBMIT_OUTCOME_KINDS) {
 	}
 }
 
+// Shipped code must not carry internal review codes or plan wording in its
+// comments or strings. Sources in nodes/, transport/ and credentials/, and the
+// compiled dist/ files that npm ships. The Stellar network passphrases
+// ("Test SDF Network ; ...", "Test SDF Future Network ; ...") are allowed.
+{
+	const { readdirSync } = require('node:fs');
+	const codePatterns = [
+		/\b[FN]\d{1,2}[A-Z]?\b/,
+		/\bB0\d\b/,
+		/\bP3\b/,
+		/\bN4\b/,
+		/\bTRG-/,
+		/\bH-REUSE\b/,
+		/\bfindings? \d+/i,
+		/flow-probes/i,
+		/tip-candidate/i,
+		/\bCoA\b/,
+		/\bIntegrador\b/i,
+		/\bSOW\b/,
+		/\bSDF\b(?! (Future )?Network ;)/,
+	];
+	const scanned = [
+		{ dir: 'nodes', ext: /\.ts$/ },
+		{ dir: 'transport', ext: /\.ts$/ },
+		{ dir: 'credentials', ext: /\.ts$/ },
+		{ dir: 'dist', ext: /\.js$|\.d\.ts$/ },
+	];
+	for (const { dir, ext } of scanned) {
+		let entries;
+		try {
+			entries = readdirSync(join(root, dir), { recursive: true, withFileTypes: true });
+		} catch {
+			failures.push(`${dir}/ is missing (run npm run build first)`);
+			continue;
+		}
+		for (const entry of entries) {
+			if (!entry.isFile() || !ext.test(entry.name)) continue;
+			const parent = entry.parentPath ?? entry.path;
+			const rel = join(parent, entry.name).slice(root.length + 1);
+			const lines = readFileSync(join(parent, entry.name), 'utf8').split('\n');
+			lines.forEach((line, i) => {
+				for (const re of codePatterns) {
+					if (re.test(line)) failures.push(`${rel}:${i + 1} matches ${re} (internal code in shipped code)`);
+				}
+			});
+		}
+	}
+}
+
 if (failures.length) {
 	console.error('assert-package-controls FAILED:');
 	for (const f of failures) console.error(` - ${f}`);

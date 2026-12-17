@@ -2,7 +2,6 @@
 /**
  * Probe: tool-signal experiment for the composite AI-tool execution signal.
  *
- * Authorized 2026-12-10: Santiago «Vamos con Experiment» / “Let's go with Experiment”.
  * Product signal: isToolExecution() || name.endsWith('Tool') || rewireOutputLogTo === 'ai_tool'
  * (if rewireOutputLogTo is absent at runtime, the first two clauses suffice).
  *

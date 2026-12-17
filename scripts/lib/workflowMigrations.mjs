@@ -5,8 +5,9 @@
  *    Workflows saved with 0.0.3 or 0.0.4 hold the Trigger type
  *    `stellarTrigger`; the package now registers `stellarInboundTrigger`. The
  *    rule rewrites the saved type in place and changes nothing else: the node
- *    id stays, so n8n keeps the poll position it stores per workflow and node,
- *    and the Trigger resumes where it stopped.
+ *    name and id stay. n8n stores the poll position per workflow under the
+ *    node's name, so the Trigger resumes where it stopped; renaming the
+ *    Trigger node resets it.
  * 2. Get Payments and Get Account output. 0.0.4 returned one item per Get
  *    Payments input item (`{ _links, _embedded: { records } }`) and the full
  *    Horizon account record for Get Account. The package now returns one item

@@ -393,7 +393,7 @@ export async function buildPayment(
 	const now = Math.floor(Date.now() / 1000);
 	// Salt maxTime (within Sign window headroom) so two Builds in the same wall-clock
 	// second (same amount/memo/seq) can get distinct hashes when saltMax > 0.
-	// Salt is hash entropy only — not payment idempotency (F08/F09). Time Limit 3600
+	// Salt is hash entropy only — not payment idempotency. Time Limit 3600
 	// ⇒ saltMax 0 ⇒ deterministic maxTime class.
 	const uniquenessSalt = buildUniquenessSaltSeconds(timeLimit);
 	// minTime = now - slack so minor clock skew does not yield tx_too_early, moved back

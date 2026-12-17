@@ -125,7 +125,7 @@ export function coercePositiveIntParam(
 
 /**
  * Plain decimal text for n8n number parameters (amounts, memo ids, fees).
- * Does **not** silently round to 7 fraction digits (F10): excess precision is
+ * Does **not** silently round to 7 fraction digits: excess precision is
  * preserved so amount parsers can refuse the same way as a string with >7 decimals.
  * Prefer locale plain form; never use toFixed(7) as a rounding accept path.
  */

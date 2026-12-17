@@ -5,7 +5,7 @@
  * - Incomplete policy when Maximum Amounts OR Allowed Destinations is empty
  *   OR Maximum Fee is missing / zero (unlimited fee is not a product policy).
  * - Refuse scope **always**: refuse on every execute path when the policy is incomplete
- *   (not only when running as an AI Agent tool). Exceeds SOW “As a tool…” for safety.
+ *   (not only when running as an AI Agent tool), stricter than a tool-only refuse, for safety.
  *
  * Pure module: no n8n imports.
  */
@@ -106,7 +106,7 @@ export function whyIncompletePolicy(fields: PolicyFields): string | null {
 /**
  * Should this execute path refuse?
  * Under product refuse scope `always`, `asTool` is ignored once the policy is incomplete.
- * `as-tool-only` remains available for SOW-literal contrast tests.
+ * `as-tool-only` remains available for tool-only contrast tests.
  */
 export function shouldRefuse(args: {
 	fields: PolicyFields;

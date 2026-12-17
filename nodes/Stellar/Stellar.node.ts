@@ -114,7 +114,7 @@ export class Stellar implements INodeType {
 				type: 'options',
 				noDataExpression: true,
 				// v2 only — 0.0.2 workflows are typeVersion 1 without Resource; hiding it
-				// keeps Check Paid / reads parameters visible (finding 34).
+				// keeps Check Paid / reads parameters visible.
 				displayOptions: {
 					show: {
 						'@version': [2],
@@ -579,9 +579,9 @@ export class Stellar implements INodeType {
 		const buildRequests = createBuildRequestCache();
 		buildRequests.networkCheckedFor = networkPassphrase;
 		// Within one execute, an operation id already returned as paid cannot pay a later item
-		// (N9: two equal payments in one tx have distinct op ids).
+		// (two equal payments in one tx have distinct op ids).
 		const checkPaidUsedOpIds: string[] = [];
-		// Finding 27: multi-item Build must have a Time Limit that covers sequential Sign+submit.
+		// Multi-item Build must have a Time Limit that covers sequential Sign+submit.
 		const buildPaymentBatchSize = items.reduce((n, _row, idx) => {
 			try {
 				return this.getNodeParameter('operation', idx) === 'buildPayment' ? n + 1 : n;

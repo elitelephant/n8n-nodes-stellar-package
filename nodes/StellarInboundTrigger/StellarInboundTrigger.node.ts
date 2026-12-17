@@ -31,8 +31,9 @@ import { throwHorizonNodeApiError } from '../helpers/nodeApiError';
  *
  * Workflows saved by 0.0.3 and 0.0.4 still hold the type `stellarTrigger`.
  * No alias is registered: scripts/migrate-trigger-type.mjs rewrites the saved
- * type and keeps each node id, so n8n keeps the poll position it stores per
- * workflow and node (README, Upgrade notes).
+ * type and keeps the node's name and id. n8n stores the poll position per
+ * workflow under the node's name, so the position survives the migration;
+ * renaming the Trigger node resets it (README, Upgrade notes).
  */
 export class StellarInboundTrigger implements INodeType {
 	description: INodeTypeDescription = {
