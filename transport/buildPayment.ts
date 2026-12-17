@@ -8,7 +8,7 @@ import {
 	type StellarAccount,
 	type StellarAsset,
 } from '../bundled/stellarBase';
-import { buildUniquenessSaltSeconds } from './batchTiming';
+import { buildUniquenessSaltSeconds, SIGNER_MAX_WINDOW_SECONDS } from './batchTiming';
 import {
 	DEFAULT_WALLET_MAX_FEE_STROOPS,
 	MIN_FEE_STROOPS,
@@ -290,6 +290,14 @@ export async function buildPayment(
 	if (!Number.isFinite(timeLimit) || !Number.isInteger(timeLimit) || timeLimit < 1) {
 		throw new HorizonTransportError(
 			'Time Limit (Seconds) must be a whole number of seconds, 1 or more',
+			{ kind: 'invalid_time_bounds' },
+		);
+	}
+	if (timeLimit > SIGNER_MAX_WINDOW_SECONDS) {
+		// Sign refuses maxTime more than 3600 s ahead; above that, whether Sign accepts
+		// would depend on the second it runs in. Refuse here so the answer is fixed.
+		throw new HorizonTransportError(
+			`Time Limit (Seconds) must be at most ${SIGNER_MAX_WINDOW_SECONDS}: the Stellar Signer refuses a longer time window. Nothing was built.`,
 			{ kind: 'invalid_time_bounds' },
 		);
 	}

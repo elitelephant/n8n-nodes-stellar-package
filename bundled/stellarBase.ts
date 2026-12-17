@@ -25,6 +25,11 @@ export interface StellarBaseModule {
 		fromRawEd25519Seed: (seed: Buffer) => { publicKey: () => string; secret: () => string };
 		fromSecret: (secret: string) => { publicKey: () => string; secret: () => string };
 		random: () => { publicKey: () => string; secret: () => string };
+		fromPublicKey: (publicKey: string) => {
+			publicKey: () => string;
+			signatureHint: () => Buffer | Uint8Array;
+			verify: (data: Buffer | Uint8Array, signature: Buffer | Uint8Array) => boolean;
+		};
 	};
 	Memo: {
 		text: (value: string) => unknown;

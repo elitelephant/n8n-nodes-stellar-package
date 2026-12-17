@@ -6,6 +6,7 @@ import type {
 
 import { StrKey } from '../bundled/stellarBase';
 import { whyIncompletePolicy } from '../nodes/StellarSigner/policyGuard';
+import { formatPolicyProblem, parsePolicyFields } from '../nodes/StellarSigner/policyParse';
 
 /**
  * Stellar Wallet API credential Test: local checks only.
@@ -15,10 +16,12 @@ import { whyIncompletePolicy } from '../nodes/StellarSigner/policyGuard';
  * makes no network call and reads nothing from `this`. The Stellar API
  * credential reaches Horizon through n8n's own declarative test instead.
  * What it checks: the Secret Key is a checksum-valid S… seed (a G-address,
- * a bad checksum and an empty field each get their own text), and the signing
- * policy is complete (same WHY texts as Sign). Horizon URL and network
- * passphrase are only checked for presence here; Sign pins the passphrase
- * against Horizon when it runs. Never echoes the secret key.
+ * a bad checksum and an empty field each get their own text), the signing
+ * policy is complete (same WHY texts as Sign), and every policy field reads
+ * the way Sign reads it (the same parser, including the 100-stroop Maximum Fee
+ * floor). Horizon URL and network passphrase are only checked for presence
+ * here; Sign pins the passphrase against Horizon when it runs. Messages name
+ * the field and the line, never the entered value or the secret key.
  */
 
 const OK: INodeCredentialTestResult = {
@@ -75,6 +78,11 @@ export async function testStellarWalletCredential(
 	});
 	if (policyWhy) {
 		return { status: 'Error', message: policyWhy };
+	}
+
+	const parsed = parsePolicyFields(data);
+	if (!parsed.ok) {
+		return { status: 'Error', message: formatPolicyProblem(parsed.invalid) };
 	}
 
 	return OK;

@@ -77,7 +77,7 @@ export class StellarWalletApi implements ICredentialType {
 			default: '',
 			placeholder: 'e.g. XLM=100',
 			description:
-				'Highest amount per asset for one workflow execution (all Sign items, Loop turns, and Agent tool calls that use this wallet credential in that run), one per line: XLM=100 or CODE:ISSUER=100. XLM may also be written native. An asset without a line is refused. A new workflow run (or new Agent chat execution) starts a fresh budget. Concurrent runs and other workflows are not shared. Required (non-empty) together with Allowed Destinations and a positive Maximum Fee.',
+				'Highest amount per asset this wallet may send in one top-level run, one per line: XLM=100 or CODE:ISSUER=100. XLM may also be written native. An asset without a line is refused. All Sign items, Loop turns, parallel branches, Agent tool calls, and sub-workflows called from that run share one budget, and so do other credentials that hold the same wallet key (each credential checks its own limit against that shared total). A new top-level run, a new chat message, or another workflow starts fresh. The budget is kept in one n8n process. Required (non-empty) together with Allowed Destinations and a positive Maximum Fee.',
 		},
 		{
 			displayName: 'Allowed Assets',
@@ -113,7 +113,7 @@ export class StellarWalletApi implements ICredentialType {
 			},
 			default: DEFAULT_WALLET_MAX_FEE_STROOPS,
 			description:
-				'Highest transaction fee in stroops (1 XLM = 10,000,000 stroops). Required and must be greater than 0. Required together with Maximum Amounts and Allowed Destinations. Build caps a blank Fee (Stroops) at this default (1000) so default Build→Sign works; raise this and set Fee explicitly under congestion.',
+				'Highest transaction fee in stroops (1 XLM = 10,000,000 stroops). Required, and at least 100 (the network minimum per operation; a lower limit could never sign). Required together with Maximum Amounts and Allowed Destinations. Build caps a blank Fee (Stroops) at this default (1000) so default Build→Sign works; raise this and set Fee explicitly under congestion.',
 		},
 		{
 			displayName: 'Allow Message Signing',

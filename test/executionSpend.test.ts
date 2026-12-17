@@ -99,16 +99,17 @@ function createSignCtx(opts: {
 }
 
 describe('executionSpend helpers', () => {
-	it('keys by credential id when present', () => {
+	it('keys by the wallet key and network even when a credential id is present', () => {
+		const g = 'G' + 'A'.repeat(55);
 		const key = walletCredentialSpendScopeKey({
 			node: { credentials: { stellarWalletApi: { id: 'abc-123' } } },
-			walletPublicKey: 'G' + 'A'.repeat(55),
+			walletPublicKey: g,
 			networkPassphrase: PASSPHRASE,
 		});
-		expect(key).toBe(`${EXECUTION_SPEND_KEY_PREFIX}id:abc-123`);
+		expect(key).toBe(`${EXECUTION_SPEND_KEY_PREFIX}G:${g}|pass:${PASSPHRASE}`);
 	});
 
-	it('falls back to G + passphrase when credential id missing', () => {
+	it('keys by G + passphrase when the credential id is missing', () => {
 		const g = 'G' + 'B'.repeat(55);
 		const key = walletCredentialSpendScopeKey({
 			walletPublicKey: g,
@@ -176,7 +177,10 @@ describe('execution-scoped Maximum Amounts across Sign executes', () => {
 		);
 		expect(out2[0][0].json).toMatchObject({ refused: false });
 
-		const scope = `${EXECUTION_SPEND_KEY_PREFIX}id:wallet-1`;
+		const scope = walletCredentialSpendScopeKey({
+			walletPublicKey: source.publicKey(),
+			networkPassphrase: PASSPHRASE,
+		});
 		const stored = flowContext[scope] as Record<string, string>;
 		// 0.6 + 0.3 XLM = 9_000_000 stroops
 		expect(stored.XLM).toBe('9000000');
@@ -221,8 +225,8 @@ describe('execution-scoped Maximum Amounts across Sign executes', () => {
 		expect(json).not.toHaveProperty('signedXdr');
 		const details = (json.details ?? {}) as Record<string, unknown>;
 		const description = String(details.description ?? '');
-		expect(description).toMatch(/workflow execution/i);
-		expect(description).not.toMatch(/split across runs/i);
+		expect(description).toMatch(/top-level run/i);
+		expect(description).not.toMatch(/split/i);
 	});
 
 	it('without shared flow context, isolated executes each get a full budget', async () => {
@@ -295,7 +299,7 @@ describe('execution-scoped Maximum Amounts across Sign executes', () => {
 		);
 	});
 
-	it('different credential ids keep independent budgets in the same flow', async () => {
+	it('different credentials for the same wallet share one budget in the same flow', async () => {
 		const source = sdk.Keypair.random();
 		const dest = sdk.Keypair.random().publicKey();
 		const payment = buildPayment({ source, destination: dest, amount: '0.8', sequence: '51' });
@@ -322,9 +326,13 @@ describe('execution-scoped Maximum Amounts across Sign executes', () => {
 				httpRequest,
 				flowContext,
 				credentialId: 'cred-b',
+				continueOnFail: true,
 			}) as never,
 		);
-		expect(outB[0][0].json).toMatchObject({ refused: false });
+		expect(String((outB[0][0].json as { error?: string }).error ?? '')).toMatch(
+			/exceeds 'Maximum Amounts'|more than 'Maximum Amounts'/,
+		);
+		expect(outB[0][0].json).not.toHaveProperty('signedXdr');
 	});
 
 	it('parallel Sign branches reload spend before commit (shared flow budget)', async () => {
@@ -392,7 +400,10 @@ describe('execution-scoped Maximum Amounts across Sign executes', () => {
 		);
 		expect(signed).toHaveLength(1);
 		expect(refused).toHaveLength(1);
-		const scope = `${EXECUTION_SPEND_KEY_PREFIX}id:race-wallet`;
+		const scope = walletCredentialSpendScopeKey({
+			walletPublicKey: source.publicKey(),
+			networkPassphrase: PASSPHRASE,
+		});
 		const stored = flowContext[scope] as Record<string, string>;
 		// Only one 0.6 XLM commit must land (6_000_000 stroops).
 		expect(stored.XLM).toBe('6000000');

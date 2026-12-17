@@ -124,6 +124,21 @@ describe('parsePolicyFields (fail-closed)', () => {
 		}
 	});
 
+	it('refuses a Maximum Fee below the 100-stroop network minimum, and accepts 100', () => {
+		for (const maxFee of [1, 50, 99, '99']) {
+			const result = parsePolicyFields({ maxFee, allowMessageSigning: false });
+			expect(result.ok).toBe(false);
+			if (!result.ok) {
+				expect(result.invalid.field).toBe(POLICY_LABELS.maxFee);
+				expect(`${result.invalid.problem} ${result.invalid.fix}`).toMatch(/100 stroops/);
+			}
+		}
+		for (const maxFee of [100, '100', 101]) {
+			const result = parsePolicyFields({ maxFee, allowMessageSigning: false });
+			expect(result.ok).toBe(true);
+		}
+	});
+
 	it('rejects non-payment operation types in Allowed Operations', () => {
 		const result = parsePolicyFields({
 			allowedOperations: 'accountMerge',

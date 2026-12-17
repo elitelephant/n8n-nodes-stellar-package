@@ -367,8 +367,8 @@ describe('Operation not 1:1 with credentials (signAndSubmit keeps Operation visi
 	});
 });
 
-describe('Execution-scoped caps; no split-across-runs advice', () => {
-	it('over-total refusal names workflow-execution scope and does not suggest splitting', () => {
+describe('Run-scoped caps; no split-across-runs advice', () => {
+	it('over-total refusal names the top-level run scope and does not suggest splitting', () => {
 		const source = sdk.Keypair.random();
 		const dest = sdk.Keypair.random().publicKey();
 		const spent = new Map<string, bigint>();
@@ -392,9 +392,11 @@ describe('Execution-scoped caps; no split-across-runs advice', () => {
 			nowSeconds: NOW,
 		});
 		expect(violation?.message).toMatch(/exceeds 'Maximum Amounts'/);
-		expect(violation?.description ?? '').not.toMatch(/split across runs/i);
-		expect(violation?.description ?? '').toMatch(/workflow execution/i);
-		expect(violation?.description ?? '').toMatch(/Loop|tool call/i);
+		expect(violation?.description ?? '').not.toMatch(/split/i);
+		expect(violation?.description ?? '').toMatch(/top-level run/i);
+		expect(violation?.description ?? '').toMatch(/Loop/);
+		expect(violation?.description ?? '').toMatch(/tool call/i);
+		expect(violation?.description ?? '').toMatch(/sub-workflow/i);
 	});
 });
 

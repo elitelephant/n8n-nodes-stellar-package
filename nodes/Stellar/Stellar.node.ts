@@ -417,7 +417,7 @@ export class Stellar implements INodeType {
 				type: 'number',
 				default: 300,
 				description:
-					'How long after build the network accepts the transaction (maxTime). Build also sets minTime about 60 seconds before now. Sign and submit before the limit, or build again. Large batches need a higher limit (payments are signed one after another); or use Loop Over Items.',
+					'How long after build the network accepts the transaction (maxTime), at most 3600: the Stellar Signer refuses a longer window, so Build refuses it too. Build also sets minTime about 60 seconds before now. Sign and submit before the limit, or build again. Large batches need a higher limit (payments are signed one after another, 8 seconds each, so at most 450 items in one batch); or use Loop Over Items.',
 				displayOptions: {
 					show: {
 						operation: ['buildPayment'],

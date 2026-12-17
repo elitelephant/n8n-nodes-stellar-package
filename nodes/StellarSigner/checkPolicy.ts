@@ -57,7 +57,13 @@ export const PAYMENT_TYPES = SIGNABLE_OPERATION_TYPES;
 export type PolicyViolation = {
 	message: string;
 	description: string;
+	/** Set on Maximum Amounts refusals (the budget scope applies to them). */
+	amountCap?: true;
 };
+
+/** What shares one Maximum Amounts budget; the same words as the credential field. */
+const BUDGET_SCOPE =
+	'per top-level run for this wallet (all Sign items, Loop turns, parallel branches, Agent tool calls, and sub-workflows called from that run share it)';
 
 /** Minimal operation shape from SDK `/base` Transaction.operations. */
 export type PolicyOperation = {
@@ -658,13 +664,15 @@ function applyAmountAgainstCap(args: {
 				: ['sends', 'sends'];
 		return {
 			message: `Operation ${args.operationNumber} ${sends} more than '${field}' allows`,
-			description: `${args.start} (${args.type}) ${sendsInFull} ${writeAmount(sent)} ${key}. '${field}' ${IN_CREDENTIAL} allows up to ${writeAmount(limit)} ${key} per workflow execution (all Sign items, Loop turns, and Agent tool calls in this run). ${NOT_SIGNED} Lower the amount, or raise the limit in the credential.`,
+			description: `${args.start} (${args.type}) ${sendsInFull} ${writeAmount(sent)} ${key}. '${field}' ${IN_CREDENTIAL} allows up to ${writeAmount(limit)} ${key} ${BUDGET_SCOPE}. ${NOT_SIGNED} Lower the amount, or raise the limit in the credential.`,
+			amountCap: true,
 		};
 	}
 	if (total > limit) {
 		return {
 			message: `The transaction exceeds '${field}' for ${key}`,
-			description: `This workflow execution would send ${writeAmount(total)} ${key} in total (including earlier Sign items, Loop turns, or Agent tool calls in this same run). '${field}' ${IN_CREDENTIAL} allows up to ${writeAmount(limit)} ${key} per workflow execution (Loop and tool calls share this budget; a new workflow run starts fresh). ${NOT_SIGNED} Lower the amounts, or raise the limit in the credential.`,
+			description: `This top-level run would send ${writeAmount(total)} ${key} in total from this wallet (counting what it already signed). '${field}' ${IN_CREDENTIAL} allows up to ${writeAmount(limit)} ${key} ${BUDGET_SCOPE}. ${NOT_SIGNED} Lower the amounts, or raise the limit in the credential.`,
+			amountCap: true,
 		};
 	}
 	return undefined;

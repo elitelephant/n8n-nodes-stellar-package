@@ -32,7 +32,8 @@ export const BUILD_UNIQUENESS_MAX_EXTRA_SECONDS = 31;
 /**
  * Signer's maximum allowed maxTime extension from now (see checkPolicy
  * MAX_SIGN_TIME_WINDOW_SECONDS). Duplicated here so batchTiming stays free of
- * Signer imports.
+ * Signer imports; a contract test keeps the two equal. Build refuses a Time
+ * Limit above it.
  */
 export const SIGNER_MAX_WINDOW_SECONDS = 3600;
 
@@ -70,6 +71,13 @@ export function assertTimeLimitCoversBatch(
 ): void {
 	if (batchSize <= 1) return;
 	const needed = batchSize * MIN_SECONDS_PER_BATCH_ITEM;
+	if (needed > SIGNER_MAX_WINDOW_SECONDS) {
+		const most = Math.floor(SIGNER_MAX_WINDOW_SECONDS / MIN_SECONDS_PER_BATCH_ITEM);
+		throw new HorizonTransportError(
+			`This batch has ${batchSize} items and needs at least ${needed} s (${MIN_SECONDS_PER_BATCH_ITEM} s × ${batchSize}) so Sign+submit does not expire mid-run, but Time Limit (Seconds) can be at most ${SIGNER_MAX_WINDOW_SECONDS}. Split the batch into runs of at most ${most} items, or use Loop Over Items.`,
+			{ kind: 'invalid_time_bounds' },
+		);
+	}
 	if (timeLimitSeconds < needed) {
 		throw new HorizonTransportError(
 			`Time Limit (Seconds) is ${timeLimitSeconds} but this batch has ${batchSize} items; need at least ${needed} s (${MIN_SECONDS_PER_BATCH_ITEM} s × ${batchSize}) so Sign+submit does not expire mid-run. Raise Time Limit, split the batch, or use Loop Over Items.`,

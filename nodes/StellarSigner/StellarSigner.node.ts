@@ -38,11 +38,9 @@ import {
 	POLICY_LABELS,
 } from './policyParse';
 import {
-	getExecutionFlowContext,
-	loadExecutionSpend,
-	reloadExecutionSpend,
-	saveExecutionSpend,
-	walletCredentialSpendScopeKey,
+	openExecutionSpend,
+	SEPARATE_BUDGET_NOTE,
+	type SpendHost,
 } from './executionSpend';
 import {
 	commitAndSign,
@@ -397,8 +395,9 @@ function remainingSubmitWindowSeconds(maxTimeRaw: string | number | undefined | 
 /**
  * Sign path: tool signal → incomplete-policy refuse → parse policy → pin Horizon network →
  * dry policy → SEP-29 → commit spend + Keypair.sign → optional submit.
- * Never emit secretKey. Amount caps accumulate across Sign executes in the same workflow
- * execution (flow context; Loop + Agent tool calls) and are debited only after a valid sign.
+ * Never emit secretKey. Amount caps accumulate per wallet per top-level run (Loop turns,
+ * Agent tool calls and called sub-workflows share it; see executionSpend.ts) and are
+ * debited only after a valid sign.
  * Submit failure after a valid sign still returns signedXdr (submit is not a spend gate).
  */
 async function executeSign(
@@ -421,9 +420,11 @@ type SignSetup = {
 	wallet: Record<string, unknown>;
 	guarded: ReturnType<typeof evaluatePolicyGuard>;
 	secretKey: string;
-	spentByAsset: ReturnType<typeof loadExecutionSpend>;
+	spentByAsset: Map<string, bigint>;
 	reloadSpend: () => void;
 	persistSpend: () => void;
+	/** False when sub-workflows cannot share the budget on this host (refusals say so). */
+	budgetShared: boolean;
 };
 
 /**
@@ -458,21 +459,23 @@ async function prepareSign(
 	} catch {
 		walletPublicKeyForSpend = undefined;
 	}
-	const flowContext = getExecutionFlowContext(this);
-	const spendScopeKey = walletCredentialSpendScopeKey({
+	// One budget per wallet per top-level run: the run's own executions and the
+	// sub-workflows it calls share it (see executionSpend.ts).
+	const spend = openExecutionSpend(this as unknown as SpendHost, {
 		node: this.getNode(),
 		walletPublicKey: walletPublicKeyForSpend,
 		networkPassphrase: networkPassphraseEarly,
 	});
-	const spentByAsset = loadExecutionSpend(flowContext, spendScopeKey);
-	/** Sync local map from shared flow (parallel Sign branches may have committed). */
-	const reloadSpend = (): void => {
-		reloadExecutionSpend(flowContext, spendScopeKey, spentByAsset);
+	return {
+		asTool,
+		wallet,
+		guarded,
+		secretKey,
+		spentByAsset: spend.spentByAsset,
+		reloadSpend: spend.reload,
+		persistSpend: spend.persist,
+		budgetShared: spend.sharedWithCallers,
 	};
-	const persistSpend = (): void => {
-		saveExecutionSpend(flowContext, spendScopeKey, spentByAsset);
-	};
-	return { asTool, wallet, guarded, secretKey, spentByAsset, reloadSpend, persistSpend };
 }
 
 async function runSign(
@@ -481,7 +484,13 @@ async function runSign(
 	opts: { forceSubmit: boolean },
 	setup: SignSetup,
 ): Promise<INodeExecutionData[][]> {
-	const { asTool, wallet, guarded, secretKey, spentByAsset, reloadSpend, persistSpend } = setup;
+	const { asTool, wallet, guarded, secretKey, spentByAsset, reloadSpend, persistSpend, budgetShared } =
+		setup;
+	/** Amount refusals say when sub-workflows cannot share the budget on this host. */
+	const scopeNote = (violation: { description: string; amountCap?: true }): string =>
+		violation.amountCap && !budgetShared
+			? `${violation.description} ${SEPARATE_BUDGET_NOTE}`
+			: violation.description;
 	/** Hashes settled on Horizon in this execute (Stop-mode context). */
 	const paidHashes: string[] = [];
 	/** 0-based indexes refused by policy/decode (sequence-gap context). */
@@ -651,7 +660,7 @@ async function runSign(
 
 		if (!dry.ok) {
 			const message = dry.kind === 'policy' ? dry.violation.message : dry.message;
-			const description = dry.kind === 'policy' ? dry.violation.description : undefined;
+			const description = dry.kind === 'policy' ? scopeNote(dry.violation) : undefined;
 			refusedIndexes.push(i);
 			markAbortRestAfterRefuse(i, willSubmit);
 			if (this.continueOnFail()) {
@@ -749,7 +758,7 @@ async function runSign(
 		if (!signed.ok) {
 			const message =
 				signed.kind === 'policy' ? signed.violation.message : signed.message;
-			const description = signed.kind === 'policy' ? signed.violation.description : undefined;
+			const description = signed.kind === 'policy' ? scopeNote(signed.violation) : undefined;
 			refusedIndexes.push(i);
 			markAbortRestAfterRefuse(i, willSubmit);
 			if (this.continueOnFail()) {

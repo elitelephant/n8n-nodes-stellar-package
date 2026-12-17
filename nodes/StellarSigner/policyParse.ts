@@ -8,6 +8,7 @@
  */
 
 import { Asset, StrKey } from '../../bundled/stellarBase';
+import { MIN_FEE_STROOPS } from '../../transport/feeDefaults';
 
 export const POLICY_LABELS = {
 	secretKey: 'Secret Key',
@@ -196,6 +197,18 @@ export function parsePolicyFields(
 				field: POLICY_LABELS.maxFee,
 				problem: 'must be a positive number of stroops',
 				fix: 'Enter the highest fee as a whole number of stroops greater than 0 (for example 1000). 0 (no fee limit) is not allowed for this Signer.',
+			},
+		};
+	}
+	if (maxFee < BigInt(MIN_FEE_STROOPS)) {
+		// One rule for the credential Test and for Sign: a limit under the network
+		// minimum fee could never sign a transaction.
+		return {
+			ok: false,
+			invalid: {
+				field: POLICY_LABELS.maxFee,
+				problem: `is below the network minimum of ${MIN_FEE_STROOPS} stroops`,
+				fix: `Enter the highest fee as a whole number of stroops, at least ${MIN_FEE_STROOPS} (for example 1000). Every Stellar operation pays at least ${MIN_FEE_STROOPS} stroops.`,
 			},
 		};
 	}

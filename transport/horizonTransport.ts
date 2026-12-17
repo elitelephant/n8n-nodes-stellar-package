@@ -1,6 +1,12 @@
 import { sleep } from 'n8n-workflow';
 
-import { MuxedAccount, StrKey, TransactionBuilder } from '../bundled/stellarBase';
+import {
+	extractBaseAddress,
+	Keypair,
+	MuxedAccount,
+	StrKey,
+	TransactionBuilder,
+} from '../bundled/stellarBase';
 import { networkFailureText } from './redact';
 import {
 	HorizonTransportError,
@@ -815,6 +821,103 @@ export function hashesFromXdr(
 		? Buffer.from(parsed.innerTransaction.hash()).toString('hex')
 		: envelopeHash;
 	return { envelopeHash, lookupHash };
+}
+
+type Bytes = Buffer | Uint8Array;
+/**
+ * A decoded signature field: in the bundled SDK a wrapper `{ value: bytes }`;
+ * in XDR-accessor shapes a function returning bytes; plain bytes are taken too.
+ */
+type SignatureFieldValue = Bytes | { value?: unknown } | (() => unknown);
+type DecodedSignature = { hint?: SignatureFieldValue; signature?: SignatureFieldValue };
+
+function signatureField(field: SignatureFieldValue | undefined): Bytes | undefined {
+	let value: unknown = typeof field === 'function' ? field() : field;
+	if (value !== null && typeof value === 'object' && !(value instanceof Uint8Array)) {
+		value = (value as { value?: unknown }).value;
+	}
+	return value instanceof Uint8Array ? value : undefined;
+}
+type DecodedForSignatures = {
+	hash: () => Buffer | Uint8Array;
+	signatures?: unknown[];
+	source?: string;
+	feeSource?: string;
+	operations?: Array<{ source?: string | null }>;
+	innerTransaction?: DecodedForSignatures;
+};
+
+function sameBytes(a: Buffer | Uint8Array, b: Buffer | Uint8Array): boolean {
+	return Buffer.from(a).equals(Buffer.from(b));
+}
+
+/**
+ * Signatures on one transaction whose hint names one of `keys`, checked against
+ * that transaction's hash. Returns how many were checked and how many failed.
+ */
+function checkNamedSignatures(
+	tx: DecodedForSignatures,
+	keys: string[],
+): { checked: number; failed: number } {
+	const signers = [...new Set(keys)]
+		.map((g) => {
+			try {
+				return Keypair.fromPublicKey(extractBaseAddress(g));
+			} catch {
+				return undefined;
+			}
+		})
+		.filter((kp): kp is NonNullable<typeof kp> => kp !== undefined);
+	const hash = tx.hash();
+	let checked = 0;
+	let failed = 0;
+	for (const raw of tx.signatures ?? []) {
+		const sig = (raw ?? {}) as DecodedSignature;
+		const hint = signatureField(sig.hint);
+		const signature = signatureField(sig.signature);
+		if (hint === undefined || signature === undefined) continue;
+		for (const kp of signers) {
+			if (!sameBytes(kp.signatureHint(), hint)) continue;
+			checked += 1;
+			if (!kp.verify(Buffer.from(hash), Buffer.from(signature))) failed += 1;
+		}
+	}
+	return { checked, failed };
+}
+
+/**
+ * Refuse an envelope that was signed for another network than `networkPassphrase`.
+ *
+ * A signature covers the transaction hash, and the hash includes the network
+ * passphrase. Each signature whose hint names the transaction source, an
+ * operation source or (fee-bump) the fee source is verified against the hash
+ * made with `networkPassphrase`; one that fails means the envelope was signed
+ * for a different network. Signatures from keys the envelope does not name are
+ * not judged here (the network answers for them). Local only: no request.
+ */
+export function assertSignedForNetwork(xdrBase64: string, networkPassphrase: string): void {
+	const outer = TransactionBuilder.fromXDR(xdrBase64, networkPassphrase) as unknown as DecodedForSignatures;
+	const parts: Array<{ tx: DecodedForSignatures; keys: string[] }> = [];
+	const named = (tx: DecodedForSignatures): string[] => [
+		...(typeof tx.source === 'string' ? [tx.source] : []),
+		...(tx.operations ?? [])
+			.map((op) => op?.source)
+			.filter((g): g is string => typeof g === 'string' && g !== ''),
+	];
+	if (outer.innerTransaction !== undefined) {
+		parts.push({ tx: outer.innerTransaction, keys: named(outer.innerTransaction) });
+		parts.push({ tx: outer, keys: typeof outer.feeSource === 'string' ? [outer.feeSource] : [] });
+	} else {
+		parts.push({ tx: outer, keys: named(outer) });
+	}
+	for (const part of parts) {
+		if (checkNamedSignatures(part.tx, part.keys).failed > 0) {
+			throw new HorizonTransportError(
+				'The transaction was signed for a different network than this Stellar API credential (a signature does not match the hash for its network passphrase). Nothing was sent to Horizon. Submit it with a credential for the network it was signed on, or sign it again for this network.',
+				{ kind: 'network_mismatch' },
+			);
+		}
+	}
 }
 
 /** Network hash of the outer envelope (hex). Prefer {@link hashesFromXdr} for fee-bumps. */
@@ -2200,6 +2303,8 @@ export class HorizonTransport {
 		}
 
 		const { envelopeHash, lookupHash } = hashesFromXdr(xdrBase64, opts.networkPassphrase);
+		// Before any lookup or POST: an envelope signed for another network is refused here.
+		assertSignedForNetwork(xdrBase64, opts.networkPassphrase);
 		if (opts.expectedHash != null && opts.expectedHash.trim() !== '') {
 			const expected = normalizeTxHash(opts.expectedHash);
 			if (
