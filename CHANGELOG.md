@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ## [Unreleased]
 
 ### Fixed
-- **Search description:** Trigger node type renamed `stellarTrigger` → `stellarInboundTrigger` so n8n Node Creator does not pair it with `stellar` (strip-`Trigger` merge) and overwrite the Stellar action row description with the poll blurb. Display name stays **Stellar Trigger**. Existing workflows that pin the old type string need a one-line type update.
+- **Search description:** Trigger node type renamed `stellarTrigger` → `stellarInboundTrigger` so n8n Node Creator does not pair it with `stellar` (strip-`Trigger` merge) and overwrite the Stellar action row description with the poll blurb. Display name stays **Stellar Trigger**. Workflows saved with 0.0.3 or 0.0.4 still hold the old type and show the Trigger as a "?" node after the update; run `scripts/migrate-trigger-type.mjs` (README, Upgrade notes), which rewrites the saved type and keeps each node id so the Trigger resumes from its stored position. Do not repair by deleting and re-adding or pasting the node: a new node id skips or repeats payments. Node file and class renamed to `StellarInboundTrigger` to match the type (lint).
 - **Credential Test:** Horizon credential test uses n8n `helpers.request` (what credential tests expose), not `httpRequest`, so good Wallet/API credentials go green and bad URL/passphrase/seed stay distinct reds.
 - **Build fee vs Maximum Fee:** Empty Fee is capped at the Wallet Maximum Fee default (1000 stroops) after Horizon `suggestFee`, so default Build→Sign no longer refuses on quiet/skewed `fee_charged.p50`.
 - **Example:** `examples/build-sign-basic.json` uses `sourceAccount` (Build’s parameter name).

@@ -11,7 +11,7 @@ const metafilePath = join(root, 'dist', 'bundled', 'stellar-base.meta.json');
 const sourceRequireLink = join(root, 'bundled', 'stellar-base.js');
 
 // Icons are not emitted by tsc; copy them next to compiled nodes/credentials.
-for (const name of ['Stellar', 'StellarSigner', 'StellarTrigger']) {
+for (const name of ['Stellar', 'StellarSigner', 'StellarInboundTrigger']) {
 	const from = join(root, 'nodes', name, 'stellar.svg');
 	const toDir = join(root, 'dist', 'nodes', name);
 	mkdirSync(toDir, { recursive: true });

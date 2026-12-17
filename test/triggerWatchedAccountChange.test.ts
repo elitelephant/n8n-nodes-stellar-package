@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import * as sdk from '@stellar/stellar-sdk/base';
 
-import { StellarTrigger } from '../nodes/StellarTrigger/StellarTrigger.node';
+import { StellarInboundTrigger } from '../nodes/StellarInboundTrigger/StellarInboundTrigger.node';
 import fixtureJson from './fixtures/contractRowOwnChangeFirst.json' with { type: 'json' };
 import { TESTNET, scriptedHorizon } from './helpers/scriptedHorizon';
 
@@ -64,7 +64,7 @@ async function pollOnce(testCase: Case) {
 		helpers: { httpRequest: http },
 		getNode: () => ({ name: 'Stellar Trigger', type: 'stellarInboundTrigger' }),
 	};
-	const out = await new StellarTrigger().poll.call(ctx as never);
+	const out = await new StellarInboundTrigger().poll.call(ctx as never);
 	const items = (out?.[0] ?? []).map((item) => item.json as Record<string, unknown>);
 	return { items, record };
 }

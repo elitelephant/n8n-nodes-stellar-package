@@ -12,7 +12,7 @@ import {
 	resolveAccountRef,
 } from '../transport';
 import { Stellar } from '../nodes/Stellar/Stellar.node';
-import { StellarTrigger } from '../nodes/StellarTrigger/StellarTrigger.node';
+import { StellarInboundTrigger } from '../nodes/StellarInboundTrigger/StellarInboundTrigger.node';
 import {
 	checkPolicy,
 	policyTransactionFromDecoded,
@@ -330,7 +330,7 @@ describe('35 deliberate-break coverage', () => {
 
 describe('42 Trigger search description is product-facing', () => {
 	it('Trigger description has no httpRequest/transport lab wording', () => {
-		const d = new StellarTrigger().description.description;
+		const d = new StellarInboundTrigger().description.description;
 		expect(d.toLowerCase()).not.toMatch(/httprequest|transport/);
 		expect(d.toLowerCase()).toMatch(/inbound|payment|watch|poll/);
 	});

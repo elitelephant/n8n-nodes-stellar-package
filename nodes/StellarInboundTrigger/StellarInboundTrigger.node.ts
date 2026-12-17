@@ -25,9 +25,15 @@ import { throwHorizonNodeApiError } from '../helpers/nodeApiError';
  * Name must NOT be `stellarTrigger`: n8n Node Creator pairs `X` + `XTrigger`
  * (strip one "Trigger" suffix) and overwrites the action node's search
  * description with the trigger's. `stellarInboundTrigger` → `stellarInbound`
- * so it does not collide with `stellar` (finding 42).
+ * so it does not collide with `stellar`. n8n loads the class named after this
+ * file, so file, class and type name change together.
+ *
+ * Workflows saved by 0.0.3 and 0.0.4 still hold the type `stellarTrigger`.
+ * No alias is registered: scripts/migrate-trigger-type.mjs rewrites the saved
+ * type and keeps each node id, so n8n keeps the poll position it stores per
+ * workflow and node (README, Upgrade notes).
  */
-export class StellarTrigger implements INodeType {
+export class StellarInboundTrigger implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Stellar Trigger',
 		name: 'stellarInboundTrigger',

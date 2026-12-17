@@ -42,7 +42,7 @@ export function requireCompiled(rel) {
 /**
  * Node types the package registers: every class exported by the compiled
  * files listed in package.json `n8n.nodes`, with its description name,
- * version and credential names.
+ * display name, version, tool flag and credential names.
  */
 export function registeredNodes() {
 	const files = packageJson().n8n?.nodes ?? [];
@@ -64,7 +64,9 @@ export function registeredNodes() {
 				file,
 				exportName,
 				name: description.name,
+				displayName: description.displayName,
 				version: description.version,
+				usableAsTool: description.usableAsTool,
 				credentials: (description.credentials ?? []).map((c) => c.name),
 			});
 		}

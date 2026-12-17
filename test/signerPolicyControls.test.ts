@@ -13,7 +13,7 @@ import {
 import { parsePolicyFields } from '../nodes/StellarSigner/policyParse';
 import { StellarSigner } from '../nodes/StellarSigner/StellarSigner.node';
 import { Stellar } from '../nodes/Stellar/Stellar.node';
-import { StellarTrigger } from '../nodes/StellarTrigger/StellarTrigger.node';
+import { StellarInboundTrigger } from '../nodes/StellarInboundTrigger/StellarInboundTrigger.node';
 import * as sdk from '@stellar/stellar-sdk/base';
 
 const PASSPHRASE = sdk.Networks.TESTNET;
@@ -89,7 +89,7 @@ describe('Signer policy control regressions', () => {
 	it('node surface: Stellar+Signer usableAsTool; Trigger is not', () => {
 		expect(new Stellar().description.usableAsTool).toBe(true);
 		expect(new StellarSigner().description.usableAsTool).toBe(true);
-		expect(new StellarTrigger().description.usableAsTool).not.toBe(true);
+		expect(new StellarInboundTrigger().description.usableAsTool).not.toBe(true);
 	});
 
 	it('empty Allowed Operations defaults to payment only (pathPayment refused)', () => {

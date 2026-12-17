@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { StellarTrigger } from '../nodes/StellarTrigger/StellarTrigger.node';
+import { StellarInboundTrigger } from '../nodes/StellarInboundTrigger/StellarInboundTrigger.node';
 import { Stellar } from '../nodes/Stellar/Stellar.node';
 import { HorizonTransport, normalizeHorizonUrl } from '../transport';
 import * as sdk from '@stellar/stellar-sdk/base';
@@ -58,7 +58,7 @@ function makePollCtx(opts: {
 	};
 }
 
-describe('StellarTrigger.poll', () => {
+describe('StellarInboundTrigger.poll', () => {
 	it('keys cursor by account + Horizon + network and resets on change', async () => {
 		const httpRequest = vi.fn(
 			withNetworkRoot(TESTNET_PASSPHRASE, async () => ({
@@ -74,7 +74,7 @@ describe('StellarTrigger.poll', () => {
 				},
 			})),
 		);
-		const trigger = new StellarTrigger();
+		const trigger = new StellarInboundTrigger();
 		const staticData: Record<string, unknown> = {
 			paymentCursor: 'old-foreign',
 			paymentCursorScope: 'other',
@@ -113,7 +113,7 @@ describe('StellarTrigger.poll', () => {
 				},
 			})),
 		);
-		const trigger = new StellarTrigger();
+		const trigger = new StellarInboundTrigger();
 		const horizonUrl = 'https://horizon-testnet.stellar.org';
 		const networkPassphrase = TESTNET_PASSPHRASE;
 		const staticData: Record<string, unknown> = {
@@ -148,7 +148,7 @@ describe('StellarTrigger.poll', () => {
 				},
 			})),
 		);
-		const trigger = new StellarTrigger();
+		const trigger = new StellarInboundTrigger();
 		const horizonUrl = 'https://horizon-testnet.stellar.org';
 		const networkPassphrase = TESTNET_PASSPHRASE;
 		const prodScope = `${G_TEST}\n${normalizeHorizonUrl(horizonUrl)}\n${networkPassphrase}`;
@@ -178,7 +178,7 @@ describe('StellarTrigger.poll', () => {
 				_embedded: { records: [] },
 			})),
 		);
-		const trigger = new StellarTrigger();
+		const trigger = new StellarInboundTrigger();
 		const networkPassphrase = TESTNET_PASSPHRASE;
 		const normalized = normalizeHorizonUrl('http://horizon-testnet.stellar.org/');
 		const staticData: Record<string, unknown> = {
@@ -234,7 +234,7 @@ describe('StellarTrigger.poll', () => {
 				return { _embedded: { records: [] } };
 			}),
 		);
-		const trigger = new StellarTrigger();
+		const trigger = new StellarInboundTrigger();
 		const horizonUrl = 'https://horizon-testnet.stellar.org';
 		const networkPassphrase = TESTNET_PASSPHRASE;
 		const staticData: Record<string, unknown> = {
@@ -272,7 +272,7 @@ describe('StellarTrigger.poll', () => {
 				},
 			})),
 		);
-		const trigger = new StellarTrigger();
+		const trigger = new StellarInboundTrigger();
 		const horizonUrl = 'https://horizon-testnet.stellar.org';
 		const networkPassphrase = TESTNET_PASSPHRASE;
 		const staticData: Record<string, unknown> = {
@@ -300,7 +300,7 @@ describe('StellarTrigger.poll', () => {
 				_embedded: { records: [] },
 			})),
 		);
-		const trigger = new StellarTrigger();
+		const trigger = new StellarInboundTrigger();
 		const ctx = makePollCtx({
 			mode: 'trigger',
 			accountId: G_TEST,
@@ -327,7 +327,7 @@ describe('StellarTrigger.poll', () => {
 				networkPassphrase: TESTNET_PASSPHRASE,
 				httpRequest: httpRequest as never,
 			});
-			const out = await new StellarTrigger().poll.call(ctx as never);
+			const out = await new StellarInboundTrigger().poll.call(ctx as never);
 			expect(out?.[0]).toHaveLength(1);
 			const staticData = ctx.getWorkflowStaticData() as Record<string, unknown>;
 			expect(staticData.paymentCursor).toBeUndefined();
@@ -337,7 +337,7 @@ describe('StellarTrigger.poll', () => {
 	});
 
 	it('node description stays distinct from Stellar read/build node (42)', () => {
-		const trigger = new StellarTrigger();
+		const trigger = new StellarInboundTrigger();
 		const stellar = new Stellar();
 		expect(trigger.description.description).not.toBe(stellar.description.description);
 		expect(trigger.description.description).toMatch(/[Pp]oll/);

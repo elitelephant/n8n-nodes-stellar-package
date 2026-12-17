@@ -170,7 +170,7 @@
 	{
 		"id": "M25",
 		"cat": "network check (Trigger pin)",
-		"file": "nodes/StellarTrigger/StellarTrigger.node.ts",
+		"file": "nodes/StellarInboundTrigger/StellarInboundTrigger.node.ts",
 		"find": "\t\t\tawait transport.assertNetworkPassphrase(networkPassphrase);\n",
 		"replace": ""
 	},
@@ -331,21 +331,21 @@
 	{
 		"id": "M48",
 		"cat": "Trigger cursor (never saved)",
-		"file": "nodes/StellarTrigger/StellarTrigger.node.ts",
+		"file": "nodes/StellarInboundTrigger/StellarInboundTrigger.node.ts",
 		"find": "staticData.paymentCursor = result.nextCursor;",
 		"replace": "void result.nextCursor;"
 	},
 	{
 		"id": "M49",
 		"cat": "Trigger cursor (manual run saves it)",
-		"file": "nodes/StellarTrigger/StellarTrigger.node.ts",
+		"file": "nodes/StellarInboundTrigger/StellarInboundTrigger.node.ts",
 		"find": "if (!isManual && result.nextCursor) {",
 		"replace": "if (result.nextCursor) {"
 	},
 	{
 		"id": "M50",
 		"cat": "Trigger cursor (scope change keeps old cursor)",
-		"file": "nodes/StellarTrigger/StellarTrigger.node.ts",
+		"file": "nodes/StellarInboundTrigger/StellarInboundTrigger.node.ts",
 		"find": "if (!migrate004) {\n\t\t\t\t\tdelete staticData.paymentCursor;\n\t\t\t\t}",
 		"replace": ""
 	},

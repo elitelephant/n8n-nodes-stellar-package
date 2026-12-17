@@ -1,0 +1,60 @@
+{
+	"name": "Inbound payments (saved with 0.0.4)",
+	"nodes": [
+		{
+			"parameters": {
+				"pollTimes": {
+					"item": [
+						{
+							"mode": "everyMinute"
+						}
+					]
+				},
+				"accountId": "GCTRNEA5EZRN5RTRSE6BMNJ45QKOXZN7KXKRU6W4RWKCTTFGPIX5REFW"
+			},
+			"id": "faded140-c138-4d98-ae84-ebe42d11a4d6",
+			"name": "Stellar Trigger",
+			"type": "@elitelephant/n8n-nodes-stellar.stellarTrigger",
+			"typeVersion": 1,
+			"position": [0, 0],
+			"credentials": {
+				"stellarApi": {
+					"id": "credential-id-placeholder",
+					"name": "Stellar API (Testnet)"
+				}
+			}
+		},
+		{
+			"parameters": {},
+			"id": "6d0149da-d602-4a02-9942-50717c3a2de3",
+			"name": "After Trigger",
+			"type": "n8n-nodes-base.noOp",
+			"typeVersion": 1,
+			"position": [220, 0]
+		}
+	],
+	"pinData": {},
+	"connections": {
+		"Stellar Trigger": {
+			"main": [
+				[
+					{
+						"node": "After Trigger",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		}
+	},
+	"active": true,
+	"settings": {
+		"executionOrder": "v1"
+	},
+	"versionId": "0e7b9a51-0d0b-4a5c-9a43-6f1e2a0c4d11",
+	"meta": {
+		"instanceId": "instance-id-placeholder"
+	},
+	"id": "fixtureWorkflow004",
+	"tags": []
+}

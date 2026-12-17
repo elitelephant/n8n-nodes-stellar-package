@@ -26,15 +26,17 @@ if (pkg.name !== '@elitelephant/n8n-nodes-stellar') {
 
 const { Stellar } = require(join(root, 'dist/nodes/Stellar/Stellar.node.js'));
 const { StellarSigner } = require(join(root, 'dist/nodes/StellarSigner/StellarSigner.node.js'));
-const { StellarTrigger } = require(join(root, 'dist/nodes/StellarTrigger/StellarTrigger.node.js'));
+const { StellarInboundTrigger } = require(
+	join(root, 'dist/nodes/StellarInboundTrigger/StellarInboundTrigger.node.js'),
+);
 
 const stellar = new Stellar().description;
 const signer = new StellarSigner().description;
-const trigger = new StellarTrigger().description;
+const trigger = new StellarInboundTrigger().description;
 
 if (stellar.usableAsTool !== true) failures.push('Stellar.usableAsTool must be true');
 if (signer.usableAsTool !== true) failures.push('StellarSigner.usableAsTool must be true');
-if (trigger.usableAsTool === true) failures.push('StellarTrigger must not set usableAsTool true');
+if (trigger.usableAsTool === true) failures.push('Stellar Trigger (StellarInboundTrigger) must not set usableAsTool true');
 
 {
 	const opProp = signer.properties?.find((p) => p.name === 'operation');
