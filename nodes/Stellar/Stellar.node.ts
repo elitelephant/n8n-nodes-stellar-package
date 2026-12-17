@@ -29,6 +29,7 @@ import { scrubErrorInPlace } from '../../transport/redact';
 import { continueFailErrorJson } from '../helpers/continueFailError';
 import { bridgeHttpRequest } from '../helpers/httpRequestBridge';
 import { throwHorizonNodeApiError } from '../helpers/nodeApiError';
+import { failureDetails, failureMessage, preLoopFailure } from '../helpers/preLoopFailure';
 
 const HORIZON_PAGE_LIMIT_MAX = 200;
 
@@ -553,17 +554,26 @@ export class Stellar implements INodeType {
 	static async runOperations(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
 		const items = this.getInputData();
 		const returnData: INodeExecutionData[] = [];
-		const credentials = await this.getCredentials('stellarApi');
-		const horizonUrl = String(credentials.horizonUrl ?? '');
-		const networkPassphrase = String(credentials.networkPassphrase ?? '').trim();
-
-		const transport = new HorizonTransport({
-			httpRequest: bridgeHttpRequest(async (opts) => await this.helpers.httpRequest(opts as never)),
-			horizonUrl,
-		});
+		let transport: HorizonTransport;
+		let networkPassphrase: string;
+		try {
+			const credentials = await this.getCredentials('stellarApi');
+			const horizonUrl = String(credentials.horizonUrl ?? '');
+			networkPassphrase = String(credentials.networkPassphrase ?? '').trim();
+			transport = new HorizonTransport({
+				httpRequest: bridgeHttpRequest(
+					async (opts) => await this.helpers.httpRequest(opts as never),
+				),
+				horizonUrl,
+			});
+			// Pin reads (including Check Paid) to the credential network once per execute.
+			await transport.assertNetworkPassphrase(networkPassphrase);
+		} catch (error) {
+			// A throw here would reach n8n as a failed execute(), which Continue On Fail
+			// answers by passing the input items on the Success output.
+			return preLoopFailure(this, items, error);
+		}
 		const sourceCache: SourceAccountCache = new Map();
-		// Pin reads (including Check Paid) to the credential network once per execute.
-		await transport.assertNetworkPassphrase(networkPassphrase);
 		// Within one execute, an operation id already returned as paid cannot pay a later item
 		// (N9: two equal payments in one tx have distinct op ids).
 		const checkPaidUsedOpIds: string[] = [];
@@ -577,8 +587,8 @@ export class Stellar implements INodeType {
 		}, 0);
 
 		for (let i = 0; i < items.length; i++) {
-			const operation = this.getNodeParameter('operation', i) as string;
 			try {
+				const operation = this.getNodeParameter('operation', i) as string;
 				let json: unknown;
 				if (operation === 'getAccount') {
 					const accountId = requireStringParam(
@@ -834,21 +844,12 @@ export class Stellar implements INodeType {
 				});
 			} catch (error) {
 				if (this.continueOnFail()) {
-					const message =
-						error instanceof HorizonTransportError
-							? error.message
-							: error instanceof Error
-								? error.message
-								: String(error);
 					// Only error/message/details — extra top-level keys keep the item on Success.
 					returnData.push({
-						json: continueFailErrorJson(message, {
-							kind: error instanceof HorizonTransportError ? error.kind : undefined,
-							statusCode:
-								error instanceof HorizonTransportError ? error.statusCode : undefined,
-							body:
-								error instanceof HorizonTransportError ? error.body : undefined,
-						}) as INodeExecutionData['json'],
+						json: continueFailErrorJson(
+							failureMessage(error),
+							failureDetails(error),
+						) as INodeExecutionData['json'],
 						pairedItem: { item: i },
 					});
 					continue;

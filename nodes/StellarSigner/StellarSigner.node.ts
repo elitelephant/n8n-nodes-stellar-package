@@ -22,6 +22,7 @@ import {
 	throwHorizonNodeApiError,
 	throwSignedSubmitNodeApiError,
 } from '../helpers/nodeApiError';
+import { preLoopFailure } from '../helpers/preLoopFailure';
 import {
 	evaluatePolicyGuard,
 	type PolicyFields,
@@ -226,9 +227,37 @@ export class StellarSigner implements INodeType {
 	}
 }
 
+/**
+ * Exit for a failure before the per-item loop (Operation guard, credential load). Under
+ * Continue On Fail every input item gets an error item (unsigned, not submitted); in Stop
+ * mode the same error is thrown. See `preLoopFailure`.
+ */
+function signerPreLoopFailure(
+	this: IExecuteFunctions,
+	items: INodeExecutionData[],
+	error: unknown,
+	secretKey?: string,
+): INodeExecutionData[][] {
+	return preLoopFailure(this, items, error, {
+		secretKey,
+		details: { refused: true, asTool: isToolExecutionSignal(this) },
+	});
+}
+
 async function executeOperation(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
 	const items = this.getInputData();
-	const operation = this.getNodeParameter('operation', 0) as string;
+	let operation: string;
+	try {
+		operation = this.getNodeParameter('operation', 0) as string;
+		if (operation !== 'sign' && operation !== 'signAndSubmit' && operation !== 'submit') {
+			throw new NodeOperationError(
+				this.getNode(),
+				'Select Operation Sign, Sign and Submit, or Submit.',
+			);
+		}
+	} catch (error) {
+		return signerPreLoopFailure.call(this, items, error);
+	}
 
 	if (operation === 'sign') {
 		return await executeSign.call(this, items, { forceSubmit: false });
@@ -236,14 +265,7 @@ async function executeOperation(this: IExecuteFunctions): Promise<INodeExecution
 	if (operation === 'signAndSubmit') {
 		return await executeSign.call(this, items, { forceSubmit: true });
 	}
-	if (operation === 'submit') {
-		return await executeSubmit.call(this, items);
-	}
-
-	throw new NodeOperationError(
-		this.getNode(),
-		'Select Operation Sign, Sign and Submit, or Submit.',
-	);
+	return await executeSubmit.call(this, items);
 }
 
 /**
@@ -344,6 +366,37 @@ async function executeSign(
 	items: INodeExecutionData[],
 	opts: { forceSubmit: boolean },
 ): Promise<INodeExecutionData[][]> {
+	const known: { secretKey?: string } = {};
+	let setup: SignSetup;
+	try {
+		setup = await prepareSign.call(this, opts, known);
+	} catch (error) {
+		return signerPreLoopFailure.call(this, items, error, known.secretKey);
+	}
+	return await runSign.call(this, items, opts, setup);
+}
+
+type SignSetup = {
+	asTool: boolean;
+	wallet: Record<string, unknown>;
+	guarded: ReturnType<typeof evaluatePolicyGuard>;
+	secretKey: string;
+	spentByAsset: ReturnType<typeof loadExecutionSpend>;
+	reloadSpend: () => void;
+	persistSpend: () => void;
+};
+
+/**
+ * Everything Sign needs before its per-item loop: the wallet credential, the policy
+ * guard and the execution spend. A throw here is handled by the caller (a failure
+ * before the loop); `known` receives the wallet secret as soon as it is loaded so the
+ * error items can be scrubbed of it.
+ */
+async function prepareSign(
+	this: IExecuteFunctions,
+	opts: { forceSubmit: boolean },
+	known: { secretKey?: string },
+): Promise<SignSetup> {
 	const asTool = isToolExecutionSignal(this);
 	// Sign, Sign with Submit to Horizon and Sign and Submit use the wallet credential only:
 	// its secret signs, its Horizon URL and network passphrase pin and submit.
@@ -357,6 +410,7 @@ async function executeSign(
 	const fields = policyFieldsFromWalletCredential(wallet);
 	const guarded = evaluatePolicyGuard({ fields, asTool });
 	const secretKey = String(wallet.secretKey ?? '');
+	known.secretKey = secretKey;
 	const networkPassphraseEarly = String(wallet.networkPassphrase ?? '').trim();
 	let walletPublicKeyForSpend: string | undefined;
 	try {
@@ -378,6 +432,16 @@ async function executeSign(
 	const persistSpend = (): void => {
 		saveExecutionSpend(flowContext, spendScopeKey, spentByAsset);
 	};
+	return { asTool, wallet, guarded, secretKey, spentByAsset, reloadSpend, persistSpend };
+}
+
+async function runSign(
+	this: IExecuteFunctions,
+	items: INodeExecutionData[],
+	opts: { forceSubmit: boolean },
+	setup: SignSetup,
+): Promise<INodeExecutionData[][]> {
+	const { asTool, wallet, guarded, secretKey, spentByAsset, reloadSpend, persistSpend } = setup;
 	/** Hashes settled on Horizon in this execute (Stop-mode context). */
 	const paidHashes: string[] = [];
 	/** 0-based indexes refused by policy/decode (sequence-gap context). */
@@ -893,26 +957,32 @@ async function executeSubmit(
 	items: INodeExecutionData[],
 ): Promise<INodeExecutionData[][]> {
 	const returnData: INodeExecutionData[] = [];
-	const credentials = await requireSignerCredential.call(
-		this,
-		'stellarApi',
-		'Submit requires a Stellar API credential (Horizon URL + network passphrase; no wallet secret).',
-	);
-	const horizonUrl = String(credentials.horizonUrl ?? '');
-	const networkPassphrase = String(credentials.networkPassphrase ?? '').trim();
-
-	const transport = new HorizonTransport({
-		httpRequest: bridgeHttpRequest(async (opts) => await this.helpers.httpRequest(opts as never)),
-		horizonUrl,
-	});
+	let transport: HorizonTransport;
+	let networkPassphrase: string;
+	try {
+		const credentials = await requireSignerCredential.call(
+			this,
+			'stellarApi',
+			'Submit requires a Stellar API credential (Horizon URL + network passphrase; no wallet secret).',
+		);
+		const horizonUrl = String(credentials.horizonUrl ?? '');
+		networkPassphrase = String(credentials.networkPassphrase ?? '').trim();
+		transport = new HorizonTransport({
+			httpRequest: bridgeHttpRequest(
+				async (opts) => await this.helpers.httpRequest(opts as never),
+			),
+			horizonUrl,
+		});
+	} catch (error) {
+		return signerPreLoopFailure.call(this, items, error);
+	}
 
 	for (let i = 0; i < items.length; i++) {
-		const transactionXdr = this.getNodeParameter('transactionXdr', i) as string;
-		const transactionHash = this.getNodeParameter('transactionHash', i) as string;
-
 		let caught: unknown;
 		let result: Awaited<ReturnType<HorizonTransport['submitAndResolve']>> | undefined;
 		try {
+			const transactionXdr = this.getNodeParameter('transactionXdr', i) as string;
+			const transactionHash = this.getNodeParameter('transactionHash', i) as string;
 			result = await transport.submitAndResolve(transactionXdr, {
 				networkPassphrase,
 				expectedHash: transactionHash.trim() ? transactionHash : undefined,

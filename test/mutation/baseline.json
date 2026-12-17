@@ -12,11 +12,6 @@
 			"reason": "A 200 answer without a hash still fails as a hash mismatch, so it never counts as settled. Only the hint in the message changes; the outcome handling after submit is being reworked, so the text is not pinned."
 		},
 		{
-			"id": "M23",
-			"kind": "pending test",
-			"reason": "Stellar node network check: its test comes with the change that moves failures before the per-item loop (Stop and Continue On Fail with a wrong passphrase)."
-		},
-		{
 			"id": "M56",
 			"kind": "pending test",
 			"reason": "Editor field visibility: caught by the visible-field snapshot, written once the node inputs are final."

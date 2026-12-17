@@ -106,6 +106,7 @@ Network calls today go to **Horizon** through one transport on n8n’s `httpRequ
 | Non-Horizon HTTP 200 body | Error (not `paid: false`) |
 | Search window exhausted, no match | `paid: false` + `searchExhausted: true` (inconclusive) |
 - With **Continue (using error output)**, failed items use only `error` / `details` so n8n routes them to the Error branch.
+- A failure before the items are processed (a missing or deleted credential, a Horizon whose network does not match the credential, an unreachable Horizon, an invalid Signer Operation) also gives one error item per input item under **Continue** and **Continue (using error output)**; the input items are not passed on to Success. In Stop mode the node fails with the same error as before. Before this change, a workflow that relied on those items passing through will now see error items instead.
 
 ## Trigger
 

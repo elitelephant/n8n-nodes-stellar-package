@@ -157,7 +157,7 @@
 		"id": "M23",
 		"cat": "network check (Stellar node pin)",
 		"file": "nodes/Stellar/Stellar.node.ts",
-		"find": "\t\tawait transport.assertNetworkPassphrase(networkPassphrase);\n",
+		"find": "\t\t\tawait transport.assertNetworkPassphrase(networkPassphrase);\n",
 		"replace": ""
 	},
 	{
@@ -402,8 +402,8 @@
 		"id": "M58",
 		"cat": "credential by action (Submit uses wallet cred)",
 		"file": "nodes/StellarSigner/StellarSigner.node.ts",
-		"find": "\tconst credentials = await requireSignerCredential.call(\n\t\tthis,\n\t\t'stellarApi',",
-		"replace": "\tconst credentials = await requireSignerCredential.call(\n\t\tthis,\n\t\t'stellarWalletApi',"
+		"find": "\t\tconst credentials = await requireSignerCredential.call(\n\t\t\tthis,\n\t\t\t'stellarApi',",
+		"replace": "\t\tconst credentials = await requireSignerCredential.call(\n\t\t\tthis,\n\t\t\t'stellarWalletApi',"
 	},
 	{
 		"id": "M71",
@@ -416,8 +416,8 @@
 		"id": "M72",
 		"cat": "credential by action (Submit does not require the API credential)",
 		"file": "nodes/StellarSigner/StellarSigner.node.ts",
-		"find": "\tconst credentials = await requireSignerCredential.call(\n\t\tthis,\n\t\t'stellarApi',\n\t\t'Submit requires a Stellar API credential (Horizon URL + network passphrase; no wallet secret).',\n\t);",
-		"replace": "\tconst credentials = (await this.getCredentials('stellarApi').catch(() => ({}))) as Record<string, unknown>;"
+		"find": "\t\tconst credentials = await requireSignerCredential.call(\n\t\t\tthis,\n\t\t\t'stellarApi',\n\t\t\t'Submit requires a Stellar API credential (Horizon URL + network passphrase; no wallet secret).',\n\t\t);",
+		"replace": "\t\tconst credentials = (await this.getCredentials('stellarApi').catch(() => ({}))) as Record<string, unknown>;"
 	},
 	{
 		"id": "M60",
