@@ -5,6 +5,7 @@ export {
 	amountToStroops,
 	assertTxHash,
 	enrichPaymentRecord,
+	enrichPaymentRecords,
 	extractHttpStatus,
 	extractMemoCheckFromXdr,
 	formatResultCodes,
@@ -22,6 +23,7 @@ export {
 	normalizeHorizonUrl,
 	normalizeTxHash,
 	opIsNativeAsset,
+	ownInboundChanges,
 	parseReceivedAfterMs,
 	paymentPassesCheckPaidSince,
 	requireHorizonRecords,
@@ -32,6 +34,7 @@ export type {
 	CheckPaidSinceBound,
 	HorizonTransportOptions,
 	MemoCheckFromXdr,
+	OwnBalanceChange,
 	PollPaymentsOptions,
 } from './horizonTransport';
 export {

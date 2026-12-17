@@ -1,0 +1,133 @@
+{
+	"note": "Public Stellar Testnet ledger data (no secrets): Horizon invoke_host_function operation rows with several asset balance changes, where the change to the watched account is not listed first. Trimmed (parameters, _links and envelope data dropped) and without the fields the Trigger adds (amount, from, to, asset). created_at is replaced at test time so the row falls inside the Trigger catch-up window.",
+	"cases": [
+		{
+			"name": "third-party-transfer-first",
+			"description": "A transfer of 1000 units of a look-alike USDC (worthless issuer) to a third party is listed first; the watched account's 0.01 XLM is second.",
+			"record": {
+				"id": "26911771155533825",
+				"paging_token": "26911771155533825",
+				"transaction_successful": true,
+				"source_account": "GDXUEEL7UNV67WZDDS3SGY67ZMY7E44JKOEUDVBFHOBXFWXTJ7CLC6PP",
+				"type": "invoke_host_function",
+				"type_i": 24,
+				"created_at": "2026-12-15T16:44:38Z",
+				"transaction_hash": "7ae22e5bcc5ec99af4366a6bd3cc042a2141190ec4cf919f17276486d6cd7b8f",
+				"function": "HostFunctionTypeHostFunctionTypeInvokeContract",
+				"asset_balance_changes": [
+					{
+						"asset_type": "credit_alphanum4",
+						"asset_code": "USDC",
+						"asset_issuer": "GBNMRYKSECINICIUQNYWMLPGMON4ETXBR6QCRURF7YIMGWPKJQKXBEZG",
+						"type": "transfer",
+						"from": "GDXUEEL7UNV67WZDDS3SGY67ZMY7E44JKOEUDVBFHOBXFWXTJ7CLC6PP",
+						"to": "GAFJ4DVSOMXPTNXAZURMPGQ75DR3VHLND2K427I553EDBF4J4MROFAZQ",
+						"amount": "1000.0000000"
+					},
+					{
+						"asset_type": "native",
+						"type": "transfer",
+						"from": "GDXUEEL7UNV67WZDDS3SGY67ZMY7E44JKOEUDVBFHOBXFWXTJ7CLC6PP",
+						"to": "GARUBHXILWRDQKVH6TTEKFJSBEPMTJSVEFI2JVKYEWPIMI65547FYDER",
+						"amount": "0.0100000"
+					}
+				],
+				"transaction": {
+					"id": "7ae22e5bcc5ec99af4366a6bd3cc042a2141190ec4cf919f17276486d6cd7b8f",
+					"hash": "7ae22e5bcc5ec99af4366a6bd3cc042a2141190ec4cf919f17276486d6cd7b8f",
+					"successful": true,
+					"created_at": "2026-12-15T16:44:38Z",
+					"source_account": "GDXUEEL7UNV67WZDDS3SGY67ZMY7E44JKOEUDVBFHOBXFWXTJ7CLC6PP",
+					"memo_type": "none"
+				}
+			},
+			"watchedAccountG": "GARUBHXILWRDQKVH6TTEKFJSBEPMTJSVEFI2JVKYEWPIMI65547FYDER",
+			"watchedMuxId": null
+		},
+		{
+			"name": "mint-first",
+			"description": "A mint of 1000 look-alike USDC to a third party is listed first; the watched account's 0.01 XLM transfer is second.",
+			"record": {
+				"id": "26911835580116993",
+				"paging_token": "26911835580116993",
+				"transaction_successful": true,
+				"source_account": "GDXUEEL7UNV67WZDDS3SGY67ZMY7E44JKOEUDVBFHOBXFWXTJ7CLC6PP",
+				"type": "invoke_host_function",
+				"type_i": 24,
+				"created_at": "2026-12-15T16:45:53Z",
+				"transaction_hash": "53b8c5ee641edd15890ac686d69f7ca8fd18f01388e9e191b9e746bc9182ee34",
+				"function": "HostFunctionTypeHostFunctionTypeInvokeContract",
+				"asset_balance_changes": [
+					{
+						"asset_type": "credit_alphanum4",
+						"asset_code": "USDC",
+						"asset_issuer": "GDXUEEL7UNV67WZDDS3SGY67ZMY7E44JKOEUDVBFHOBXFWXTJ7CLC6PP",
+						"type": "mint",
+						"to": "GAFJ4DVSOMXPTNXAZURMPGQ75DR3VHLND2K427I553EDBF4J4MROFAZQ",
+						"amount": "1000.0000000"
+					},
+					{
+						"asset_type": "native",
+						"type": "transfer",
+						"from": "GDXUEEL7UNV67WZDDS3SGY67ZMY7E44JKOEUDVBFHOBXFWXTJ7CLC6PP",
+						"to": "GARUBHXILWRDQKVH6TTEKFJSBEPMTJSVEFI2JVKYEWPIMI65547FYDER",
+						"amount": "0.0100000"
+					}
+				],
+				"transaction": {
+					"id": "53b8c5ee641edd15890ac686d69f7ca8fd18f01388e9e191b9e746bc9182ee34",
+					"hash": "53b8c5ee641edd15890ac686d69f7ca8fd18f01388e9e191b9e746bc9182ee34",
+					"successful": true,
+					"created_at": "2026-12-15T16:45:53Z",
+					"source_account": "GDXUEEL7UNV67WZDDS3SGY67ZMY7E44JKOEUDVBFHOBXFWXTJ7CLC6PP",
+					"memo_type": "none"
+				}
+			},
+			"watchedAccountG": "GARUBHXILWRDQKVH6TTEKFJSBEPMTJSVEFI2JVKYEWPIMI65547FYDER",
+			"watchedMuxId": null
+		},
+		{
+			"name": "other-customer-first",
+			"description": "Two transfers to the same G address: 5 XLM to muxed id 888 first, 0.01 XLM to muxed id 777 second. The watcher is the M address of id 777.",
+			"record": {
+				"id": "26891232621993985",
+				"paging_token": "26891232621993985",
+				"transaction_successful": true,
+				"source_account": "GBMMXVW4RRXAMQ5SHLNQAZZE33ZEZVY4ATC4WG5Y4XOFQIPTUTQ7TFPM",
+				"type": "invoke_host_function",
+				"type_i": 24,
+				"created_at": "2026-12-15T10:06:08Z",
+				"transaction_hash": "2b4b5d8e5f80aa146661c54f96eb7e713db5439bc71bbe316923c7f9687f6bd6",
+				"function": "HostFunctionTypeHostFunctionTypeInvokeContract",
+				"asset_balance_changes": [
+					{
+						"asset_type": "native",
+						"type": "transfer",
+						"from": "GBMMXVW4RRXAMQ5SHLNQAZZE33ZEZVY4ATC4WG5Y4XOFQIPTUTQ7TFPM",
+						"to": "GAM6OLBY3VRXVGXE4J4UQCRVXR3623ZT36HFCK7NXZRFUUZ2ATXOOATH",
+						"amount": "5.0000000",
+						"destination_muxed_id": "888"
+					},
+					{
+						"asset_type": "native",
+						"type": "transfer",
+						"from": "GBMMXVW4RRXAMQ5SHLNQAZZE33ZEZVY4ATC4WG5Y4XOFQIPTUTQ7TFPM",
+						"to": "GAM6OLBY3VRXVGXE4J4UQCRVXR3623ZT36HFCK7NXZRFUUZ2ATXOOATH",
+						"amount": "0.0100000",
+						"destination_muxed_id": "777"
+					}
+				],
+				"transaction": {
+					"id": "2b4b5d8e5f80aa146661c54f96eb7e713db5439bc71bbe316923c7f9687f6bd6",
+					"hash": "2b4b5d8e5f80aa146661c54f96eb7e713db5439bc71bbe316923c7f9687f6bd6",
+					"successful": true,
+					"created_at": "2026-12-15T10:06:08Z",
+					"source_account": "GBMMXVW4RRXAMQ5SHLNQAZZE33ZEZVY4ATC4WG5Y4XOFQIPTUTQ7TFPM",
+					"memo_type": "none"
+				}
+			},
+			"watchedAccountG": "GAM6OLBY3VRXVGXE4J4UQCRVXR3623ZT36HFCK7NXZRFUUZ2ATXOOATH",
+			"watchedMuxId": "777"
+		}
+	]
+}

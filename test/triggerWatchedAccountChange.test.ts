@@ -1,9 +1,10 @@
 /**
  * Trigger: for a contract row (invoke_host_function) with several balance
- * changes, the emitted item shows the change to the watched account. Here the
- * watched account's change is listed first.
+ * changes, the emitted item shows the change to the watched account, wherever
+ * it is listed. A third party can list a large transfer or mint to someone
+ * else first; the item must still say what the watched account received.
  *
- * Fixture: public Testnet ledger data saved in test/fixtures. The poll runs
+ * Fixtures: public Testnet ledger data saved in test/fixtures. The poll runs
  * against a fake Horizon page with this row (catch-up path), not against a
  * live account inside n8n.
  */
@@ -12,11 +13,13 @@ import * as sdk from '@stellar/stellar-sdk/base';
 
 import { StellarInboundTrigger } from '../nodes/StellarInboundTrigger/StellarInboundTrigger.node';
 import fixtureJson from './fixtures/contractRowOwnChangeFirst.json' with { type: 'json' };
+import laterJson from './fixtures/contractRowsOwnChangeLater.json' with { type: 'json' };
 import { TESTNET, scriptedHorizon } from './helpers/scriptedHorizon';
 
 type BalanceChange = {
 	to: string;
 	amount: string;
+	asset_type?: string;
 	asset_code?: string;
 	destination_muxed_id?: string;
 	to_muxed_id?: string;
@@ -88,6 +91,27 @@ describe('Trigger: contract row with several balance changes', () => {
 			expect(items.length).toBeGreaterThan(0);
 			expect(String(items[0]!.amount)).toBe(String(own[0]!.amount));
 			expect(String(items[0]!.to)).toBe(testCase.watchedAccountG);
+		});
+	}
+});
+
+describe('Trigger: contract row where the watched account\'s change is not listed first', () => {
+	for (const testCase of laterJson.cases as Case[]) {
+		it(`emits only what the watched account received (${testCase.name})`, async () => {
+			const { items, record } = await pollOnce(testCase);
+			const own = ownChanges(testCase, record);
+			expect(own.length, 'fixture has a change to the watched account').toBeGreaterThan(0);
+			expect(items).toHaveLength(own.length);
+			items.forEach((item, index) => {
+				const change = own[index]!;
+				expect(String(item.amount)).toBe(change.amount);
+				expect(String(item.asset_type)).toBe(String(change.asset_type));
+				expect(item.asset_code ?? null).toBe(change.asset_code ?? null);
+				expect(String(item.to)).toBe(testCase.watchedAccountG);
+				if (testCase.watchedMuxId != null) {
+					expect(String(item.to_muxed_id)).toBe(testCase.watchedMuxId);
+				}
+			});
 		});
 	}
 });

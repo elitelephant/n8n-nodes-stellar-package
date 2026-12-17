@@ -75,6 +75,10 @@ export type PollPaymentsOptions = {
  * Memo comes from `join=transactions` when Horizon includes it on the payment row.
  * `account_merge`: Horizon never carries an amount — set `amount: null` explicitly so
  * consumers see a consistent shape (`from`/`to` from `account`/`into`).
+ *
+ * Without a watched account, an `invoke_host_function` row takes the fields of its first
+ * `transfer`/`mint` balance change, which may name another account. Use
+ * {@link enrichPaymentRecords} with the watched account to report only its own changes.
  */
 export function enrichPaymentRecord(op: HorizonJson): HorizonJson {
 	const out: HorizonJson = { ...op };
@@ -109,6 +113,46 @@ export function enrichPaymentRecord(op: HorizonJson): HorizonJson {
 		}
 	}
 	return out;
+}
+
+/**
+ * Items for one Horizon payments row, as the watched account sees it.
+ *
+ * Classic rows give one record, as {@link enrichPaymentRecord}. An `invoke_host_function`
+ * row gives one record per balance change that went to the watched account (see
+ * {@link ownInboundChanges}, `net` view): amount, asset, from and to come only from that
+ * change, after same-operation clawbacks and burns from the watched account. Each record
+ * carries `asset_balance_change_index` (the change's position in `asset_balance_changes`,
+ * which stays Horizon's full list for the operation) and, when the change names a muxed
+ * id, `to_muxed_id` (plus `to_muxed` for an M-address watcher). A row whose own changes
+ * are all clawed back or burned gives no record.
+ *
+ * Without `ref` it returns `[enrichPaymentRecord(op)]`.
+ */
+export function enrichPaymentRecords(op: HorizonJson, ref?: AccountRef): HorizonJson[] {
+	if (!ref || String(op.type ?? '') !== 'invoke_host_function') {
+		return [enrichPaymentRecord(op)];
+	}
+	return ownInboundChanges(op, ref).net.map((own) => {
+		const ch = own.change;
+		const out: HorizonJson = { ...op };
+		for (const key of ['amount', 'from', 'to', 'asset_type', 'asset_code', 'asset_issuer']) {
+			delete out[key];
+		}
+		out.amount = own.amount;
+		out.to = ch.to;
+		if (ch.from != null) out.from = ch.from;
+		if (ch.asset_type != null) out.asset_type = ch.asset_type;
+		if (ch.asset_code != null) out.asset_code = ch.asset_code;
+		if (ch.asset_issuer != null) out.asset_issuer = ch.asset_issuer;
+		out.asset_balance_change_index = own.index;
+		const muxedId = changeMuxedId(ch);
+		if (muxedId) {
+			out.to_muxed_id = muxedId;
+			if (ref.muxedAddress) out.to_muxed = ref.muxedAddress;
+		}
+		return out;
+	});
 }
 
 /** Local Horizon hosts (e.g. Raven / quickstart) keep cleartext http — do not force https. */
@@ -485,29 +529,110 @@ export function isInboundToAccount(
 		return String(op.into ?? '') === accountId;
 	}
 	if (type === 'invoke_host_function') {
-		const changes = op.asset_balance_changes;
-		if (!Array.isArray(changes)) return false;
-		for (const raw of changes) {
-			const ch = asRecord(raw);
-			const chType = String(ch.type ?? '');
-			if (chType !== 'transfer' && chType !== 'mint') continue;
-			const to = String(ch.to ?? '');
-			if (muxedAddress) {
-				if (to !== base) continue;
-				const destMuxed =
-					ch.destination_muxed_id != null
-						? String(ch.destination_muxed_id)
-						: ch.to_muxed_id != null
-							? String(ch.to_muxed_id)
-							: '';
-				if (muxedId != null && destMuxed === muxedId) return true;
-				continue;
-			}
-			if (to === accountId || to === base) return true;
-		}
-		return false;
+		return ownInboundChanges(op, ref ?? { horizonAccountId: accountId }).gross.length > 0;
 	}
 	return false;
+}
+
+/** One balance change of an `invoke_host_function` row that belongs to the watched account. */
+export interface OwnBalanceChange {
+	/** Position in the row's `asset_balance_changes`. */
+	index: number;
+	change: HorizonJson;
+	/** Change amount (`gross`) or amount left after same-operation clawback/burn (`net`). */
+	amount: string;
+}
+
+function changeMuxedId(ch: HorizonJson): string {
+	if (ch.destination_muxed_id != null) return String(ch.destination_muxed_id);
+	if (ch.to_muxed_id != null) return String(ch.to_muxed_id);
+	return '';
+}
+
+/** Same asset for netting: native, or a credit asset by code and issuer. */
+function balanceChangeAssetKey(ch: HorizonJson): string {
+	const assetType = String(ch.asset_type ?? '');
+	if (assetType === 'native') return 'native';
+	const code = String(ch.asset_code ?? '');
+	const issuer = ch.asset_issuer == null ? '' : String(ch.asset_issuer).trim();
+	if (!assetType || assetType === 'credit_alphanum4' || assetType === 'credit_alphanum12') {
+		return `credit:${code}:${issuer}`;
+	}
+	return `${assetType}:${code}:${issuer}`;
+}
+
+function formatStroops(stroops: bigint): string {
+	const whole = stroops / 10_000_000n;
+	const frac = (stroops % 10_000_000n).toString().padStart(7, '0');
+	return `${whole.toString()}.${frac}`;
+}
+
+/**
+ * The balance changes of an `invoke_host_function` row that went to the watched account:
+ * `transfer`/`mint` changes whose `to` is the watched G and, for an M-address watcher,
+ * whose `destination_muxed_id` (or `to_muxed_id`) is the watcher's id.
+ *
+ * - `gross`: those changes as listed (the inbound row filter uses this view).
+ * - `net`: the same changes after subtracting, per asset, the `clawback`/`burn` changes
+ *   taken from the watched account in the same operation (`from`, or `to` when `from` is
+ *   missing, is the watched G; for an M-address watcher with the same muxed id). The clawed
+ *   amount comes off the first own change of that asset, then the next; a change brought
+ *   to zero is dropped. Changes whose amount does not parse are left out of `net`.
+ *
+ * The Trigger items and Check Paid both read `net`, so they agree on what was received.
+ */
+export function ownInboundChanges(
+	op: HorizonJson,
+	ref: AccountRef,
+): { gross: OwnBalanceChange[]; net: OwnBalanceChange[] } {
+	const gross: OwnBalanceChange[] = [];
+	const net: OwnBalanceChange[] = [];
+	const changes = op.asset_balance_changes;
+	if (!Array.isArray(changes)) return { gross, net };
+
+	const isWatched = (address: string, ch: HorizonJson): boolean => {
+		if (address !== ref.horizonAccountId) return false;
+		if (!ref.muxedAddress) return true;
+		return ref.muxedId != null && changeMuxedId(ch) === ref.muxedId;
+	};
+
+	const inbound: Array<{ index: number; change: HorizonJson; key: string; stroops: bigint }> = [];
+	const taken = new Map<string, bigint>();
+	changes.forEach((raw, index) => {
+		const ch = asRecord(raw);
+		const chType = String(ch.type ?? '');
+		if (chType === 'transfer' || chType === 'mint') {
+			if (!isWatched(String(ch.to ?? ''), ch)) return;
+			gross.push({ index, change: ch, amount: String(ch.amount ?? '') });
+			let stroops: bigint;
+			try {
+				stroops = amountToStroops(String(ch.amount ?? ''));
+			} catch {
+				return;
+			}
+			inbound.push({ index, change: ch, key: balanceChangeAssetKey(ch), stroops });
+		} else if (chType === 'clawback' || chType === 'burn') {
+			if (!isWatched(String(ch.from ?? ch.to ?? ''), ch)) return;
+			let stroops: bigint;
+			try {
+				stroops = amountToStroops(String(ch.amount ?? ''));
+			} catch {
+				return;
+			}
+			const key = balanceChangeAssetKey(ch);
+			taken.set(key, (taken.get(key) ?? 0n) + stroops);
+		}
+	});
+
+	for (const own of inbound) {
+		const left = taken.get(own.key) ?? 0n;
+		const cut = left < own.stroops ? left : own.stroops;
+		if (cut > 0n) taken.set(own.key, left - cut);
+		const remaining = own.stroops - cut;
+		if (remaining <= 0n) continue;
+		net.push({ index: own.index, change: own.change, amount: formatStroops(remaining) });
+	}
+	return { gross, net };
 }
 
 export function normalizeTxHash(hash: string): string {
@@ -668,8 +793,10 @@ function assetChangeMatches(
 
 /**
  * Match a Soroban/SAC transfer on invoke_host_function via asset_balance_changes.
- * Muxed queries require destination_muxed_id / to_muxed_id on the change (G-only otherwise).
- * Same-op clawback of the same asset/amount cancels the transfer.
+ * Sums the watched account's own changes of the wanted asset after same-operation
+ * clawback/burn ({@link ownInboundChanges}, `net` view, the same rule the Trigger items use)
+ * and compares the sum with the wanted amount. Muxed queries require
+ * destination_muxed_id / to_muxed_id on the change (G-only otherwise).
  */
 export function matchInvokeHostTransfer(
 	op: HorizonJson,
@@ -679,50 +806,13 @@ export function matchInvokeHostTransfer(
 	wantCode: string,
 	wantIssuer: string,
 ): boolean {
-	const changes = op.asset_balance_changes;
-	if (!Array.isArray(changes)) return false;
-
-	let inbound = 0n;
-	let clawed = 0n;
-	for (const raw of changes) {
-		const ch = asRecord(raw);
-		const chType = String(ch.type ?? '');
-		if (!assetChangeMatches(ch, nativeWanted, wantCode, wantIssuer)) continue;
-		let gotStroops: bigint;
-		try {
-			gotStroops = amountToStroops(String(ch.amount ?? ''));
-		} catch {
-			continue;
-		}
-		if (chType === 'transfer' || chType === 'mint') {
-			const to = String(ch.to ?? '');
-			if (to !== ref.horizonAccountId) continue;
-			if (ref.muxedAddress) {
-				const destMuxed =
-					ch.destination_muxed_id != null
-						? String(ch.destination_muxed_id)
-						: ch.to_muxed_id != null
-							? String(ch.to_muxed_id)
-							: '';
-				if (ref.muxedId == null || destMuxed !== ref.muxedId) continue;
-			}
-			inbound += gotStroops;
-		} else if (chType === 'clawback' || chType === 'burn') {
-			const from = String(ch.from ?? ch.to ?? '');
-			if (from !== ref.horizonAccountId) continue;
-			if (ref.muxedAddress) {
-				const destMuxed =
-					ch.destination_muxed_id != null
-						? String(ch.destination_muxed_id)
-						: ch.to_muxed_id != null
-							? String(ch.to_muxed_id)
-							: '';
-				if (ref.muxedId == null || destMuxed !== ref.muxedId) continue;
-			}
-			clawed += gotStroops;
-		}
+	if (wantStroops <= 0n) return false;
+	let received = 0n;
+	for (const own of ownInboundChanges(op, ref).net) {
+		if (!assetChangeMatches(own.change, nativeWanted, wantCode, wantIssuer)) continue;
+		received += amountToStroops(own.amount);
 	}
-	return inbound - clawed === wantStroops && wantStroops > 0n;
+	return received === wantStroops;
 }
 
 /** Horizon often returns opaque "resource at the url … was not found" — prefer our copy. */
@@ -1523,6 +1613,10 @@ export class HorizonTransport {
 		const maxPages = Math.min(50, Math.max(1, opts.maxPages ?? DEFAULT_POLL_MAX_PAGES));
 		const ref = resolveAccountRef(accountId);
 		const joinQs = { join: 'transactions' as const };
+		// Inbound items describe only the watched account's own changes (one per change on
+		// contract rows). With inboundOnly false, rows keep the legacy single record.
+		const toItems = (op: HorizonJson): HorizonJson[] =>
+			enrichPaymentRecords(op, inboundOnly ? ref : undefined);
 
 		const loadPage = async (
 			qs: Record<string, string | number | boolean | undefined>,
@@ -1552,9 +1646,14 @@ export class HorizonTransport {
 			const inbound = inboundOnly
 				? records.filter((op) => isInboundToAccount(op, ref.horizonAccountId, ref))
 				: records;
-			const one = inbound[0];
+			// One sample item: the first own change of the newest row that has one.
+			let sample: HorizonJson | undefined;
+			for (const op of inbound) {
+				sample = toItems(op)[0];
+				if (sample) break;
+			}
 			return {
-				records: one ? [enrichPaymentRecord(one)] : [],
+				records: sample ? [sample] : [],
 				bootstrapped: true,
 			};
 		}
@@ -1617,7 +1716,7 @@ export class HorizonTransport {
 			const emitted = catchupDesc
 				.slice()
 				.reverse()
-				.map((op) => enrichPaymentRecord(op));
+				.flatMap((op) => toItems(op));
 			return {
 				records: emitted,
 				nextCursor: tipToken,
@@ -1644,7 +1743,7 @@ export class HorizonTransport {
 				? records.filter((op) => isInboundToAccount(op, ref.horizonAccountId, ref))
 				: records;
 			for (const op of pageRecords) {
-				emitted.push(enrichPaymentRecord(op));
+				emitted.push(...toItems(op));
 			}
 			if (records.length < pageSize) break;
 			if (nextCursor === currentCursor) break;
