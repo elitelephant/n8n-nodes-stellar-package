@@ -1,0 +1,48 @@
+{
+	"note": "Public Stellar Testnet ledger data (no secrets): a Horizon invoke_host_function operation row with two asset balance changes, trimmed (parameters, _links and envelope data dropped) and without the fields the Trigger adds (amount, from, to, asset). created_at is replaced at test time so the row falls inside the Trigger catch-up window.",
+	"cases": [
+		{
+			"name": "own-change-first",
+			"description": "The change to the watched account is listed first; the other change goes to a third party.",
+			"record": {
+				"id": "26911900004589569",
+				"paging_token": "26911900004589569",
+				"transaction_successful": true,
+				"source_account": "GDXUEEL7UNV67WZDDS3SGY67ZMY7E44JKOEUDVBFHOBXFWXTJ7CLC6PP",
+				"type": "invoke_host_function",
+				"type_i": 24,
+				"created_at": "2026-12-15T16:47:08Z",
+				"transaction_hash": "7eead5b7688c2ee4048c1200033d1e58c984c0d6a10ac08bcbd0cb9df04a99ba",
+				"function": "HostFunctionTypeHostFunctionTypeInvokeContract",
+				"asset_balance_changes": [
+					{
+						"asset_type": "native",
+						"type": "transfer",
+						"from": "GDXUEEL7UNV67WZDDS3SGY67ZMY7E44JKOEUDVBFHOBXFWXTJ7CLC6PP",
+						"to": "GARUBHXILWRDQKVH6TTEKFJSBEPMTJSVEFI2JVKYEWPIMI65547FYDER",
+						"amount": "0.0100000"
+					},
+					{
+						"asset_type": "credit_alphanum4",
+						"asset_code": "USDC",
+						"asset_issuer": "GBNMRYKSECINICIUQNYWMLPGMON4ETXBR6QCRURF7YIMGWPKJQKXBEZG",
+						"type": "transfer",
+						"from": "GDXUEEL7UNV67WZDDS3SGY67ZMY7E44JKOEUDVBFHOBXFWXTJ7CLC6PP",
+						"to": "GAFJ4DVSOMXPTNXAZURMPGQ75DR3VHLND2K427I553EDBF4J4MROFAZQ",
+						"amount": "1000.0000000"
+					}
+				],
+				"transaction": {
+					"id": "7eead5b7688c2ee4048c1200033d1e58c984c0d6a10ac08bcbd0cb9df04a99ba",
+					"hash": "7eead5b7688c2ee4048c1200033d1e58c984c0d6a10ac08bcbd0cb9df04a99ba",
+					"successful": true,
+					"created_at": "2026-12-15T16:47:08Z",
+					"source_account": "GDXUEEL7UNV67WZDDS3SGY67ZMY7E44JKOEUDVBFHOBXFWXTJ7CLC6PP",
+					"memo_type": "none"
+				}
+			},
+			"watchedAccountG": "GARUBHXILWRDQKVH6TTEKFJSBEPMTJSVEFI2JVKYEWPIMI65547FYDER",
+			"watchedMuxId": null
+		}
+	]
+}
