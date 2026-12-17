@@ -78,9 +78,11 @@ n8n credential Test helpers expose **`helpers.request` only** (`ICredentialTestF
 
 The community scanner rule `no-deprecated-workflow-functions` flags literal `.request`. That is a **false positive for this credential-test-only path**: there is no `httpRequest` on the credential helper surface. Do **not** obfuscate the helper name (no `['re','quest'].join('')`). Leave the literal call; treat a scanner hit as documented evidence here, not as a reason to hide the call. Package `npm run lint` allows this line via an adjacent `eslint-disable-next-line` with that rationale; local `scan-community-package` may still report it (and the compiled `dist/` copy) — that is expected under Cloud eligibility, not a reason to change the helper.
 
-## Dual credentials on Signer
+## One credential per Signer operation
 
-`StellarSigner` lists **both** `stellarApi` and `stellarWalletApi` without operation `displayOptions` (operation-gating hid Operation in the editor). Execute paths enforce which credential is required. Package lint uses `eslint-disable-next-line @n8n/community-nodes/single-credential-per-node` on that `credentials` array. Local community **scan** may still flag `single-credential-per-node` — do **not** re-add operation `displayOptions` on credentials to silence the scanner.
+`StellarSigner` declares two credentials, each shown for a different operation: `stellarWalletApi` for **Sign** and **Sign and Submit**, `stellarApi` for **Submit**. The conditions are mutually exclusive, so the scanner's `single-credential-per-node` rule passes with no `eslint-disable`, and the editor and Publish ask only for the credential the chosen operation uses. Run time matches: the Sign paths (Submit to Horizon toggle included) read only the wallet credential; Submit reads only the API credential.
+
+The conditions read Operation through the root path `/operation`, not through a key named `operation`. n8n's editor treats a property as the authentication selector when every option value appears under that property's own name in the credential display options; it then hides the property behind the credential picker and lets the picked credential rewrite it. That is what hid Operation in 0.0.4. A unit test re-implements that rule (as read in the n8n 2.50.9 and 3.5.5 editor code) and fails if Operation is taken for the selector again; another reproduces the scanner rule over the node description.
 
 ## Wallet credential and expression risk
 

@@ -99,14 +99,8 @@ function createSignMock(opts: MockOpts) {
 		},
 		getCredentials: vi.fn(async (name: string) => {
 			if (name === 'stellarWalletApi') return opts.wallet;
-			// F27: Sign+Submit also requires stellarApi (Horizon URL + passphrase; no secret).
-			if (name === 'stellarApi') {
-				return {
-					horizonUrl: opts.wallet?.horizonUrl ?? 'https://horizon-testnet.stellar.org',
-					networkPassphrase: opts.wallet?.networkPassphrase ?? PASSPHRASE,
-				};
-			}
-			throw new Error(`unexpected credential ${name}`);
+			// Sign paths (Submit toggle included) use only the wallet credential.
+			throw new Error(`Node does not have any credentials set for "${name}"`);
 		}),
 		getNode: () => node,
 		isToolExecution: () => opts.isToolExecution === true,

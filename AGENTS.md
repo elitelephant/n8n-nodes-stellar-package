@@ -16,7 +16,7 @@ Build never holds a secret. Muxed build extras, Batch, Account Create, and SEP-7
 
 ## Stellar Signer › Sign
 
-Credential: `stellarWalletApi` (secret + policy + Horizon).
+Credential: `stellarWalletApi` (secret + policy + Horizon). Sign and Sign and Submit use only this credential; they never read `stellarApi`.
 
 Before any signing, the node requires a **complete policy**:
 
@@ -38,7 +38,7 @@ Credential: `stellarApi` only. Submits already-signed XDR. No wallet secret on t
 
 ## Agent checklist
 
-1. Create `stellarApi` and (for Sign) `stellarWalletApi` with a complete policy.
+1. Create `stellarWalletApi` with a complete policy for **Sign** and **Sign and Submit**, and `stellarApi` for Stellar reads, Build and Signer **Submit**. Each Signer operation asks for only its own credential.
 2. Pass the credential test (Horizon reachability + network passphrase match; wallet also checks StrKey secret checksum and incomplete-policy minimum).
 3. Build unsigned XDR with Stellar, then use separate tools: **Sign** (`action`: without submitting — does not pay unless the Submit to Horizon toggle is on), **Sign and Submit** (`action`: submit to Horizon — always pays after policy), and **Submit** (already-signed). Prefer **Sign and Submit** when the agent must pay; do not rely on the Sign toggle alone.
 4. If Sign refuses, read the English message, fix the credential or the XDR, and retry — do not paste the secret into the workflow.

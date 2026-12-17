@@ -27,11 +27,6 @@
 			"reason": "Editor field visibility: caught by the visible-field snapshot, written once the node inputs are final."
 		},
 		{
-			"id": "M59",
-			"kind": "pending replacement",
-			"reason": "Sign and Submit credential slot: the credential rules per operation are being changed; this entry is replaced by mutants for the new rule."
-		},
-		{
 			"id": "M68",
 			"kind": "pending test",
 			"reason": "Get Payments pairedItem per row: its test comes with the new Get Payments output shape."

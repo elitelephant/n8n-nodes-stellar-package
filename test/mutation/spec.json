@@ -406,11 +406,18 @@
 		"replace": "\tconst credentials = await requireSignerCredential.call(\n\t\tthis,\n\t\t'stellarWalletApi',"
 	},
 	{
-		"id": "M59",
-		"cat": "credential by action (Sign+Submit needs API)",
+		"id": "M71",
+		"cat": "credential by action (a Sign path reads the API credential)",
 		"file": "nodes/StellarSigner/StellarSigner.node.ts",
-		"find": "if (opts.forceSubmit) {\n\t\tawait requireSignerCredential.call(",
-		"replace": "if (false) {\n\t\tawait requireSignerCredential.call("
+		"find": "\tconst wallet = (await requireSignerCredential.call(\n\t\tthis,\n\t\t'stellarWalletApi',",
+		"replace": "\tawait this.getCredentials('stellarApi');\n\tconst wallet = (await requireSignerCredential.call(\n\t\tthis,\n\t\t'stellarWalletApi',"
+	},
+	{
+		"id": "M72",
+		"cat": "credential by action (Submit does not require the API credential)",
+		"file": "nodes/StellarSigner/StellarSigner.node.ts",
+		"find": "\tconst credentials = await requireSignerCredential.call(\n\t\tthis,\n\t\t'stellarApi',\n\t\t'Submit requires a Stellar API credential (Horizon URL + network passphrase; no wallet secret).',\n\t);",
+		"replace": "\tconst credentials = (await this.getCredentials('stellarApi').catch(() => ({}))) as Record<string, unknown>;"
 	},
 	{
 		"id": "M60",

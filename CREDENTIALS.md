@@ -4,7 +4,7 @@ This package defines two credentials. Use English field values as shown in the n
 
 ## Stellar API (`stellarApi`)
 
-**Used by:** Stellar (reads and Build Payment), Stellar Signer › Submit (already-signed XDR), Stellar Trigger.
+**Used by:** Stellar (reads and Build Payment), Stellar Signer › Submit (already-signed XDR; the only credential Submit asks for), Stellar Trigger.
 
 | Field | Purpose |
 |---|---|
@@ -15,7 +15,7 @@ No secret seed. Credential **Test** requires Horizon-shaped JSON on `/` and that
 
 ## Stellar Wallet API (`stellarWalletApi`)
 
-**Used by:** Stellar Signer › Sign (and optional Sign+Submit).
+**Used by:** Stellar Signer › Sign, Sign with the Submit to Horizon toggle, and Sign and Submit. Those operations ask for and read only this credential (its Horizon URL and network passphrase are the ones used to submit).
 
 | Field | Purpose |
 |---|---|

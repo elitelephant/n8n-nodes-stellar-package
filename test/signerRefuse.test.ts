@@ -315,7 +315,7 @@ describe('sanitized execution fixture (SOW §6)', () => {
 });
 
 describe('Signer description (wire surface)', () => {
-	it('exposes Sign, Sign and Submit, Submit; both credentials always listed (F27)', () => {
+	it('exposes Sign, Sign and Submit, Submit, each with its own credential', () => {
 		const node = new StellarSigner();
 		const ops = node.description.properties.find((p) => p.name === 'operation');
 		expect(ops?.options?.map((o: { value: string }) => o.value)).toEqual([
@@ -326,9 +326,12 @@ describe('Signer description (wire surface)', () => {
 		const creds = node.description.credentials ?? [];
 		const wallet = creds.find((c) => c.name === 'stellarWalletApi');
 		const api = creds.find((c) => c.name === 'stellarApi');
-		// F27: no operation displayOptions on credentials (gating hid Operation in the editor).
-		expect(wallet?.displayOptions).toBeUndefined();
-		expect(api?.displayOptions).toBeUndefined();
+		// Not tied to Operation by its own name (that hid Operation in the editor); the
+		// per-operation table is in test/signerCredentials.test.ts.
+		expect(wallet?.displayOptions?.show?.operation).toBeUndefined();
+		expect(api?.displayOptions?.show?.operation).toBeUndefined();
+		expect(wallet?.displayOptions?.show).toBeDefined();
+		expect(api?.displayOptions?.show).toBeDefined();
 		expect(wallet?.required).toBe(true);
 		expect(api?.required).toBe(true);
 		expect(node.description.usableAsTool).toBe(true);

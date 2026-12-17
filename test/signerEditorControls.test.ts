@@ -351,13 +351,16 @@ describe('Operation not 1:1 with credentials (signAndSubmit keeps Operation visi
 		expect(signSubmitAction).not.toMatch(/horizon pays/i);
 		expect(submitAction).toMatch(/already[- ]signed/i);
 		expect(new Set([signAction, signSubmitAction, submitAction]).size).toBe(3);
-		// F27: both credentials always listed (no operation displayOptions).
+		// Each operation has its own credential (test/signerCredentials.test.ts), but no
+		// credential is tied to Operation by that property's own name: the editor would
+		// take Operation for an authentication selector, hide it and let the picked
+		// credential rewrite it.
 		const creds = desc.credentials ?? [];
 		expect(creds.map((c) => c.name).sort()).toEqual(['stellarApi', 'stellarWalletApi']);
 		for (const c of creds) {
 			expect(c.required).toBe(true);
 			expect(c.displayOptions?.show?.operation).toBeUndefined();
-			expect(c.displayOptions).toBeUndefined();
+			expect(c.displayOptions?.hide).toBeUndefined();
 		}
 	});
 });

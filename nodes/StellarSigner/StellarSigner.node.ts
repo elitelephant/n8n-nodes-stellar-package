@@ -63,8 +63,9 @@ export function policyFieldsFromWalletCredential(
 }
 
 /**
- * Stellar Signer: Sign within wallet policy (bundled `/base`) and optional submit;
- * Submit of already-signed XDR via stellarApi. usableAsTool for the community scanner.
+ * Stellar Signer: Sign within wallet policy (bundled `/base`) and optional submit, with the
+ * wallet credential only; Submit of already-signed XDR with the Stellar API credential only.
+ * usableAsTool for the community scanner.
  */
 export class StellarSigner implements INodeType {
 	description: INodeTypeDescription = {
@@ -82,20 +83,29 @@ export class StellarSigner implements INodeType {
 		inputs: [NodeConnectionTypes.Main],
 		outputs: [NodeConnectionTypes.Main],
 		usableAsTool: true,
-		// Both slots always listed (no operation displayOptions): gating by operation hid
-		// Operation in the editor and made "newest" credential rewrite the form.
-		// Execute paths enforce which credential is required; never re-add _editorDecoy.
-		// Dual credentials are intentional (API for Submit, Wallet for Sign / Sign+Submit) —
-		// mutually exclusive displayOptions would hide Operation again. Rule docs allow this disable.
-		// eslint-disable-next-line @n8n/community-nodes/single-credential-per-node -- Signer needs API + Wallet concurrently; operation-gating broke the editor.
+		// One credential per operation: the wallet for Sign and Sign and Submit, the Stellar API
+		// credential for Submit. The condition reads Operation through the root path
+		// '/operation', never through a key named 'operation': n8n's editor takes a property
+		// whose option values all appear under its own name in credential display options for
+		// an authentication selector, hides it and lets the picked credential rewrite it.
 		credentials: [
-			{
-				name: 'stellarApi',
-				required: true,
-			},
 			{
 				name: 'stellarWalletApi',
 				required: true,
+				displayOptions: {
+					show: {
+						'/operation': ['sign', 'signAndSubmit'],
+					},
+				},
+			},
+			{
+				name: 'stellarApi',
+				required: true,
+				displayOptions: {
+					show: {
+						'/operation': ['submit'],
+					},
+				},
 			},
 		],
 		properties: [
@@ -141,8 +151,7 @@ export class StellarSigner implements INodeType {
 						description:
 							'Submit an already-signed envelope via Horizon (no wallet secret). Does not sign.',
 					},
-					// Three real ops; community scanner gets `action` on each.
-					// Do not re-add _editorDecoy. Credential↔operation gating lives in execute.
+					// Three real ops; community scanner gets `action` on each. No placeholder option.
 				],
 				default: 'submit',
 			},
@@ -322,21 +331,15 @@ async function executeSign(
 	opts: { forceSubmit: boolean },
 ): Promise<INodeExecutionData[][]> {
 	const asTool = isToolExecutionSignal(this);
-	// Sign / Sign and Submit always need the wallet. Sign and Submit (and Sign with
-	// Submit to Horizon) also need stellarApi present — Horizon pay still uses the
-	// wallet credential URL/passphrase; stellarApi is required so both slots stay honest.
+	// Sign, Sign with Submit to Horizon and Sign and Submit use the wallet credential only:
+	// its secret signs, its Horizon URL and network passphrase pin and submit.
 	const wallet = (await requireSignerCredential.call(
 		this,
 		'stellarWalletApi',
-		'Sign within wallet policy requires a Stellar Wallet API credential.',
+		opts.forceSubmit
+			? 'Sign and Submit requires a Stellar Wallet API credential.'
+			: 'Sign within wallet policy requires a Stellar Wallet API credential.',
 	)) as Record<string, unknown>;
-	if (opts.forceSubmit) {
-		await requireSignerCredential.call(
-			this,
-			'stellarApi',
-			'Sign and Submit requires a Stellar API credential in addition to the wallet.',
-		);
-	}
 	const fields = policyFieldsFromWalletCredential(wallet);
 	const guarded = evaluatePolicyGuard({ fields, asTool });
 	const secretKey = String(wallet.secretKey ?? '');
@@ -409,15 +412,6 @@ async function executeSign(
 					this.getNode(),
 					i,
 				);
-		if (willSubmit && !opts.forceSubmit) {
-			// Sign with Submit to Horizon: wallet for sign/Horizon pay + stellarApi slot.
-			await requireSignerCredential.call(
-				this,
-				'stellarApi',
-				'Sign with Submit to Horizon requires a Stellar API credential in addition to the wallet.',
-			);
-		}
-
 		if (guarded.refuse) {
 			const why = guarded.why ?? WHY.incompletePolicy;
 			refusedIndexes.push(i);
@@ -858,8 +852,8 @@ async function executeSign(
 }
 
 /**
- * Load a credential with a clear product error when missing or unloadable.
- * UI lists both slots always; execute still requires the credential the path needs.
+ * Load the one credential this operation uses, with an error that names its type when it is
+ * missing or cannot be loaded.
  */
 async function requireSignerCredential(
 	this: IExecuteFunctions,
