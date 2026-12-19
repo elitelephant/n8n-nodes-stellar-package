@@ -16,4 +16,4 @@ git config core.hooksPath .githooks
 - `prepare-commit-msg` strips common injected attribution trailers.
 - `commit-msg` runs `scripts/check-commit-msg.mjs` and rejects forbidden patterns with a generic error.
 
-CI also runs the same checker against the pushed commit message (`GITHUB_SHA`), so a bypass of local hooks still fails the gate. See `CONTRIBUTING.md` only for the rule of thumb above; do not treat rejection messages as a glossary to work around.
+CI also runs the same checker against the pushed commit message (`GITHUB_SHA`), so a bypass of local hooks still fails the gate. Use the rule of thumb above; the checker's rejection message is deliberately generic and is not a list of banned words.

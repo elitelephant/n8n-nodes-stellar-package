@@ -5,15 +5,30 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.0.8] - 2026-12-19
+
+Documentation only: the nodes and scripts are unchanged from 0.0.7. Version **0.0.8** in `package.json`.
+
+### Changed
+- **CHANGELOG:** 0.0.6 is dated 2026-12-19, its npm publish date (UTC), as in EVIDENCE.md. 0.0.7 says how to undo the migration command's changes to typeVersion 3 nodes. 0.0.5 no longer mentions a mock AI model for the later real n8n runs. The weekly notes: Week 2 is marked as the last one; its CI run is named by run and commit (started 2026-12-11 23:59 UTC, finished 2026-12-12 00:00 UTC) instead of called the latest; Week 1 and Week 2 no longer point at a missing release tag or at `[Unreleased]` for a fix shipped in 0.0.4.
+- **CI workflow:** header and job name give the gate order `npm run ci` runs (build first) and the pinned scanner 1.7.2.
+- **Publish workflow:** notes say the workflow is used for every release from 0.0.3, and state the Trusted Publisher requirement plainly.
+- **README:** the gate order starts with build; CI results point at the CI and Publish runs and the npm provenance instead of a release tag; the mutation job runs every Monday or by hand; the stub Agent rows are labelled release 0.0.4; the build-candidate Agent runs are described as not a run of any published release; the note on failures before the items are processed says the change came in 0.0.5.
+- **EVIDENCE:** a Latest release row for 0.0.7 (Publish run, commit, tarball sha256, test count, registry scan) and a 0.0.7 Registry table row; the 0.0.4 Publish run; the provenance row covers 0.0.3 to 0.0.7; the scanner row cites the registry scan of 0.0.7; a section for the Testnet runs of the 0.0.6 local pack; sign-no-submit hashes marked as not submitted; build-candidate runs described as not a run of any published release; CI and Publish run links instead of a release tag; the npm empty-dependencies check covers 0.0.4 to 0.0.7; the pack row names `examples/**`; the from-npm install row covers 0.0.5 to 0.0.7; Not tested names a real AI model on any published release; the 0.0.4 Testnet section heading and its stub Agent rows say release 0.0.4; the later real n8n runs no longer mention a mock AI model and point to this CHANGELOG for what each release ran.
+- **COMPLIANCE and CREDENTIALS:** some Build and Sign errors name a public value (such as a G-address, the asset, an amount, the Time Limit, the transaction's fee, or the wallet credential's Maximum Fee and Maximum Amounts limits); COMPLIANCE gives the gate order with build first.
+- **CONTRIBUTING:** the commit-message checker's rejection message is described as generic, not a list of banned words.
+- **evidence/README and every-ops-matrix:** the 0.0.5 build-candidate runs are described as not of any published release; the later real n8n runs no longer mention a mock AI model and point to this CHANGELOG for what each release ran; sign-no-submit hashes are marked as signed and not submitted; the stub Agent rows are labelled release 0.0.4.
+- **docs/next-steps:** the Stellar RPC item says the user chooses the public-network RPC endpoint, and a Confidential Token item (a spike, then the node) is added.
+
 ## [0.0.7] - 2026-12-19
 
 Migration command fix only: the nodes are unchanged from 0.0.6. Version **0.0.7** in `package.json`.
 
 ### Fixed
-- **Migration command and nodes added with 0.0.6.** In a workflow without its note, `scripts/migrate-trigger-type.mjs` also changed Get Payments and Get Account nodes of typeVersion 3: it turned Simplify off, added the "(0.0.4 shape)" step after Get Payments and left its note, so a workflow built with 0.0.6 got one grouped item instead of one item per payment. It now changes only Stellar nodes of typeVersion 1 or 2, the versions 0.0.4 registered; n8n does not move a saved node to a newer typeVersion. Tests cover typeVersion 3 in exported files and against a fake n8n API.
+- **Migration command and nodes added with 0.0.6.** In a workflow without its note, `scripts/migrate-trigger-type.mjs` also changed Get Payments and Get Account nodes of typeVersion 3: it turned Simplify off, added the "(0.0.4 shape)" step after Get Payments and left its note, so a workflow built with 0.0.6 got one grouped item instead of one item per payment. It now changes only Stellar nodes of typeVersion 1 or 2, the versions 0.0.4 registered; n8n does not move a saved node to a newer typeVersion. If you ran the command from a 0.0.6 checkout, fix each workflow it changed in one of two ways. Restore the backup it wrote (for an exported file, import the original instead of the `.migrated.json` copy). Or, on each typeVersion 3 Get Payments and Get Account node, turn Simplify back on; after each typeVersion 3 Get Payments node, remove the "(0.0.4 shape)" step; delete the "Stellar 0.0.5 migration" note if it names only those nodes. Tests cover typeVersion 3 in exported files and against a fake n8n API.
 - **Tests:** mutation M37 (the Signer's refused flag) now points at `nodes/StellarSigner/execute.ts`, where that code moved; M73 checks the new typeVersion guard.
 
-## [0.0.6] - 2026-12-18
+## [0.0.6] - 2026-12-19
 
 Parameter layout only: no change to what Build, Check Paid, the reads, Sign or Submit do. Version **0.0.6** in `package.json`.
 
@@ -26,7 +41,7 @@ Parameter layout only: no change to what Build, Check Paid, the reads, Sign or S
 
 ## [0.0.5] - 2026-12-17
 
-Docs, evidence, and Signer/Build/Trigger controls. Version **0.0.5** in `package.json`. Confirm registry with `npm view @elitelephant/n8n-nodes-stellar version`. No Mainnet claim. The every-ops matrix (including sign-no-submit and SEP-29 / StrictSend / source / budget refuses on clean n8n 2.x + 3.x), the real-model (OpenRouter) Agent runs on 2.x + 3.x (`evidence/agent/`, community node types) and the portable Signer refuse executions under `evidence/signer-refuse/` were run on earlier 0.0.5 build candidates (2026-12-12), not on the published 0.0.5 code. Later changes are covered by the unit suite, the dist suite (tests on the compiled build) and runs in real n8n 2.50.9 and 3.5.5 (SQLite, one process, mock AI model, Testnet). A real-model Agent run of the published 0.0.5 and a public-network payment are not done.
+Docs, evidence, and Signer/Build/Trigger controls. Version **0.0.5** in `package.json`. Confirm registry with `npm view @elitelephant/n8n-nodes-stellar version`. No Mainnet claim. The every-ops matrix (including sign-no-submit and SEP-29 / StrictSend / source / budget refuses on clean n8n 2.x + 3.x), the real-model (OpenRouter) Agent runs on 2.x + 3.x (`evidence/agent/`, community node types) and the portable Signer refuse executions under `evidence/signer-refuse/` were run on earlier 0.0.5 build candidates (2026-12-12), not on the published 0.0.5 code. Later changes are covered by the unit suite, the dist suite (tests on the compiled build) and runs in real n8n 2.50.9 and 3.5.5 (SQLite, one process, Testnet). A real-model Agent run of the published 0.0.5 and a public-network payment are not done.
 
 ### Added
 - `CREDENTIALS.md` — `stellarApi` / `stellarWalletApi`, policy minimum, StrictSend same-asset note, wallet source / Build pin / `minTime`, and what must not appear in outputs.
@@ -131,23 +146,25 @@ Docs, evidence, and Signer/Build/Trigger controls. Version **0.0.5** in `package
 
 ## Week 2
 
+The last weekly note. Later progress is in the release sections above and in `EVIDENCE.md`.
+
 **Summary.** 0.0.3 is on npm, published from GitHub Actions with a provenance attestation and no npm token. The Stellar node builds an unsigned payment, and the Signer signs it only within the wallet credential's policy. With no policy, it refuses and says why.
 
-**Progress vs. plan.** Milestone for the week: 0 scanner errors on both passes, with the full test suite passing. Result: the scanner passed with 0 findings, and 263 tests passed in 11 files, in public CI on the latest commit. Signing within a policy, the no-policy refusal, `usableAsTool` on the Stellar node and the Signer, and the publish with provenance were planned for week 3 and are done.
+**Progress vs. plan.** Milestone for the week: 0 scanner errors on both passes, with the full test suite passing. Result: the scanner passed with 0 findings, and 263 tests passed in 11 files, in public CI run 48902296940 (commit `b95e924`, 2026-12-11 23:59 to 2026-12-12 00:00 UTC). Signing within a policy, the no-policy refusal, `usableAsTool` on the Stellar node and the Signer, and the publish with provenance were planned for week 3 and are done.
 
 **Blockers and lessons.**
 - The first publish from GitHub Actions failed: npm read `out/<tarball>` as a GitHub shorthand and tried `git ls-remote`. Fixed by publishing `./out/<tarball>`.
-- The README and COMPLIANCE inside the published 0.0.3 still say "not published". The repository copies are fixed (`[Unreleased]`); the npm page shows the old text until the next version.
+- The README and COMPLIANCE inside the published 0.0.3 still say "not published". The repository copies are fixed; the fix reached npm in **0.0.4** (2026-12-12).
 
 **Links.**
 - Video: https://youtu.be/j_ug5qyzG2Q
-- CI, latest run: https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/48902296940
+- CI run (started 2026-12-11 23:59 UTC, finished 2026-12-12 00:00 UTC, commit `b95e924`): https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/48902296940
 - Publish run: https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/48899957469
 - npm: https://www.npmjs.com/package/@elitelephant/n8n-nodes-stellar
 
 ## Week 1
 
-**Summary.** The package is public on GitHub and npm with no runtime dependencies. n8n's community scanner passed on the source and on the published files in public CI on the day of this note; for the current state see the CI run linked at the release tag.
+**Summary.** The package is public on GitHub and npm with no runtime dependencies. n8n's community scanner passed on the source and on the published files in public CI on the day of this note. Later results are in the CI and Publish runs (GitHub Actions) for each release commit; from 0.0.3, the npm provenance attestation of each version records that commit.
 
 **Progress vs. plan.** Goal for the week: a bundled build that passes the scanner on the published files. Result: passed, 0 findings, on both passes; 77 tests passing against a fake Horizon.
 

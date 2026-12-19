@@ -8,14 +8,14 @@ Community nodes for [Stellar](https://stellar.org/) on [n8n](https://n8n.io/): *
 
 ## Testnet transactions
 
-Sign+Submit hashes below are from release `0.0.4` installed from npm (2026-12-12, community-packages); the Agent rows used a stub model. The real-model (OpenRouter) Agent runs in `EVIDENCE.md` / `evidence/agent/` are of an earlier 0.0.5 build candidate, not of the published 0.0.5 code. Not Mainnet.
+Sign+Submit hashes below are from release `0.0.4` installed from npm (2026-12-12, community-packages); the Agent rows used a stub model. The real-model (OpenRouter) Agent runs in `EVIDENCE.md` / `evidence/agent/` are of an earlier 0.0.5 build candidate, not of any published release. Not Mainnet.
 
 | Path | n8n | Hash | Explorer |
 |---|---|---|---|
 | Sign+Submit | 2.50.9 | `f7b678c50e06f5bf8c67095f3bc6997ba3fc23c23c2ec49c561a216af2e59efa` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/f7b678c50e06f5bf8c67095f3bc6997ba3fc23c23c2ec49c561a216af2e59efa) |
-| Agent (stub; prior registry) | 2.50.9 | `3a231fdd355c31e1bff0da5111ae664ff070e11271425625031b8bb876b56fce` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/3a231fdd355c31e1bff0da5111ae664ff070e11271425625031b8bb876b56fce) |
+| Agent (stub; release 0.0.4) | 2.50.9 | `3a231fdd355c31e1bff0da5111ae664ff070e11271425625031b8bb876b56fce` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/3a231fdd355c31e1bff0da5111ae664ff070e11271425625031b8bb876b56fce) |
 | Sign+Submit | 3.5.5 | `9d716318f7168e2af6639986b917646deece24c4237ae7fd14113dc7d66c1077` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/9d716318f7168e2af6639986b917646deece24c4237ae7fd14113dc7d66c1077) |
-| Agent (stub; prior registry) | 3.5.5 | `7f23f137bc182473640a2d3a2913accf154b4350d7fd202ad267cf2d97c31541` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/7f23f137bc182473640a2d3a2913accf154b4350d7fd202ad267cf2d97c31541) |
+| Agent (stub; release 0.0.4) | 3.5.5 | `7f23f137bc182473640a2d3a2913accf154b4350d7fd202ad267cf2d97c31541` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/7f23f137bc182473640a2d3a2913accf154b4350d7fd202ad267cf2d97c31541) |
 
 ## Install
 
@@ -83,7 +83,7 @@ Network calls today go to **Horizon** through one transport on n8n’s `httpRequ
 - `@stellar/stellar-sdk/base` **17.5.0** is bundled at build time (esbuild + `globalThis` shim; see `COMPLIANCE.md` / `THIRD_PARTY_NOTICES.md`). Deviation from the SOW (Deliverable 1 pins the bundled SDK at 17.1.0): this package bundles 17.5.0. Pending SDF; to be raised with SDF when the evidence is sent. Reason and status: `COMPLIANCE.md`.
 - `n8n.strict` is **`true`**; package ESLint is the exact `@n8n/node-cli` default (Cloud eligibility).
 - Network I/O goes through n8n’s `httpRequest` (`HorizonTransport`), not the SDK Horizon client and not `setTimeout` / `setInterval` in package source.
-- CI: `.github/workflows/ci.yml` runs `npm run ci` (build → lint → n8n-node lint → XDR parity → package controls → test → test:dist → check:scripts → community scanner, both passes). The result is in the CI run linked at the release tag.
+- CI: `.github/workflows/ci.yml` runs `npm run ci` (build → lint → n8n-node lint → XDR parity → package controls → test → test:dist → check:scripts → community scanner, both passes). The result is in the CI and Publish runs (GitHub Actions) for the release commit; from 0.0.3, the npm provenance attestation of each version records that commit.
 
 ## Check Paid
 
@@ -112,7 +112,7 @@ Network calls today go to **Horizon** through one transport on n8n’s `httpRequ
 | Non-Horizon HTTP 200 body | Error (not `paid: false`) |
 | Search window exhausted, no match | `paid: false` + `searchExhausted: true` (inconclusive) |
 - With **Continue (using error output)**, failed items use only `error` / `details` so n8n routes them to the Error branch.
-- A failure before the items are processed (a missing or deleted credential, a Horizon whose network does not match the credential, an unreachable Horizon, an invalid Signer Operation) also gives one error item per input item under **Continue** and **Continue (using error output)**; the input items are not passed on to Success. In Stop mode the node fails with the same error as before. Before this change, a workflow that relied on those items passing through will now see error items instead.
+- A failure before the items are processed (a missing or deleted credential, a Horizon whose network does not match the credential, an unreachable Horizon, an invalid Signer Operation) also gives one error item per input item under **Continue** and **Continue (using error output)**; the input items are not passed on to Success. In Stop mode the node fails with the same error as before. In 0.0.4 and earlier those input items were passed on; from 0.0.5 a workflow that relied on that sees error items instead.
 
 ## Trigger
 
@@ -155,9 +155,9 @@ npm run ci
 
 ### Running the tests
 
-Run `npm run ci`. It is the whole gate, the same command CI and the publish workflow run: lint, build, XDR parity, package controls, the fake Horizon suite on the TypeScript sources (`npm test`), the same suite on the compiled `dist/` build (`npm run test:dist`), the script checks in `scripts/checks/` (`npm run check:scripts`) and the scanner. `npm test` alone runs only the first suite and skips the rest. A local `scan` lists `provenance` and `source` under `skippedChecks`: those checks need a published version.
+Run `npm run ci`. It is the whole gate, the same command CI and the publish workflow run: build, lint, n8n-node lint, XDR parity, package controls, the fake Horizon suite on the TypeScript sources (`npm test`), the same suite on the compiled `dist/` build (`npm run test:dist`), the script checks in `scripts/checks/` (`npm run check:scripts`) and the scanner. `npm test` alone runs only the first suite and skips the rest. A local `scan` lists `provenance` and `source` under `skippedChecks`: those checks need a published version.
 
-`npm run test:mutation` (after `npm run build`) removes one guard at a time in a throwaway copy of the package and checks that the suite fails each time; survivors it may accept are listed with their reason in `test/mutation/baseline.json`. `npm run test:mutation:dry-run` only checks that every entry of `test/mutation/spec.json` still matches the source once. A scheduled workflow runs the full job weekly.
+`npm run test:mutation` (after `npm run build`) removes one guard at a time in a throwaway copy of the package and checks that the suite fails each time; survivors it may accept are listed with their reason in `test/mutation/baseline.json`. `npm run test:mutation:dry-run` only checks that every entry of `test/mutation/spec.json` still matches the source once. A scheduled workflow (`.github/workflows/mutation.yml`) is set to run the full job every Monday; it can also be started by hand.
 
 For local commits, point Git at the package hooks (product language; no agent `Co-Authored-By` trailers):
 

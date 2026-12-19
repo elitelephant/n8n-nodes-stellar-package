@@ -1,9 +1,9 @@
 # Package CI. The gate is one step, `npm run ci`, the same command a reviewer
 # runs locally and the publish workflow runs before packing:
-# lint → lint:n8n (n8n-node lint) → build → check:xdr → check:controls → test → test:dist → check:scripts → scan.
+# build → lint → lint:n8n (n8n-node lint) → check:xdr → check:controls → test → test:dist → check:scripts → scan.
 # test:dist runs the whole suite again against the compiled dist/ build.
 # check:scripts runs the scripts/checks/*.test.mjs checks (node --test).
-# Scanner: @n8n/scan-community-package 1.5.0 (devDependency). Local mode runs both
+# Scanner: @n8n/scan-community-package 1.7.2 (devDependency). Local mode runs both
 # ESLint passes (source + published from `npm pack --dry-run`); it skips provenance
 # and attested-source until npm publish (listed in skippedChecks).
 # Fake Horizon suites cover submit outcome partition, Sign policy/SEP-29, and Submit.
@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   gate:
-    name: npm run ci (lint · build · test · dist · scan)
+    name: npm run ci (build · lint · test · dist · scan)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -104,7 +104,7 @@ jobs:
           console.log('No Horizon.Server / setTimeout / setInterval calls in source globs');
           EOF
 
-      # Lint, build, XDR parity, package controls, the fake Horizon suite on
+      # Build, lint, XDR parity, package controls, the fake Horizon suite on
       # source and on dist/, the scripts checks and the scanner (both passes).
       # A failure is read in this step's log.
       - name: Gate (npm run ci)

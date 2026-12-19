@@ -1,10 +1,10 @@
 # Every-ops matrix — 0.0.5 build candidates (commits a5b21b2 and f2af9b5)
 
 - **Label:** local-tip-verification (NOT npm-registry PASS)
-- **Package:** `@elitelephant/n8n-nodes-stellar@0.0.5`, build candidates packed from commits `a5b21b2` and `f2af9b5` (2026-12-12; the last column says which), not the published 0.0.5 code
+- **Package:** `@elitelephant/n8n-nodes-stellar@0.0.5`, build candidates packed from commits `a5b21b2` and `f2af9b5` (2026-12-12; the last column says which), not of any published release
 - **Pack commit of the last re-pack:** `f2af9b59075769fac667b5c3f74c808d7903f51c`
 - **Tarball sha256:** `95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8`
-- **Later changes:** commits after `f2af9b5` changed `nodes/`, `credentials/` and `transport/`; those changes are not in these runs. They are covered by the unit suite, the dist suite (tests on the compiled build) and runs in real n8n 2.50.9 and 3.5.5 (SQLite, one process, mock AI model, Testnet). A real-model Agent run of the published 0.0.5 and a public-network payment are not done.
+- **Later changes:** commits after `f2af9b5` changed `nodes/`, `credentials/` and `transport/`; those changes are not in these runs. They are covered by the unit suite, the dist suite (tests on the compiled build) and runs in real n8n 2.50.9 and 3.5.5 (SQLite, one process, Testnet; CHANGELOG says what each release ran and did not run). A real-model Agent run of any published release and a public-network payment are not done.
 - **Install:** `local-tip-tarball-custom-extensions` (local tip pack; not community-packages registry)
 - **Public key:** `GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS`
 - **Date:** 2026-12-12
@@ -29,8 +29,8 @@ Portable public proof: pack commit + tarball sha256 + explorer hashes below (and
 | sign-submit-within-policy | 3.x | PASS | `090d4a26b6f760277b0c7f1363a443e34f13918e7e5425b651d8545095726008` | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
 | submit-only | 2.x | PASS | `57e3403d4e6eaeaa468b736d356f25d82f394405b62c699875391f2075590a01` | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
 | submit-only | 3.x | PASS | `649acb774c47669db8cfdacad13518fefdc7e31c09dfdba7e4a820bf9958cf41` | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
-| sign-no-submit | 2.x | PASS | `49aea60aa95cfe943d872b5a5240f1d7478e823ef9cb92f330303ce742f68995` | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
-| sign-no-submit | 3.x | PASS | `6a0a1de5bd5ec074b57080559a8584f7aca0710f33faf9cc23545247beab650e` | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
+| sign-no-submit | 2.x | PASS | signed hash `49aea60aa95cfe943d872b5a5240f1d7478e823ef9cb92f330303ce742f68995` (not submitted) | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
+| sign-no-submit | 3.x | PASS | signed hash `6a0a1de5bd5ec074b57080559a8584f7aca0710f33faf9cc23545247beab650e` (not submitted) | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
 | signer-refuse-incomplete-policy | 2.x | PASS | refuse-why (incomplete policy) | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
 | signer-refuse-incomplete-policy | 3.x | PASS | refuse-why (incomplete policy) | `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c` |
 | signer-refuse-sep29 | 2.x | PASS | refuse-why (SEP-29 memo_required) | `f2af9b59075769fac667b5c3f74c808d7903f51c` |
@@ -49,10 +49,10 @@ Portable public proof: pack commit + tarball sha256 + explorer hashes below (and
 ## Honesty
 
 - Do **not** treat this file as registry Agent verification for published npm.
-- Agent run of the f2af9b5 build candidate: **PASS** both channels with real OpenRouter model `openai/gpt-4o-mini` — public in-repo `evidence/agent/{2.x,3.x}/`. Stub Agent history is prior-registry only in `EVIDENCE.md`.
+- Agent run of the f2af9b5 build candidate: **PASS** both channels with real OpenRouter model `openai/gpt-4o-mini` — public in-repo `evidence/agent/{2.x,3.x}/`. The stub-model Agent rows of release 0.0.4 are in `EVIDENCE.md`.
 - Mainnet still **Not done**.
 - Optional refuses (SEP-29 / path / source / budget) **PASS** on the 0.0.5 build candidates (2.x + 3.x). Portable executions: `evidence/signer-refuse/`.
-- **sign-no-submit** **PASS** both channels (Sign within policy, submit off; on-chain hash is the signed envelope hash from the tip exercise).
+- **sign-no-submit** **PASS** both channels (Sign within policy, submit off). The hash is the signed envelope's hash; the transaction was not submitted, so Horizon answers 404 for it.
 - Matrix tip pack SHA tracks the refuse-pack / Agent exercise (`f2af9b5…`); earlier every-ops rows still cite `a5b21b2…`. Docs note at Agent verification record: `ade58c0…`.
 
 ## Optional refuse fixtures (2026-12-12)

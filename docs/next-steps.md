@@ -9,8 +9,9 @@ Horizon reads (Get Account, Get Payments, Get Transaction, Get Fee Stats), Check
 ## Later
 
 - **n8n community approval.** Manual review timing sits outside this package; outcomes can be noted in evidence if they arrive.
-- **Stellar RPC.** Move account state, fees, submission, and recent transactions to Stellar RPC through the same transport. Horizon stays for history until a replacement is chosen.
+- **Stellar RPC.** Move account state, fees, submission, and recent transactions to Stellar RPC through the same transport, with a public-network RPC endpoint the user chooses. Horizon stays for history until a replacement is chosen.
 - **More operations.** Account Create and sponsored create, SEP-7 payment requests, muxed accounts, SEP-2, asset issuer info, and Message › Verify.
+- **Confidential Token.** A node for confidential tokens on OpenZeppelin's confidential token contracts. First a short spike: where its encrypted state can live without files, and whether its proving libraries pass n8n's scanner. Then the node.
 
 ## Horizon note
 
