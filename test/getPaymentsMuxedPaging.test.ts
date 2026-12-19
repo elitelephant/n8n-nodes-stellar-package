@@ -11,7 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import * as sdk from '@stellar/stellar-sdk/base';
 
-import { Stellar } from '../nodes/Stellar/Stellar.node';
+import { StellarV1 } from '../nodes/Stellar/v1/StellarV1.node';
 import { TESTNET } from './helpers/scriptedHorizon';
 
 type Op = Record<string, unknown>;
@@ -107,7 +107,7 @@ async function getPayments(
 		continueOnFail: () => false,
 		helpers: { httpRequest: http },
 	};
-	const out = await new Stellar().execute.call(ctx as never);
+	const out = await new StellarV1().execute.call(ctx as never);
 	return out[0]!.map((item) => item.json as Record<string, unknown>);
 }
 

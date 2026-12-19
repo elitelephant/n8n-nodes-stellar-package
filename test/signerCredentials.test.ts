@@ -21,7 +21,7 @@ import type {
 } from 'n8n-workflow';
 import { displayParameter, getNodeParameters } from 'n8n-workflow';
 
-import { StellarSigner } from '../nodes/StellarSigner/StellarSigner.node';
+import { StellarSignerV1 } from '../nodes/StellarSigner/v1/StellarSignerV1.node';
 import perOperation from './fixtures/signerCredentialsPerOperation.json';
 import { TESTNET, scriptedHorizon } from './helpers/scriptedHorizon';
 import { signerContext, unsignedPayment, walletCredential } from './helpers/signerContext';
@@ -32,7 +32,7 @@ const NODE = { typeVersion: 1 };
 const expectedFor = (operation: Operation): string[] => [...perOperation.operations[operation]].sort();
 
 function description(): INodeTypeDescription {
-	return new StellarSigner().description;
+	return new StellarSignerV1().description;
 }
 
 /** Parameters as n8n resolves them before the editor, Publish or a run reads them. */
@@ -266,7 +266,7 @@ describe('Signer runs with the one credential its operation uses', () => {
 			getCredentials,
 		};
 
-		const out = await new StellarSigner().execute.call(ctx as never);
+		const out = await new StellarSignerV1().execute.call(ctx as never);
 
 		expect(typeof (out[0]![0]!.json as { signedXdr?: unknown }).signedXdr).toBe('string');
 		expect(http.posts().length).toBe(0);
@@ -298,7 +298,7 @@ describe('Signer runs with the one credential its operation uses', () => {
 				getCredentials,
 			};
 
-			const out = await new StellarSigner().execute.call(ctx as never);
+			const out = await new StellarSignerV1().execute.call(ctx as never);
 
 			const json = out[0]![0]!.json as { signedXdr?: unknown; hash?: unknown };
 			expect(typeof json.signedXdr).toBe('string');
@@ -334,7 +334,7 @@ describe('Signer runs with the one credential its operation uses', () => {
 			getCredentials,
 		};
 
-		const out = await new StellarSigner().execute.call(ctx as never);
+		const out = await new StellarSignerV1().execute.call(ctx as never);
 
 		expect(JSON.stringify(out[0]![0]!.json)).toContain(hash);
 		expect(http.posts().length).toBe(1);
@@ -360,7 +360,7 @@ describe('Signer runs with the one credential its operation uses', () => {
 			getCredentials,
 		};
 
-		await expect(new StellarSigner().execute.call(ctx as never)).rejects.toThrow(/Stellar API credential/);
+		await expect(new StellarSignerV1().execute.call(ctx as never)).rejects.toThrow(/Stellar API credential/);
 		expect(http.log.length).toBe(0);
 		expect(requestsFor(getCredentials, 'stellarWalletApi')).toBe(0);
 	});

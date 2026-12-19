@@ -12,7 +12,7 @@
 import { describe, expect, it } from "vitest";
 import * as sdk from "@stellar/stellar-sdk/base";
 
-import { StellarSigner } from "../nodes/StellarSigner/StellarSigner.node";
+import { StellarSignerV1 } from "../nodes/StellarSigner/v1/StellarSignerV1.node";
 import { TESTNET, scriptedHorizon } from "./helpers/scriptedHorizon";
 import { signerContext, walletCredential } from "./helpers/signerContext";
 
@@ -70,7 +70,7 @@ async function runBatch() {
           },
   };
 
-  const out = await new StellarSigner().execute.call(ctx as never);
+  const out = await new StellarSignerV1().execute.call(ctx as never);
   const items = out[0]!.map((item) => item.json as Record<string, unknown>);
   return { items, posts: http.posts().length, secret: source.secret() };
 }

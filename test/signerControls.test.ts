@@ -18,7 +18,7 @@ import {
 	publicKeyFromSecretSeed,
 } from '../nodes/StellarSigner/signWithinPolicy';
 import { MIN_TIME_SLACK_SECONDS } from '../transport/minTimeSlack';
-import { StellarSigner } from '../nodes/StellarSigner/StellarSigner.node';
+import { StellarSignerV1 } from '../nodes/StellarSigner/v1/StellarSignerV1.node';
 import { buildPayment } from '../transport/buildPayment';
 import { HorizonTransport } from '../transport/horizonTransport';
 import * as bundled from '../dist/bundled/stellar-base.js';
@@ -154,7 +154,7 @@ describe('Sign order spy (SEP-29 before secret/sign)', () => {
 			httpRequest: timedHttp as never,
 		});
 
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		await expect(node.execute.call(ctx as never)).rejects.toSatisfy((err: unknown) => {
 			const message = err instanceof Error ? err.message : String(err);
 			expect(message).toMatch(/memo_required|SEP-29|requires a memo/i);
@@ -241,7 +241,7 @@ describe('multi-item SEP-29 fail does not burn item1 budget', () => {
 			httpRequest: httpRequest as never,
 		});
 
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		const out = await node.execute.call(ctx as never);
 		const rows = out[0];
 		expect(rows).toHaveLength(2);
@@ -467,7 +467,7 @@ describe('dry walletPublicKey before Keypair.fromSecret', () => {
 			httpRequest,
 		});
 
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		await expect(node.execute.call(ctx as never)).rejects.toSatisfy((err: unknown) => {
 			const message = err instanceof Error ? err.message : String(err);
 			expect(message).toMatch(/source is not the wallet/i);
@@ -514,7 +514,7 @@ describe('submit fail still returns signedXdr', () => {
 			httpRequest,
 		});
 
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		const out = await node.execute.call(ctx as never);
 		const json = out[0][0].json as Record<string, unknown>;
 		const details = json.details as Record<string, unknown> | undefined;
@@ -560,7 +560,7 @@ describe('submit fail still returns signedXdr', () => {
 			httpRequest,
 		});
 
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		let caught: unknown;
 		try {
 			await node.execute.call(ctx as never);

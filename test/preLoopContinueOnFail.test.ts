@@ -13,8 +13,8 @@
 import * as sdk from '@stellar/stellar-sdk/base';
 import { describe, expect, it } from 'vitest';
 
-import { Stellar } from '../nodes/Stellar/Stellar.node';
-import { StellarSigner } from '../nodes/StellarSigner/StellarSigner.node';
+import { StellarV1 } from '../nodes/Stellar/v1/StellarV1.node';
+import { StellarSignerV1 } from '../nodes/StellarSigner/v1/StellarSignerV1.node';
 import { TESTNET, PUBLIC, scriptedHorizon } from './helpers/scriptedHorizon';
 import { unsignedPayment, walletCredential } from './helpers/signerContext';
 
@@ -84,7 +84,7 @@ describe('Stellar node: failure before the loop under Continue On Fail', () => {
 				account: acct,
 				operation,
 			});
-			const out = await new Stellar().execute.call(ctx as never);
+			const out = await new StellarV1().execute.call(ctx as never);
 			const items = expectErrorItems(out as Item[][], 3, 'wrong passphrase');
 			const details = items[0].json.details as { kind?: string };
 			expect(details.kind).toBe('network_mismatch');
@@ -95,7 +95,7 @@ describe('Stellar node: failure before the loop under Continue On Fail', () => {
 		const acct = account();
 		const http = scriptedHorizon({ passphrase: TESTNET, unreachable: true });
 		const ctx = stellarCtx({ http, items: 2, account: acct });
-		const out = await new Stellar().execute.call(ctx as never);
+		const out = await new StellarV1().execute.call(ctx as never);
 		const items = expectErrorItems(out as Item[][], 2, 'unreachable');
 		expect(typeof (items[0].json.details as { kind?: unknown }).kind).toBe('string');
 	});
@@ -109,7 +109,7 @@ describe('Stellar node: failure before the loop under Continue On Fail', () => {
 			items: 2,
 			account: account(),
 		});
-		const out = await new Stellar().execute.call(ctx as never);
+		const out = await new StellarV1().execute.call(ctx as never);
 		const items = expectErrorItems(out as Item[][], 2, 'missing credential');
 		expect(String(items[0].json.error)).toContain(MISSING('stellarApi'));
 	});
@@ -123,7 +123,7 @@ describe('Stellar node: failure before the loop under Continue On Fail', () => {
 			account: acct,
 			typeVersion: 1,
 		});
-		const out = await new Stellar().execute.call(ctx as never);
+		const out = await new StellarV1().execute.call(ctx as never);
 		expectErrorItems(out as Item[][], 2, 'typeVersion 1');
 	});
 
@@ -138,7 +138,7 @@ describe('Stellar node: failure before the loop under Continue On Fail', () => {
 				return 'getAccount';
 			},
 		});
-		const out = (await new Stellar().execute.call(ctx as never)) as Item[][];
+		const out = (await new StellarV1().execute.call(ctx as never)) as Item[][];
 		const items = out[0];
 		expect(items.length).toBe(2);
 		expect(items[0].json.error).toBeUndefined();
@@ -157,7 +157,7 @@ describe('Stellar node: failure before the loop under Continue On Fail', () => {
 			items: 0,
 			account: account(),
 		});
-		const out = await new Stellar().execute.call(ctx as never);
+		const out = await new StellarV1().execute.call(ctx as never);
 		expect(out).toEqual([[]]);
 	});
 
@@ -171,7 +171,7 @@ describe('Stellar node: failure before the loop under Continue On Fail', () => {
 				account: acct,
 				continueOnFail: false,
 			});
-			await expect(new Stellar().execute.call(ctx as never)).rejects.toMatchObject({
+			await expect(new StellarV1().execute.call(ctx as never)).rejects.toMatchObject({
 				message: expect.stringContaining('network'),
 			});
 		});
@@ -186,7 +186,7 @@ describe('Stellar node: failure before the loop under Continue On Fail', () => {
 				operation: 'checkPaid',
 				continueOnFail: false,
 			});
-			await expect(new Stellar().execute.call(ctx as never)).rejects.toMatchObject({
+			await expect(new StellarV1().execute.call(ctx as never)).rejects.toMatchObject({
 				message: expect.stringContaining('network'),
 			});
 		});
@@ -201,7 +201,7 @@ describe('Stellar node: failure before the loop under Continue On Fail', () => {
 				account: account(),
 				continueOnFail: false,
 			});
-			await expect(new Stellar().execute.call(ctx as never)).rejects.toThrow(MISSING('stellarApi'));
+			await expect(new StellarV1().execute.call(ctx as never)).rejects.toThrow(MISSING('stellarApi'));
 		});
 	});
 });
@@ -246,7 +246,7 @@ describe('Signer: failure before the loop under Continue On Fail', () => {
 	for (const operation of ['sign', 'signAndSubmit', 'submit']) {
 		it(`a missing or deleted credential gives one refused error item per input item (${operation})`, async () => {
 			const ctx = signerCtx({ operation, continueOnFail: true, credentials: noCredentials });
-			const out = await new StellarSigner().execute.call(ctx as never);
+			const out = await new StellarSignerV1().execute.call(ctx as never);
 			const items = expectErrorItems(out as Item[][], 2, operation);
 			const details = items[0].json.details as { refused?: boolean; asTool?: boolean };
 			expect(details.refused).toBe(true);
@@ -261,7 +261,7 @@ describe('Signer: failure before the loop under Continue On Fail', () => {
 					throw new Error('Credential with ID "abc123" does not exist for type "stellarWalletApi".');
 				},
 			});
-			const out = await new StellarSigner().execute.call(ctx as never);
+			const out = await new StellarSignerV1().execute.call(ctx as never);
 			expectErrorItems(out as Item[][], 2, `deleted ${operation}`);
 		});
 	}
@@ -273,7 +273,7 @@ describe('Signer: failure before the loop under Continue On Fail', () => {
 				continueOnFail: true,
 				credentials: noCredentials,
 			});
-			const out = await new StellarSigner().execute.call(ctx as never);
+			const out = await new StellarSignerV1().execute.call(ctx as never);
 			const items = expectErrorItems(out as Item[][], 2, `operation ${value}`);
 			expect(String(items[0].json.error)).toContain('Select Operation');
 		});
@@ -292,7 +292,7 @@ describe('Signer: failure before the loop under Continue On Fail', () => {
 				throw new Error(MISSING(name));
 			},
 		});
-		const out = await new StellarSigner().execute.call(ctx as never);
+		const out = await new StellarSignerV1().execute.call(ctx as never);
 		expectErrorItems(out as Item[][], 2, 'submit without API credential');
 		expect(asked).toEqual(['stellarApi']);
 		expect(JSON.stringify(out)).not.toContain(source.secret());
@@ -311,7 +311,7 @@ describe('Signer: failure before the loop under Continue On Fail', () => {
 				throw new Error(leaky);
 			},
 		});
-		const out = await new StellarSigner().execute.call(ctx as never);
+		const out = await new StellarSignerV1().execute.call(ctx as never);
 		const items = expectErrorItems(out as Item[][], 2, 'after wallet load');
 		expect(JSON.stringify(out)).not.toContain(source.secret());
 		expect((items[0].json.details as { refused?: boolean }).refused).toBe(true);
@@ -343,7 +343,7 @@ describe('Signer: failure before the loop under Continue On Fail', () => {
 				return undefined;
 			},
 		});
-		const out = (await new StellarSigner().execute.call(ctx as never)) as Item[][];
+		const out = (await new StellarSignerV1().execute.call(ctx as never)) as Item[][];
 		const items = out[0];
 		expect(items.length).toBe(2);
 		expect(items[0].pairedItem).toEqual({ item: 0 });
@@ -362,7 +362,7 @@ describe('Signer: failure before the loop under Continue On Fail', () => {
 			items: 0,
 			credentials: noCredentials,
 		});
-		const out = await new StellarSigner().execute.call(ctx as never);
+		const out = await new StellarSignerV1().execute.call(ctx as never);
 		expect(out).toEqual([[]]);
 	});
 
@@ -370,7 +370,7 @@ describe('Signer: failure before the loop under Continue On Fail', () => {
 		for (const operation of ['sign', 'signAndSubmit', 'submit']) {
 			it(`missing credential (${operation})`, async () => {
 				const ctx = signerCtx({ operation, continueOnFail: false, credentials: noCredentials });
-				const err = await new StellarSigner()
+				const err = await new StellarSignerV1()
 					.execute.call(ctx as never)
 					.then(
 						() => undefined,
@@ -384,7 +384,7 @@ describe('Signer: failure before the loop under Continue On Fail', () => {
 
 		it('Operation guard', async () => {
 			const ctx = signerCtx({ operation: 'foo', continueOnFail: false, credentials: noCredentials });
-			await expect(new StellarSigner().execute.call(ctx as never)).rejects.toThrow(
+			await expect(new StellarSignerV1().execute.call(ctx as never)).rejects.toThrow(
 				'Select Operation Sign, Sign and Submit, or Submit.',
 			);
 		});
@@ -397,7 +397,7 @@ describe('Signer: failure before the loop under Continue On Fail', () => {
 			credentials: async () => ({ horizonUrl: HORIZON_URL, networkPassphrase: PUBLIC }),
 			http: scriptedHorizon({ passphrase: TESTNET }),
 		});
-		const out = await new StellarSigner().execute.call(ctx as never);
+		const out = await new StellarSignerV1().execute.call(ctx as never);
 		// Submit on a wrong passphrase fails per item (not before the loop)
 		expectErrorItems(out as Item[][], 2, 'control');
 	});

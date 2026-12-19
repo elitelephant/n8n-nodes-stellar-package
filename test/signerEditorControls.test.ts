@@ -13,10 +13,8 @@ import {
 	MAX_SIGNABLE_SEQUENCE,
 } from '../nodes/StellarSigner/checkPolicy';
 import { parsePolicyFields } from '../nodes/StellarSigner/policyParse';
-import {
-	StellarSigner,
-	parseSubmitToHorizonFlag,
-} from '../nodes/StellarSigner/StellarSigner.node';
+import { parseSubmitToHorizonFlag } from '../nodes/StellarSigner/execute';
+import { StellarSignerV1 } from '../nodes/StellarSigner/v1/StellarSignerV1.node';
 import { dryCheckWithinPolicy, signWithinPolicy } from '../nodes/StellarSigner/signWithinPolicy';
 import {
 	HorizonTransport,
@@ -298,7 +296,7 @@ describe('Strict Submit to Horizon parse', () => {
 			httpRequest,
 			parameters: { submit: undefined },
 		});
-		const out = await new StellarSigner().execute.call(ctx as never);
+		const out = await new StellarSignerV1().execute.call(ctx as never);
 		const json = out[0][0].json as Record<string, unknown>;
 		expect(json.signedXdr).toBeTruthy();
 		expect(json.submitted).toBe(false);
@@ -316,7 +314,7 @@ describe('Strict Submit to Horizon parse', () => {
 			httpRequest,
 			submit: 'false',
 		});
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		const out = await node.execute.call(ctx as never);
 		const json = out[0][0].json as Record<string, unknown>;
 		expect(json.signedXdr).toBeTruthy();
@@ -330,7 +328,7 @@ describe('Strict Submit to Horizon parse', () => {
 
 describe('Operation not 1:1 with credentials (signAndSubmit keeps Operation visible)', () => {
 	it('Operation has Sign, Sign and Submit, Submit with distinct Agent actions', () => {
-		const desc = new StellarSigner().description;
+		const desc = new StellarSignerV1().description;
 		const resource = desc.properties.find((p) => p.name === 'resource');
 		expect(resource).toBeDefined();
 		const op = desc.properties.find((p) => p.name === 'operation');
@@ -374,7 +372,7 @@ describe('Operation not 1:1 with credentials (signAndSubmit keeps Operation visi
 
 describe('Manual default tool text names what each operation does', () => {
 	it('the node description names all three operations and says which one pays', () => {
-		const text = String(new StellarSigner().description.description);
+		const text = String(new StellarSignerV1().description.description);
 		expect(text).toMatch(/\bSign\b/);
 		expect(text).toMatch(/Sign and Submit/);
 		expect(text).toMatch(/\bSubmit\b[^]*already signed/i);
@@ -437,7 +435,7 @@ describe('Unsettled / stop / gap submit behaviour', () => {
 			submit: true,
 			continueOnFail: true,
 		});
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		const out = await node.execute.call(ctx as never);
 		const json = out[0][0].json as Record<string, unknown>;
 		const details = (json.details ?? {}) as Record<string, unknown>;
@@ -470,7 +468,7 @@ describe('Unsettled / stop / gap submit behaviour', () => {
 			submit: true,
 			continueOnFail: false,
 		});
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		await expect(node.execute.call(ctx as never)).rejects.toThrow(
 			new RegExp(`already submitted.*${first.hash}|${first.hash}.*already submitted`, 'i'),
 		);
@@ -519,7 +517,7 @@ describe('Unsettled / stop / gap submit behaviour', () => {
 			submit: true,
 			continueOnFail: true,
 		});
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		const out = await node.execute.call(ctx as never);
 		const rows = out[0].map((r) => r.json as Record<string, unknown>);
 		expect(rows[0].submitted).toBe(true);
@@ -561,7 +559,7 @@ describe('Unsettled / stop / gap submit behaviour', () => {
 			submit: true,
 			continueOnFail: true,
 		});
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		const out = await node.execute.call(ctx as never);
 		const json = out[0][0].json as Record<string, unknown>;
 		expect(String(json.error)).toMatch(/op_underfunded/);
@@ -619,7 +617,7 @@ describe('Low pack: refused on bad XDR; double-sign refuse', () => {
 			items: [{ xdr: '%%%%' }],
 			continueOnFail: true,
 		});
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		const out = await node.execute.call(ctx as never);
 		const row = out[0][0]!.json as Record<string, unknown>;
 		expect(row.error).toMatch(/could not be decoded/i);

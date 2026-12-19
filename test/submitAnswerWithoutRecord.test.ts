@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 import { HorizonTransport } from '../transport/horizonTransport';
 import { FINAL_SUBMIT_KINDS, UNCERTAIN_SUBMIT_KINDS } from '../transport/types';
-import { StellarSigner } from '../nodes/StellarSigner/StellarSigner.node';
+import { StellarSignerV1 } from '../nodes/StellarSigner/v1/StellarSignerV1.node';
 import {
 	HORIZON,
 	PASSPHRASE,
@@ -279,7 +279,7 @@ async function runSigner(
 		continueOnFail,
 		parameters: path === 'signWithSubmit' ? { submit: true } : {},
 	});
-	const outcome = await withFastSleep(() => new StellarSigner().execute.call(ctx as never)).then(
+	const outcome = await withFastSleep(() => new StellarSignerV1().execute.call(ctx as never)).then(
 		(items) => ({ items, error: undefined as unknown }),
 		(error: unknown) => ({ items: undefined, error }),
 	);

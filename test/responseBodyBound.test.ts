@@ -16,7 +16,7 @@ import {
 	throwHorizonNodeApiError,
 	throwSignedSubmitNodeApiError,
 } from '../nodes/helpers/nodeApiError';
-import { StellarSigner } from '../nodes/StellarSigner/StellarSigner.node';
+import { StellarSignerV1 } from '../nodes/StellarSigner/v1/StellarSignerV1.node';
 import {
 	signedPayment,
 	submitScenario,
@@ -192,7 +192,7 @@ async function runSigner(
 		continueOnFail,
 		parameters: path === 'signWithSubmit' ? { submit: true } : {},
 	});
-	const outcome = await withFastSleep(() => new StellarSigner().execute.call(ctx as never)).then(
+	const outcome = await withFastSleep(() => new StellarSignerV1().execute.call(ctx as never)).then(
 		(items) => ({ items, error: undefined as unknown }),
 		(error: unknown) => ({ items: undefined, error: error as Record<string, unknown> }),
 	);

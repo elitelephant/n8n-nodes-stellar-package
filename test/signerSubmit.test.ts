@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { fakeHorizonHttp } from './helpers/fakeHorizon';
 import { isContinueFailErrorShape } from '../nodes/helpers/continueFailError';
-import { StellarSigner } from '../nodes/StellarSigner/StellarSigner.node';
+import { StellarSignerV1 } from '../nodes/StellarSigner/v1/StellarSignerV1.node';
 import * as sdk from '@stellar/stellar-sdk/base';
 
 const PASSPHRASE = sdk.Networks.TESTNET;
@@ -79,7 +79,7 @@ describe('Signer Submit (fake Horizon)', () => {
 			},
 		});
 		const ctx = createSubmitCtx({ xdr: built.xdr, httpRequest });
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		const out = await node.execute.call(ctx as never);
 		const json = out[0][0].json as Record<string, unknown>;
 		expect(json).toMatchObject({ settled: true });
@@ -94,7 +94,7 @@ describe('Signer Submit (fake Horizon)', () => {
 			passphrase: sdk.Networks.PUBLIC,
 		});
 		const ctx = createSubmitCtx({ xdr: built.xdr, httpRequest });
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		await expect(node.execute.call(ctx as never)).rejects.toSatisfy((err: unknown) => {
 			const message = err instanceof Error ? err.message : String(err);
 			expect(message).toMatch(/network/i);
@@ -123,7 +123,7 @@ describe('Signer Submit (fake Horizon)', () => {
 			httpRequest,
 			continueOnFail: true,
 		});
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		const out = await node.execute.call(ctx as never);
 		const json = out[0][0].json as Record<string, unknown>;
 		expect(isContinueFailErrorShape(json)).toBe(true);
@@ -150,7 +150,7 @@ describe('Signer Submit (fake Horizon)', () => {
 			},
 		});
 		const ctx = createSubmitCtx({ xdr: built.xdr, httpRequest, continueOnFail: true });
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		const out = await node.execute.call(ctx as never);
 		const json = out[0][0].json as Record<string, unknown>;
 		expect(isContinueFailErrorShape(json)).toBe(true);
@@ -177,7 +177,7 @@ describe('Signer Submit (fake Horizon)', () => {
 				httpRequest,
 				continueOnFail: true,
 			});
-			const node = new StellarSigner();
+			const node = new StellarSignerV1();
 			const out = await node.execute.call(ctx as never);
 			const json = out[0][0].json as Record<string, unknown>;
 			expect(isContinueFailErrorShape(json)).toBe(true);

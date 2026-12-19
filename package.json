@@ -1,6 +1,6 @@
 {
   "name": "@elitelephant/n8n-nodes-stellar",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "description": "Stellar nodes for n8n: Horizon via n8n httpRequest; bundled SDK /base for unsigned payment build, XDR decode/hash, and Signer within-policy sign (+ optional submit)",
   "keywords": [
     "n8n-community-node-package",
@@ -69,7 +69,7 @@
   },
   "devDependencies": {
     "@n8n/node-cli": "^1.4.2",
-    "@n8n/scan-community-package": "1.5.0",
+    "@n8n/scan-community-package": "1.7.2",
     "@stellar/stellar-sdk": "17.5.0",
     "@types/node": "^24.0.0",
     "esbuild": "0.28.2",

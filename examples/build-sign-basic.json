@@ -21,7 +21,7 @@
 			"id": "stellar-build-1",
 			"name": "Build Payment",
 			"type": "@elitelephant/n8n-nodes-stellar.stellar",
-			"typeVersion": 2,
+			"typeVersion": 3,
 			"position": [260, 0],
 			"credentials": {
 				"stellarApi": {
@@ -34,12 +34,12 @@
 			"parameters": {
 				"operation": "sign",
 				"transactionXdr": "={{ $json.transactionXdr }}",
-				"submit": false
+				"options": {}
 			},
 			"id": "stellar-sign-1",
 			"name": "Sign (no submit)",
 			"type": "@elitelephant/n8n-nodes-stellar.stellarSigner",
-			"typeVersion": 1,
+			"typeVersion": 2,
 			"position": [520, 0],
 			"credentials": {
 				"stellarWalletApi": {

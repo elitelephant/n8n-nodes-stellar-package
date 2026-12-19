@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import * as sdk from '@stellar/stellar-sdk/base';
 
-import { StellarSigner } from '../nodes/StellarSigner/StellarSigner.node';
+import { StellarSignerV1 } from '../nodes/StellarSigner/v1/StellarSignerV1.node';
 import { extractMemoCheckFromXdr, hashesFromXdr } from '../transport/horizonTransport';
 import contracts from './fixtures/contractEnvelopes.json' with { type: 'json' };
 import { fakeHorizonHttp } from './helpers/fakeHorizon';
@@ -55,7 +55,7 @@ describe('wallet Network Passphrase with stray whitespace', () => {
 				httpRequest: fakeHorizonHttp({ passphrase: TESTNET_PASSPHRASE, accountId: destination }),
 			},
 		};
-		const out = await new StellarSigner().execute.call(ctx as never);
+		const out = await new StellarSignerV1().execute.call(ctx as never);
 		return { hash: String(out[0]![0]!.json.hash), expected: hash };
 	}
 

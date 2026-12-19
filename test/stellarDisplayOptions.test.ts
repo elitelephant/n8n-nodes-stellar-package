@@ -6,10 +6,10 @@
 import { describe, expect, it } from 'vitest';
 import type { INodeProperties, INodeTypeDescription } from 'n8n-workflow';
 import { displayParameter, getNodeParameters } from 'n8n-workflow';
-import { Stellar } from '../nodes/Stellar/Stellar.node';
+import { StellarV1 } from '../nodes/Stellar/v1/StellarV1.node';
 
 function description(): INodeTypeDescription {
-	return new Stellar().description;
+	return new StellarV1().description;
 }
 
 function prop(name: string): INodeProperties {

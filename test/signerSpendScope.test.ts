@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as sdk from '@stellar/stellar-sdk/base';
 
 import { fakeHorizonHttp } from './helpers/fakeHorizon';
-import { StellarSigner } from '../nodes/StellarSigner/StellarSigner.node';
+import { StellarSignerV1 } from '../nodes/StellarSigner/v1/StellarSignerV1.node';
 import { StellarWalletApi } from '../credentials/StellarWalletApi.credentials';
 import {
 	SHARED_SPEND_IDLE_MS,
@@ -117,7 +117,7 @@ async function sign(
 			(run.finish ??= []).push(handler);
 		};
 	}
-	const out = await new StellarSigner().execute.call(ctx as never);
+	const out = await new StellarSignerV1().execute.call(ctx as never);
 	return out[0]![0]!.json as Record<string, unknown>;
 }
 

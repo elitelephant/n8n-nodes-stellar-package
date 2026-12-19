@@ -30,15 +30,39 @@ const { StellarInboundTrigger } = require(
 	join(root, 'dist/nodes/StellarInboundTrigger/StellarInboundTrigger.node.js'),
 );
 
-const stellar = new Stellar().description;
-const signer = new StellarSigner().description;
+// Stellar and Stellar Signer are versioned nodes: n8n serves one description per
+// typeVersion, so every check below runs on each version's description.
+function versionDescriptions(nodeType, label) {
+	if (!nodeType.nodeVersions) {
+		failures.push(`${label} must be a versioned node (nodeVersions missing)`);
+		return [nodeType.description];
+	}
+	// One description per version class (typeVersion 1 and 2 of Stellar share one).
+	const byVersion = new Map();
+	for (const v of Object.values(nodeType.nodeVersions)) {
+		byVersion.set(JSON.stringify(v.description.version), v);
+	}
+	const unique = [...byVersion.values()];
+	const newest = Math.max(...Object.keys(nodeType.nodeVersions).map(Number));
+	if (nodeType.currentVersion !== newest) {
+		failures.push(`${label} default version ${nodeType.currentVersion} is not the newest (${newest})`);
+	}
+	return unique.map((v) => v.description);
+}
+
+const stellarVersions = versionDescriptions(new Stellar(), 'Stellar');
+const signerVersions = versionDescriptions(new StellarSigner(), 'StellarSigner');
 const trigger = new StellarInboundTrigger().description;
 
-if (stellar.usableAsTool !== true) failures.push('Stellar.usableAsTool must be true');
-if (signer.usableAsTool !== true) failures.push('StellarSigner.usableAsTool must be true');
+for (const d of stellarVersions) {
+	if (d.usableAsTool !== true) failures.push(`Stellar v${d.version}: usableAsTool must be true`);
+}
+for (const d of signerVersions) {
+	if (d.usableAsTool !== true) failures.push(`StellarSigner v${d.version}: usableAsTool must be true`);
+}
 if (trigger.usableAsTool === true) failures.push('Stellar Trigger (StellarInboundTrigger) must not set usableAsTool true');
 
-{
+for (const signer of signerVersions) {
 	const opProp = signer.properties?.find((p) => p.name === 'operation');
 	const decoy = opProp?.options?.find((o) => o && o.value === '_editorDecoy');
 	const signAndSubmit = opProp?.options?.find((o) => o && o.value === 'signAndSubmit');
@@ -219,6 +243,10 @@ console.log(
 			name: pkg.name,
 			version: pkg.version,
 			usableAsTool: { stellar: true, signer: true, trigger: false },
+			versions: {
+				stellar: stellarVersions.map((d) => d.version),
+				signer: signerVersions.map((d) => d.version),
+			},
 			policy: { refuse: PRODUCT_REFUSE_SCOPE },
 			submitKinds: ALL_SUBMIT_OUTCOME_KINDS.length,
 			maxSignWindowSeconds: MAX_SIGN_TIME_WINDOW_SECONDS,

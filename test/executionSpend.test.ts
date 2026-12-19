@@ -13,7 +13,7 @@ import {
 	saveExecutionSpend,
 	walletCredentialSpendScopeKey,
 } from '../nodes/StellarSigner/executionSpend';
-import { StellarSigner } from '../nodes/StellarSigner/StellarSigner.node';
+import { StellarSignerV1 } from '../nodes/StellarSigner/v1/StellarSignerV1.node';
 import * as sdk from '@stellar/stellar-sdk/base';
 
 const PASSPHRASE = sdk.Networks.TESTNET;
@@ -152,7 +152,7 @@ describe('execution-scoped Maximum Amounts across Sign executes', () => {
 		const flowContext: Record<string, unknown> = {};
 		const httpRequest = fakeHorizonHttp({ passphrase: PASSPHRASE, accountId: dest });
 		const wallet = walletFor(source, dest, '1');
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 
 		const out1 = await node.execute.call(
 			createSignCtx({
@@ -194,7 +194,7 @@ describe('execution-scoped Maximum Amounts across Sign executes', () => {
 		const flowContext: Record<string, unknown> = {};
 		const httpRequest = fakeHorizonHttp({ passphrase: PASSPHRASE, accountId: dest });
 		const wallet = walletFor(source, dest, '1');
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 
 		const out1 = await node.execute.call(
 			createSignCtx({
@@ -236,7 +236,7 @@ describe('execution-scoped Maximum Amounts across Sign executes', () => {
 		const second = buildPayment({ source, destination: dest, amount: '0.6', sequence: '32' });
 		const httpRequest = fakeHorizonHttp({ passphrase: PASSPHRASE, accountId: dest });
 		const wallet = walletFor(source, dest, '1');
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 
 		const out1 = await node.execute.call(
 			createSignCtx({
@@ -268,7 +268,7 @@ describe('execution-scoped Maximum Amounts across Sign executes', () => {
 		const flowContext: Record<string, unknown> = {};
 		const httpRequest = fakeHorizonHttp({ passphrase: PASSPHRASE, accountId: dest });
 		const wallet = walletFor(source, dest, '1');
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 
 		const out1 = await node.execute.call(
 			createSignCtx({
@@ -308,7 +308,7 @@ describe('execution-scoped Maximum Amounts across Sign executes', () => {
 		const flowContext: Record<string, unknown> = {};
 		const httpRequest = fakeHorizonHttp({ passphrase: PASSPHRASE, accountId: dest });
 		const wallet = walletFor(source, dest, '1');
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 
 		const outA = await node.execute.call(
 			createSignCtx({
@@ -344,7 +344,7 @@ describe('execution-scoped Maximum Amounts across Sign executes', () => {
 		const b = buildPayment({ source, destination: dest, amount: '0.6', sequence: '62' });
 		const flowContext: Record<string, unknown> = {};
 		const wallet = walletFor(source, dest, '1');
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 
 		let releaseSep!: () => void;
 		const sepGate = new Promise<void>((resolve) => {
@@ -420,7 +420,7 @@ describe('execution-scoped Maximum Amounts across Sign executes', () => {
 			accountId: dest,
 			accountStatus: 404,
 		});
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		const out = await node.execute.call(
 			createSignCtx({
 				wallet: walletFor(source, dest, '10'),

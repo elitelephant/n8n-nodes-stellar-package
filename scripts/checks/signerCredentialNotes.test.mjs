@@ -3,11 +3,11 @@
  * from 0.0.4 which credential each Signer operation uses, and what to check
  * after pasting or importing a workflow into another n8n; COMPLIANCE.md no
  * longer tells the reader to expect a scanner error for the Signer; the
- * Signer source no longer switches the scanner's credential rule off.
+ * package sources (every Signer version included) switch no lint rule off.
  * Reads files, so it lives here and not in test/.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { packagePath, packedFiles } from '../lib/packageFiles.mjs';
@@ -56,7 +56,16 @@ test('COMPLIANCE.md does not tell the reader to expect a Signer scanner error', 
 	}
 });
 
-test('the Signer source does not switch the scanner credential rule off', () => {
-	const source = read('nodes/StellarSigner/StellarSigner.node.ts');
-	assert.doesNotMatch(source, /eslint-disable[^\n]*single-credential-per-node/);
+test('no source file of the package switches a lint rule off', () => {
+	// Every TypeScript file under nodes/ and credentials/ (each Signer version included).
+	const files = ['nodes', 'credentials'].flatMap((dir) =>
+		readdirSync(packagePath(dir), { recursive: true })
+			.map(String)
+			.filter((rel) => rel.endsWith('.ts'))
+			.map((rel) => `${dir}/${rel}`),
+	);
+	assert.ok(files.includes('nodes/StellarSigner/v2/StellarSignerV2.node.ts'), 'Signer v2 source not found');
+	for (const rel of files) {
+		assert.doesNotMatch(read(rel), /eslint-disable/, `${rel} switches a lint rule off`);
+	}
 });

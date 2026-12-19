@@ -18,7 +18,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as sdk from '@stellar/stellar-sdk/base';
 
-import { StellarSigner } from '../nodes/StellarSigner/StellarSigner.node';
+import { StellarSignerV1 } from '../nodes/StellarSigner/v1/StellarSignerV1.node';
 import { HorizonTransport } from '../transport/horizonTransport';
 import { HorizonTransportError } from '../transport/types';
 import { PUBLIC, TESTNET, scriptedHorizon } from './helpers/scriptedHorizon';
@@ -64,7 +64,7 @@ async function submitThrough(apiPassphrase: string, xdr: string, submits: Array<
 			throw new Error(`Node does not have any credentials set for "${name}"`);
 		}),
 	};
-	const out = await new StellarSigner().execute.call(ctx as never);
+	const out = await new StellarSignerV1().execute.call(ctx as never);
 	return { json: out[0]![0]!.json as Record<string, unknown>, http };
 }
 
@@ -177,7 +177,7 @@ describe('Sign never reads the Stellar API credential', () => {
 				...signerContext({ operation, wallet, items: [{ xdr: built.xdr }], httpRequest: http, parameters }),
 				getCredentials,
 			};
-			const out = await new StellarSigner().execute.call(ctx as never);
+			const out = await new StellarSignerV1().execute.call(ctx as never);
 			const json = out[0]![0]!.json as Record<string, unknown>;
 			expect(typeof json.signedXdr).toBe('string');
 			expect(json.networkPassphrase).toBe(TESTNET);

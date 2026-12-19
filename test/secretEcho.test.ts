@@ -9,8 +9,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as sdk from '@stellar/stellar-sdk/base';
 
-import { Stellar } from '../nodes/Stellar/Stellar.node';
-import { StellarSigner } from '../nodes/StellarSigner/StellarSigner.node';
+import { StellarV1 } from '../nodes/Stellar/v1/StellarV1.node';
+import { StellarSignerV1 } from '../nodes/StellarSigner/v1/StellarSignerV1.node';
 import { StellarInboundTrigger } from '../nodes/StellarInboundTrigger/StellarInboundTrigger.node';
 import { testStellarWalletCredential } from '../credentials/horizonCredentialTest';
 
@@ -242,7 +242,7 @@ describe('Stellar node fields: a typed value is never repeated', () => {
 				const canary = newCanary();
 				const http = fakeHorizon();
 				const ctx = stellarContext({ parameters: field.parameters(canary), http, continueOnFail });
-				const result = await settle(() => new Stellar().execute.call(ctx as never));
+				const result = await settle(() => new StellarV1().execute.call(ctx as never));
 				expect(holdsCanary(outputDump(result), canary)).toBe(false);
 				expect(holdsCanary(requestsDump(http), canary)).toBe(false);
 			});
@@ -282,7 +282,7 @@ describe('Stellar node fields: a plain typed value is never repeated either', ()
 				const typed = String(Object.values(params).find((v) => v === PLAIN_MARKER) ?? params.amount);
 				const http = fakeHorizon();
 				const ctx = stellarContext({ parameters: params, http, continueOnFail });
-				const result = await settle(() => new Stellar().execute.call(ctx as never));
+				const result = await settle(() => new StellarV1().execute.call(ctx as never));
 				expect(result.error !== undefined || result.items !== undefined).toBe(true);
 				const dump = outputDump(result);
 				expect(dump).not.toContain(typed);
@@ -442,7 +442,7 @@ describe('Stellar Signer fields: a plain typed value is never repeated either', 
 			it(`${name} (Continue On Fail ${continueOnFail ? 'on' : 'off'})`, async () => {
 				const http = fakeHorizon();
 				const result = await settle(() =>
-					new StellarSigner().execute.call(make(continueOnFail, http) as never),
+					new StellarSignerV1().execute.call(make(continueOnFail, http) as never),
 				);
 				expect(result.error !== undefined || result.items !== undefined).toBe(true);
 				expect(outputDump(result).toLowerCase()).not.toContain(typed.toLowerCase());
@@ -458,7 +458,7 @@ describe('Stellar Signer fields: a typed value is never repeated', () => {
 				const canary = newCanary();
 				const http = fakeHorizon();
 				const ctx = field.run(canary, continueOnFail, http);
-				const result = await settle(() => new StellarSigner().execute.call(ctx as never));
+				const result = await settle(() => new StellarSignerV1().execute.call(ctx as never));
 				expect(holdsCanary(outputDump(result), canary)).toBe(false);
 				expect(holdsCanary(requestsDump(http), canary)).toBe(false);
 			});
@@ -503,7 +503,7 @@ const NETWORK_ENTRIES: NetworkEntry[] = [
 	{
 		name: 'Stellar Get Account',
 		run: (horizonUrl, http, continueOnFail) =>
-			new Stellar().execute.call(
+			new StellarV1().execute.call(
 				stellarContext({
 					parameters: { operation: 'getAccount', accountId: G_DEST },
 					http,
@@ -515,7 +515,7 @@ const NETWORK_ENTRIES: NetworkEntry[] = [
 	...(['sign', 'signAndSubmit'] as const).map((operation) => ({
 		name: `Signer ${operation === 'sign' ? 'Sign' : 'Sign and Submit'}`,
 		run: (horizonUrl: string, http: Recorder, continueOnFail: boolean) =>
-			new StellarSigner().execute.call(
+			new StellarSignerV1().execute.call(
 				signerCtx({
 					parameters: { operation, transactionXdr: unsignedPayment(G_SOURCE).xdr, submit: false },
 					http,
@@ -527,7 +527,7 @@ const NETWORK_ENTRIES: NetworkEntry[] = [
 	{
 		name: 'Signer Submit',
 		run: (horizonUrl, http, continueOnFail) =>
-			new StellarSigner().execute.call(
+			new StellarSignerV1().execute.call(
 				signerCtx({
 					parameters: {
 						operation: 'submit',
@@ -577,7 +577,7 @@ describe('Horizon URL host that is a secret seed: network failures never repeat 
 		const host = `${canary.toLowerCase()}.example`;
 		const http = failingHttp(NETWORK_FAULTS[0]!, host);
 		const result = await settle(() =>
-			new Stellar().execute.call(
+			new StellarV1().execute.call(
 				stellarContext({
 					parameters: { operation: 'getAccount', accountId: G_DEST },
 					http,
@@ -619,7 +619,7 @@ describe('values already refused without repeating them stay that way', () => {
 				continueOnFail,
 				networkPassphrase: ` ${canary} `,
 			});
-			const result = await settle(() => new Stellar().execute.call(ctx as never));
+			const result = await settle(() => new StellarV1().execute.call(ctx as never));
 			expect(result.error !== undefined || result.items !== undefined).toBe(true);
 			expect(holdsCanary(outputDump(result), canary)).toBe(false);
 			expect(holdsCanary(requestsDump(http), canary)).toBe(false);
@@ -634,7 +634,7 @@ describe('values already refused without repeating them stay that way', () => {
 				continueOnFail,
 				wallet: walletFor(G_SOURCE, { networkPassphrase: `${canary} ` }),
 			});
-			const result = await settle(() => new StellarSigner().execute.call(ctx as never));
+			const result = await settle(() => new StellarSignerV1().execute.call(ctx as never));
 			expect(holdsCanary(outputDump(result), canary)).toBe(false);
 			const submitCtx = signerCtx({
 				parameters: {
@@ -646,7 +646,7 @@ describe('values already refused without repeating them stay that way', () => {
 				continueOnFail,
 				api: { horizonUrl: HORIZON, networkPassphrase: canary },
 			});
-			const submitted = await settle(() => new StellarSigner().execute.call(submitCtx as never));
+			const submitted = await settle(() => new StellarSignerV1().execute.call(submitCtx as never));
 			expect(holdsCanary(outputDump(submitted), canary)).toBe(false);
 			expect(holdsCanary(requestsDump(http), canary)).toBe(false);
 		});
@@ -660,7 +660,7 @@ describe('values already refused without repeating them stay that way', () => {
 						? { ...CHECK_PAID_BASE, accountId: canary.toLowerCase() }
 						: { operation, accountId: canary.toLowerCase(), limit: 10 };
 				const ctx = stellarContext({ parameters, http, continueOnFail });
-				const result = await settle(() => new Stellar().execute.call(ctx as never));
+				const result = await settle(() => new StellarV1().execute.call(ctx as never));
 				expect(holdsCanary(outputDump(result), canary)).toBe(false);
 				expect(requestsDump(http)).not.toMatch(/\/accounts\//);
 			});

@@ -3,13 +3,13 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { StellarSigner } from '../nodes/StellarSigner/StellarSigner.node';
+import { StellarSignerV1 } from '../nodes/StellarSigner/v1/StellarSignerV1.node';
 
 type OperationOption = { value: string; action?: string };
 
 describe('Signer operation texts', () => {
 	it('words the Sign and Submit action as submitting', () => {
-		const description = new StellarSigner().description;
+		const description = new StellarSignerV1().description;
 		const operation = description.properties.find((property) => property.name === 'operation');
 		const options = (operation?.options ?? []) as OperationOption[];
 		const signAndSubmit = options.find((option) => option.value === 'signAndSubmit');
@@ -18,7 +18,7 @@ describe('Signer operation texts', () => {
 	});
 
 	it('does not tell the model that Sign does not submit while its Submit to Horizon switch can be on', () => {
-		const description = new StellarSigner().description;
+		const description = new StellarSignerV1().description;
 		const operation = description.properties.find((property) => property.name === 'operation');
 		const options = (operation?.options ?? []) as OperationOption[];
 		const sign = options.find((option) => option.value === 'sign');

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { StellarInboundTrigger } from '../nodes/StellarInboundTrigger/StellarInboundTrigger.node';
-import { Stellar } from '../nodes/Stellar/Stellar.node';
+import { StellarV1 } from '../nodes/Stellar/v1/StellarV1.node';
 import { HorizonTransport, normalizeHorizonUrl } from '../transport';
 import * as sdk from '@stellar/stellar-sdk/base';
 
@@ -338,7 +338,7 @@ describe('StellarInboundTrigger.poll', () => {
 
 	it('node description stays distinct from Stellar read/build node (42)', () => {
 		const trigger = new StellarInboundTrigger();
-		const stellar = new Stellar();
+		const stellar = new StellarV1();
 		expect(trigger.description.description).not.toBe(stellar.description.description);
 		expect(trigger.description.description).toMatch(/[Pp]oll/);
 		expect(stellar.description.description).toMatch(/[Bb]uild|Read|Check Paid/i);

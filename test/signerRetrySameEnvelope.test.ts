@@ -14,7 +14,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as sdk from '@stellar/stellar-sdk/base';
 
-import { StellarSigner } from '../nodes/StellarSigner/StellarSigner.node';
+import { StellarSignerV1 } from '../nodes/StellarSigner/v1/StellarSignerV1.node';
 import { resetSharedSpendStore } from '../nodes/StellarSigner/executionSpend';
 import { fakeHorizonHttp } from './helpers/fakeHorizon';
 import { paymentBatch } from './helpers/batchHorizon';
@@ -43,7 +43,7 @@ function signOnce(wallet: Json, xdr: string, flow: Json, executionId: string) {
 			httpRequest: fakeHorizonHttp({ passphrase: TESTNET_PASSPHRASE, accountId: destination }),
 		},
 	};
-	return new StellarSigner()
+	return new StellarSignerV1()
 		.execute.call(ctx as never)
 		.then((out) => out[0]![0]!.json as Json);
 }

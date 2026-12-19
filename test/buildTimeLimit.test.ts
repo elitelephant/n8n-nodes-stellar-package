@@ -10,7 +10,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as sdk from '@stellar/stellar-sdk/base';
 
-import { Stellar } from '../nodes/Stellar/Stellar.node';
+import { StellarV1 } from '../nodes/Stellar/v1/StellarV1.node';
 import { MAX_SIGN_TIME_WINDOW_SECONDS } from '../nodes/StellarSigner/checkPolicy';
 import { buildPayment } from '../transport/buildPayment';
 import { assertTimeLimitCoversBatch, SIGNER_MAX_WINDOW_SECONDS } from '../transport/batchTiming';
@@ -161,7 +161,7 @@ describe('Stellar node Build: Time Limit above 3600', () => {
 		{ label: 'number 3631 as a tool', value: 3631, asTool: true },
 	])('$label: error item naming the field and 3600; no account read', async ({ value, asTool }) => {
 		const http = horizon();
-		const out = await new Stellar().execute.call(ctx(value, http, asTool) as never);
+		const out = await new StellarV1().execute.call(ctx(value, http, asTool) as never);
 		const json = out[0]![0]!.json as Record<string, unknown>;
 		expect(String(json.error)).toMatch(/Time Limit \(Seconds\)/);
 		expect(String(json.error)).toMatch(/3600/);
@@ -172,7 +172,7 @@ describe('Stellar node Build: Time Limit above 3600', () => {
 	});
 
 	it('the Time Limit field says at most 3600', () => {
-		const field = new Stellar().description.properties.find((p) => p.name === 'timeLimit');
+		const field = new StellarV1().description.properties.find((p) => p.name === 'timeLimit');
 		expect(String(field?.description ?? '')).toMatch(/at most 3600/i);
 	});
 });

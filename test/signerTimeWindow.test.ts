@@ -13,7 +13,7 @@ import {
 	unsignedPayment,
 	walletCredential,
 } from './helpers/signerContext';
-import { StellarSigner } from '../nodes/StellarSigner/StellarSigner.node';
+import { StellarSignerV1 } from '../nodes/StellarSigner/v1/StellarSignerV1.node';
 
 const NOW_MS = Date.UTC(2026, 0, 15, 12, 0, 0);
 const NOW = Math.floor(NOW_MS / 1000);
@@ -47,7 +47,7 @@ describe('Sign and Submit time window before submit', () => {
 
 	it('refuses with 10 seconds left and posts nothing', async () => {
 		const { ctx, httpRequest } = setup(10, true);
-		const out = await new StellarSigner().execute.call(ctx as never);
+		const out = await new StellarSignerV1().execute.call(ctx as never);
 		const json = out[0][0].json as Record<string, unknown>;
 		const details = json.details as Record<string, unknown>;
 		expect(details.kind).toBe('time_window_too_small');
@@ -58,7 +58,7 @@ describe('Sign and Submit time window before submit', () => {
 
 	it('stops the run with 10 seconds left when Continue On Fail is off', async () => {
 		const { ctx, httpRequest } = setup(10, false);
-		await expect(new StellarSigner().execute.call(ctx as never)).rejects.toThrow(
+		await expect(new StellarSignerV1().execute.call(ctx as never)).rejects.toThrow(
 			/Remaining time window is 10s/,
 		);
 		expect(postCount(httpRequest)).toBe(0);
@@ -66,7 +66,7 @@ describe('Sign and Submit time window before submit', () => {
 
 	it('submits with 20 seconds left', async () => {
 		const { ctx, httpRequest } = setup(20, false);
-		const out = await new StellarSigner().execute.call(ctx as never);
+		const out = await new StellarSignerV1().execute.call(ctx as never);
 		const json = out[0][0].json as Record<string, unknown>;
 		expect(json.submitted).toBe(true);
 		expect(postCount(httpRequest)).toBe(1);

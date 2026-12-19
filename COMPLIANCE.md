@@ -22,7 +22,18 @@ Reason: the SDK's CAP-84 / protocol 30 `Address` support, including muxed-contra
 
 ## Layout (scanner source pass)
 
-`nodes/` and `credentials/` live at the package root (same shape as `@n8n/node-cli` templates). Scanner 1.5.0 local mode lints `package.json` plus `{nodes,credentials}/**/*.{js,ts,json}` for the source pass, and the `.js` files from `npm pack --dry-run` for the published pass. Sources under a nested `src/nodes` tree are not in that source glob.
+`nodes/` and `credentials/` live at the package root (same shape as `@n8n/node-cli` templates). The pinned scanner (`@n8n/scan-community-package` 1.7.2 from 0.0.6; 1.5.0 before) in local mode lints `package.json` plus `{nodes,credentials}/**/*.{js,ts,json}` for the source pass, and the `.js` files from `npm pack --dry-run` for the published pass. Sources under a nested `src/nodes` tree are not in that source glob.
+
+## Node versions and optional fields (from 0.0.6)
+
+Scanner 1.6 and later report `@n8n/community-nodes/non-required-fields-in-collection` as a warning: a top-level node field that is not required should be required or sit in an "Additional Fields" or "Options" collection. The published 0.0.5 had 14 such warnings.
+
+From 0.0.6, Stellar and Stellar Signer are versioned nodes (`VersionedNodeType`, the pattern n8n's own nodes use):
+
+- New nodes are Stellar **typeVersion 3** and Stellar Signer **typeVersion 2** (`nodes/Stellar/v3/StellarV3.node.ts`, `nodes/StellarSigner/v2/StellarSignerV2.node.ts`). Their property lists are written in those `.node.ts` files, so the rule checks them. Only Asset Code became required (default `XLM`; a blank one was already refused at run time). The other optional fields are in Additional Fields (Stellar) or Options (Signer), each with the default it had at the top level.
+- Workflows saved with 0.0.5 or earlier keep Stellar typeVersion 1 or 2 and Signer typeVersion 1. Those layouts are the 0.0.5 descriptions, frozen in `nodes/Stellar/v1/versionDescription.ts` and `nodes/StellarSigner/v1/versionDescription.ts`; a unit test compares them with the compiled 0.0.5 descriptions. They are kept only for compatibility: n8n drops saved parameters that a node version no longer defines, so moving these fields in place would silently empty Memo, Fee, Asset Issuer or the Check Paid since bounds of saved nodes.
+- **Limit of the scanner result.** The rule reads property lists written inside a `.node.ts` file. It does not read the frozen lists, which are imported from `versionDescription.ts`, so it reports 0 warnings while the old layouts still have optional fields at the top level. They are not fixed; they are kept for saved workflows, and only new nodes get the collection layout.
+- Both layouts run the same code (`nodes/Stellar/execute.ts`, `nodes/StellarSigner/execute.ts`); only where a parameter is read from differs. Each version file declares its own icon, and a copy of `stellar.svg` sits next to it, because n8n's lint checks the icon of each node class against its own folder; at run time n8n resolves every version's icon from the registered entry file's folder.
 
 ## `globalThis` shim
 
@@ -98,7 +109,7 @@ The conditions read Operation through the root path `/operation`, not through a 
 
 - Unsigned **Payment › Build**, Signer **refuse** without a complete policy, within-policy **Sign** (+ optional submit), Submit of already-signed XDR, Horizon reads / Check Paid / Trigger.
 - Gate, locally and in CI: `npm run ci` runs `lint`, `lint:n8n` (n8n's own `n8n-node lint`), `build`, `check:xdr`, `check:controls`, `test`, `test:dist`, `check:scripts` and `scan`, in that order (build runs before the tests and before the published-files scanner pass). The result of each run is in the CI run linked at the release tag.
-- Scanner layout: `nodes/` and `credentials/` at the package root (not under `src/`), as required for scanner 1.5.0 local source glob.
+- Scanner layout: `nodes/` and `credentials/` at the package root (not under `src/`), as required for the scanner's local source glob (1.5.0 and 1.7.2).
 
 ## How releases are published
 

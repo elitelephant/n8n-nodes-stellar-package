@@ -14,7 +14,7 @@ import {
 	isInboundToAccount,
 	matchInvokeHostTransfer,
 } from '../transport/horizonTransport';
-import { Stellar } from '../nodes/Stellar/Stellar.node';
+import { StellarV1 } from '../nodes/Stellar/v1/StellarV1.node';
 import {
 	coerceToStringParam,
 	coerceTimeLimitSeconds,
@@ -799,7 +799,7 @@ describe('Check Paid text memo trim + Match Any since bound', () => {
 			}
 			throw new Error(`unexpected ${url}`);
 		});
-		const node = new Stellar();
+		const node = new StellarV1();
 		const ctx = {
 			getInputData: () => [{ json: {} }, { json: {} }],
 			getNodeParameter: (name: string, _i: number, fallback?: unknown) => {
@@ -837,7 +837,7 @@ describe('Check Paid text memo trim + Match Any since bound', () => {
 
 	it('Match Any Memo without a since bound fails closed on the node', async () => {
 		const httpRequest = vi.fn(async () => ({ network_passphrase: PASSPHRASE }));
-		const node = new Stellar();
+		const node = new StellarV1();
 		const ctx = {
 			getInputData: () => [{ json: {} }],
 			getNodeParameter: (name: string, _i: number, fallback?: unknown) => {

@@ -3,10 +3,8 @@
  * Loads dist after build (same pattern as policyParse / buildPayment).
  */
 import { describe, expect, it, vi } from 'vitest';
-import {
-	StellarSigner,
-	policyFieldsFromWalletCredential,
-} from '../nodes/StellarSigner/StellarSigner.node';
+import { policyFieldsFromWalletCredential } from '../nodes/StellarSigner/execute';
+import { StellarSignerV1 } from '../nodes/StellarSigner/v1/StellarSignerV1.node';
 import { WHY, evaluatePolicyGuard } from '../nodes/StellarSigner/policyGuard';
 import { isToolExecutionSignal } from '../nodes/StellarSigner/toolSignal';
 import * as sdk from '@stellar/stellar-sdk/base';
@@ -142,7 +140,7 @@ describe('Signer Sign refuse (incomplete policy)', () => {
 			},
 		});
 
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		await expect(node.execute.call(ctx as never)).rejects.toSatisfy((err: unknown) => {
 			// Dist loads CJS NodeOperationError; vitest ESM import is a different class identity.
 			expect(err).toMatchObject({ name: 'NodeOperationError', message: WHY.incompletePolicy });
@@ -173,7 +171,7 @@ describe('Signer Sign refuse (incomplete policy)', () => {
 			},
 		});
 
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		await expect(node.execute.call(ctx as never)).rejects.toMatchObject({
 			message: WHY.incompletePolicy,
 		});
@@ -192,7 +190,7 @@ describe('Signer Sign refuse (incomplete policy)', () => {
 			},
 		});
 
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		await expect(node.execute.call(ctx as never)).rejects.toMatchObject({
 			message: WHY.missingAllowedDestinations,
 		});
@@ -212,7 +210,7 @@ describe('Signer Sign refuse (incomplete policy)', () => {
 			},
 		});
 
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		await expect(node.execute.call(ctx as never)).rejects.toMatchObject({
 			message: WHY.missingMaxFee,
 		});
@@ -246,7 +244,7 @@ describe('Signer Sign refuse (incomplete policy)', () => {
 		});
 		(ctx.helpers as { httpRequest: unknown }).httpRequest = httpRequest;
 
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		await expect(node.execute.call(ctx as never)).rejects.toSatisfy((err: unknown) => {
 			const message = err instanceof Error ? err.message : String(err);
 			expect(message).toMatch(/could not be decoded|Transaction XDR/i);
@@ -271,7 +269,7 @@ describe('Signer Sign refuse (incomplete policy)', () => {
 			},
 		});
 
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		const out = await node.execute.call(ctx as never);
 		const json = out[0][0].json;
 		expect(json).toMatchObject({
@@ -316,7 +314,7 @@ describe('sanitized execution fixture (SOW §6)', () => {
 
 describe('Signer description (wire surface)', () => {
 	it('exposes Sign, Sign and Submit, Submit, each with its own credential', () => {
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		const ops = node.description.properties.find((p) => p.name === 'operation');
 		expect(ops?.options?.map((o: { value: string }) => o.value)).toEqual([
 			'sign',

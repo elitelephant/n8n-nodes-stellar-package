@@ -30,7 +30,7 @@
 	{
 		"id": "M05",
 		"cat": "spend limit (reload before commit)",
-		"file": "nodes/StellarSigner/StellarSigner.node.ts",
+		"file": "nodes/StellarSigner/execute.ts",
 		"find": "\t\t// Sync reload+commit+save (no await) so parallel branches cannot both pass the same remainder.\n\t\treloadSpend();",
 		"replace": "\t\t// mutated: no reload"
 	},
@@ -128,7 +128,7 @@
 	{
 		"id": "M19",
 		"cat": "time bound (remaining window at submit)",
-		"file": "nodes/StellarSigner/StellarSigner.node.ts",
+		"file": "nodes/StellarSigner/execute.ts",
 		"find": "remaining < MIN_REMAINING_SUBMIT_SECONDS",
 		"replace": "false"
 	},
@@ -156,14 +156,14 @@
 	{
 		"id": "M23",
 		"cat": "network check (Stellar node pin)",
-		"file": "nodes/Stellar/Stellar.node.ts",
-		"find": "\t\t\tawait transport.assertNetworkPassphrase(networkPassphrase);\n",
+		"file": "nodes/Stellar/execute.ts",
+		"find": "\t\tawait transport.assertNetworkPassphrase(networkPassphrase);\n",
 		"replace": ""
 	},
 	{
 		"id": "M24",
 		"cat": "network check (Signer pin)",
-		"file": "nodes/StellarSigner/StellarSigner.node.ts",
+		"file": "nodes/StellarSigner/execute.ts",
 		"find": "\t\t\tawait transport.assertNetworkPassphrase(networkPassphrase);\n\t\t} catch (error) {\n\t\t\trefusedIndexes.push(i);",
 		"replace": "\t\t} catch (error) {\n\t\t\trefusedIndexes.push(i);"
 	},
@@ -247,7 +247,7 @@
 	{
 		"id": "M36",
 		"cat": "duplicate (node remembers used op id)",
-		"file": "nodes/Stellar/Stellar.node.ts",
+		"file": "nodes/Stellar/execute.ts",
 		"find": "if (used) checkPaidUsedOpIds.push(used);",
 		"replace": "void used;"
 	},
@@ -380,42 +380,42 @@
 	{
 		"id": "M55",
 		"cat": "editor field visibility (source account hidden for Build on version 2)",
-		"file": "nodes/Stellar/Stellar.node.ts",
-		"find": "\t\t\t\tplaceholder: 'e.g. GABCD…',\n\t\t\t\tdescription:\n\t\t\t\t\t'G-address that pays. Sequence comes from Horizon; Signer will use the matching secret later.',\n\t\t\t\tdisplayOptions: {\n\t\t\t\t\tshow: {\n\t\t\t\t\t\toperation: ['buildPayment'],\n\t\t\t\t\t},",
-		"replace": "\t\t\t\tplaceholder: 'e.g. GABCD…',\n\t\t\t\tdescription:\n\t\t\t\t\t'G-address that pays. Sequence comes from Horizon; Signer will use the matching secret later.',\n\t\t\t\tdisplayOptions: {\n\t\t\t\t\tshow: {\n\t\t\t\t\t\toperation: ['buildPayment'],\n\t\t\t\t\t},\n\t\t\t\t\thide: { '@version': [2], resource: ['account', 'network', 'transaction'] },"
+		"file": "nodes/Stellar/v1/versionDescription.ts",
+		"find": "\t\t\tplaceholder: 'e.g. GABCD…',\n\t\t\tdescription:\n\t\t\t\t'G-address that pays. Sequence comes from Horizon; Signer will use the matching secret later.',\n\t\t\tdisplayOptions: {\n\t\t\t\tshow: {\n\t\t\t\t\toperation: ['buildPayment'],\n\t\t\t\t},",
+		"replace": "\t\t\tplaceholder: 'e.g. GABCD…',\n\t\t\tdescription:\n\t\t\t\t'G-address that pays. Sequence comes from Horizon; Signer will use the matching secret later.',\n\t\t\tdisplayOptions: {\n\t\t\t\tshow: {\n\t\t\t\t\toperation: ['buildPayment'],\n\t\t\t\t},\n\t\t\t\thide: { '@version': [2], resource: ['account', 'network', 'transaction'] },"
 	},
 	{
 		"id": "M56",
 		"cat": "editor field visibility (Amount hidden on version 1)",
-		"file": "nodes/Stellar/Stellar.node.ts",
-		"find": "\t\t\t\t\t'For Check Paid: exact amount received (stroop-precise). For Build: how much to send (up to 7 decimals).',\n\t\t\t\tdisplayOptions: {\n\t\t\t\t\tshow: {\n\t\t\t\t\t\toperation: ['checkPaid', 'buildPayment'],",
-		"replace": "\t\t\t\t\t'For Check Paid: exact amount received (stroop-precise). For Build: how much to send (up to 7 decimals).',\n\t\t\t\tdisplayOptions: {\n\t\t\t\t\tshow: {\n\t\t\t\t\t\t'@version': [2],\n\t\t\t\t\t\toperation: ['checkPaid', 'buildPayment'],"
+		"file": "nodes/Stellar/v1/versionDescription.ts",
+		"find": "\t\t\t\t'For Check Paid: exact amount received (stroop-precise). For Build: how much to send (up to 7 decimals).',\n\t\t\tdisplayOptions: {\n\t\t\t\tshow: {\n\t\t\t\t\toperation: ['checkPaid', 'buildPayment'],",
+		"replace": "\t\t\t\t'For Check Paid: exact amount received (stroop-precise). For Build: how much to send (up to 7 decimals).',\n\t\t\tdisplayOptions: {\n\t\t\t\tshow: {\n\t\t\t\t\t'@version': [2],\n\t\t\t\t\toperation: ['checkPaid', 'buildPayment'],"
 	},
 	{
 		"id": "M57",
 		"cat": "editor field visibility (Memo Type hidden for Check Paid)",
-		"file": "nodes/Stellar/Stellar.node.ts",
-		"find": "\t\t\t\t\t'Required when Memo is non-empty. Must match Horizon memo_type. Hash/Return: 64 hex or exact base64.',\n\t\t\t\tdisplayOptions: {\n\t\t\t\t\tshow: {\n\t\t\t\t\t\toperation: ['checkPaid'],",
-		"replace": "\t\t\t\t\t'Required when Memo is non-empty. Must match Horizon memo_type. Hash/Return: 64 hex or exact base64.',\n\t\t\t\tdisplayOptions: {\n\t\t\t\t\tshow: {\n\t\t\t\t\t\toperation: ['getAccount'],"
+		"file": "nodes/Stellar/v1/versionDescription.ts",
+		"find": "\t\t\t\t'Required when Memo is non-empty. Must match Horizon memo_type. Hash/Return: 64 hex or exact base64.',\n\t\t\tdisplayOptions: {\n\t\t\t\tshow: {\n\t\t\t\t\toperation: ['checkPaid'],",
+		"replace": "\t\t\t\t'Required when Memo is non-empty. Must match Horizon memo_type. Hash/Return: 64 hex or exact base64.',\n\t\t\tdisplayOptions: {\n\t\t\t\tshow: {\n\t\t\t\t\toperation: ['getAccount'],"
 	},
 	{
 		"id": "M58",
 		"cat": "credential by action (Submit uses wallet cred)",
-		"file": "nodes/StellarSigner/StellarSigner.node.ts",
+		"file": "nodes/StellarSigner/execute.ts",
 		"find": "\t\tconst credentials = await requireSignerCredential.call(\n\t\t\tthis,\n\t\t\t'stellarApi',",
 		"replace": "\t\tconst credentials = await requireSignerCredential.call(\n\t\t\tthis,\n\t\t\t'stellarWalletApi',"
 	},
 	{
 		"id": "M71",
 		"cat": "credential by action (a Sign path reads the API credential)",
-		"file": "nodes/StellarSigner/StellarSigner.node.ts",
+		"file": "nodes/StellarSigner/execute.ts",
 		"find": "\tconst wallet = (await requireSignerCredential.call(\n\t\tthis,\n\t\t'stellarWalletApi',",
 		"replace": "\tawait this.getCredentials('stellarApi');\n\tconst wallet = (await requireSignerCredential.call(\n\t\tthis,\n\t\t'stellarWalletApi',"
 	},
 	{
 		"id": "M72",
 		"cat": "credential by action (Submit does not require the API credential)",
-		"file": "nodes/StellarSigner/StellarSigner.node.ts",
+		"file": "nodes/StellarSigner/execute.ts",
 		"find": "\t\tconst credentials = await requireSignerCredential.call(\n\t\t\tthis,\n\t\t\t'stellarApi',\n\t\t\t'Submit requires a Stellar API credential (Horizon URL + network passphrase; no wallet secret).',\n\t\t);",
 		"replace": "\t\tconst credentials = (await this.getCredentials('stellarApi').catch(() => ({}))) as Record<string, unknown>;"
 	},
@@ -429,7 +429,7 @@
 	{
 		"id": "M61",
 		"cat": "Submit flag parse (unset means true)",
-		"file": "nodes/StellarSigner/StellarSigner.node.ts",
+		"file": "nodes/StellarSigner/execute.ts",
 		"find": "if (raw === undefined || raw === null) return false;",
 		"replace": "if (raw === undefined || raw === null) return true;"
 	},
@@ -457,7 +457,7 @@
 	{
 		"id": "M65",
 		"cat": "abort rest after refuse",
-		"file": "nodes/StellarSigner/StellarSigner.node.ts",
+		"file": "nodes/StellarSigner/execute.ts",
 		"find": "if (refusedIndex >= items.length - 1) return;",
 		"replace": "return;"
 	},
@@ -478,7 +478,7 @@
 	{
 		"id": "M68",
 		"cat": "pairedItem always 0 (getPayments rows)",
-		"file": "nodes/Stellar/Stellar.node.ts",
+		"file": "nodes/Stellar/execute.ts",
 		"find": "json: row as INodeExecutionData['json'],\n\t\t\t\t\t\t\tpairedItem: { item: i },",
 		"replace": "json: row as INodeExecutionData['json'],\n\t\t\t\t\t\t\tpairedItem: { item: 0 },"
 	},

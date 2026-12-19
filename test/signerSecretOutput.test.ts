@@ -14,7 +14,7 @@ import {
 	unsignedPayment,
 	walletCredential,
 } from './helpers/signerContext';
-import { StellarSigner } from '../nodes/StellarSigner/StellarSigner.node';
+import { StellarSignerV1 } from '../nodes/StellarSigner/v1/StellarSignerV1.node';
 
 function containsSeed(text: string, seed: string): boolean {
 	return text.toLowerCase().includes(seed.toLowerCase());
@@ -49,7 +49,7 @@ async function runWithEchoedSeed(continueOnFail: boolean) {
 		httpRequest,
 		continueOnFail,
 	});
-	const outcome = await new StellarSigner().execute.call(ctx as never).then(
+	const outcome = await new StellarSignerV1().execute.call(ctx as never).then(
 		(items) => ({ items, error: undefined as unknown }),
 		(error: unknown) => ({ items: undefined, error }),
 	);

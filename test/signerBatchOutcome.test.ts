@@ -26,7 +26,7 @@ vi.mock('n8n-workflow', async (importOriginal) => {
 /** Up to five lookups two seconds apart when the sleep is not replaced. */
 const UNCERTAIN_TIMEOUT_MS = 30_000;
 
-import { StellarSigner } from '../nodes/StellarSigner/StellarSigner.node';
+import { StellarSignerV1 } from '../nodes/StellarSigner/v1/StellarSignerV1.node';
 import {
 	batchHorizon,
 	failedRecord,
@@ -80,13 +80,13 @@ function context(opts: {
 }
 
 async function run(ctx: ReturnType<typeof context>): Promise<Json[]> {
-	const out = await new StellarSigner().execute.call(ctx as never);
+	const out = await new StellarSignerV1().execute.call(ctx as never);
 	return out[0]!.map((item) => item.json as Json);
 }
 
 async function runStop(ctx: ReturnType<typeof context>): Promise<Error & Json> {
 	try {
-		await new StellarSigner().execute.call(ctx as never);
+		await new StellarSignerV1().execute.call(ctx as never);
 	} catch (error) {
 		return error as Error & Json;
 	}

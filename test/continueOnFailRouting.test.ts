@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { Stellar } from '../nodes/Stellar/Stellar.node';
+import { StellarV1 } from '../nodes/Stellar/v1/StellarV1.node';
 import { TESTNET, scriptedHorizon } from './helpers/scriptedHorizon';
 
 const ERROR_ITEM_KEYS = ['error', 'message', 'details'];
@@ -34,7 +34,7 @@ describe('Continue On Fail error items', () => {
 			helpers: { httpRequest: scriptedHorizon({ passphrase: TESTNET }) },
 		};
 
-		const out = await new Stellar().execute.call(ctx as never);
+		const out = await new StellarV1().execute.call(ctx as never);
 
 		const items = out[0] ?? [];
 		expect(items.length).toBe(inputItems);

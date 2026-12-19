@@ -11,7 +11,7 @@ import {
 	matchInvokeHostTransfer,
 	resolveAccountRef,
 } from '../transport';
-import { Stellar } from '../nodes/Stellar/Stellar.node';
+import { StellarV1 } from '../nodes/Stellar/v1/StellarV1.node';
 import { StellarInboundTrigger } from '../nodes/StellarInboundTrigger/StellarInboundTrigger.node';
 import {
 	checkPolicy,
@@ -41,7 +41,7 @@ function makeHttpMock(
 
 describe('34 Check Paid v1 displayOptions (0.0.2 upgrade)', () => {
 	it('v1 Check Paid amount field does not require Resource Payment', () => {
-		const props = new Stellar().description.properties;
+		const props = new StellarV1().description.properties;
 		const amount = props.find((p) => p.name === 'amount') as {
 			displayOptions?: { show?: Record<string, unknown>; hide?: Record<string, unknown> };
 		};
@@ -297,7 +297,7 @@ describe('35 deliberate-break coverage', () => {
 	});
 
 	it('Stellar execute sets pairedItem to the item index (not always 0)', async () => {
-		const node = new Stellar();
+		const node = new StellarV1();
 		const ctx = {
 			getInputData: () => [{ json: { n: 0 } }, { json: { n: 1 } }],
 			getCredentials: async () => ({

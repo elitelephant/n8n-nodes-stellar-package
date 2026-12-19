@@ -8,8 +8,8 @@ npm: https://www.npmjs.com/package/@elitelephant/n8n-nodes-stellar
 
 | Surface | Version / note |
 |---|---|
-| `package.json` | **0.0.5**. Signer/Build controls (dry policy → SEP-29 → sign; StrictSend same-asset; wallet source guards; Build Horizon pin + `minTime` slack) plus docs scrub. The every-ops matrix (`evidence/every-ops-matrix.md`) and the real-model Agent runs below are of earlier 0.0.5 build candidates (commits `a5b21b2` and `f2af9b5`, 2026-12-12), not of the published 0.0.5 code. `package.json` `files` includes `EVIDENCE.md`, `CREDENTIALS.md`, `AGENTS.md`, `docs/next-steps.md`, and `evidence/**`. |
-| Previous release | **0.0.4** (2026-12-12). Provenance: run [48996678638](https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/48996678638). Tarball sha256 `006875cb6b567b01505cf491a69cb0478a404377b376883d85cffea82422d84f`. Attestation source commit tagged `attestation-0.0.4-source`. |
+| `package.json` | **0.0.6**. Parameter layout only: new Stellar nodes are typeVersion 3 and new Stellar Signer nodes typeVersion 2, with optional fields in Additional Fields / Options; nodes saved with 0.0.5 or earlier keep the 0.0.5 layout (CHANGELOG 0.0.6, COMPLIANCE.md › Node versions). Behaviour is unchanged from 0.0.5; the 0.0.5 rows below still describe it. |
+| Previous release | **0.0.5** (2026-12-17T18:54:02Z). Provenance publish from run [50130314299](https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/50130314299), commit `af723ab`. Tarball sha256 `c702171e8d389b7e2408848468e4e4ee8f36fa16f0cd3c8a9f98767ed1532ac8` (npm pack of the registry tarball, 2026-12-18). n8n's scanner on the registry package reported 14 `non-required-fields-in-collection` warnings (warnings do not fail the scan); 0.0.6 is the layout change for them. Before 0.0.5: **0.0.4** (2026-12-12). Provenance: run [48996678638](https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/48996678638). Tarball sha256 `006875cb6b567b01505cf491a69cb0478a404377b376883d85cffea82422d84f`. Attestation source commit tagged `attestation-0.0.4-source`. |
 | What npm serves | Confirm with `npm view @elitelephant/n8n-nodes-stellar version` — do not trust a publish-status sentence inside a packed tarball. |
 
 Do not infer registry status from the README alone; use this file and `npm view`.
@@ -18,8 +18,9 @@ Do not infer registry status from the README alone; use this file and `npm view`
 
 | Version | Notes |
 |---|---|
-| **0.0.5** | This version. Confirm what npm serves with `npm view`. |
-| **0.0.4** | Previous release. GHA Trusted Publisher + SLSA provenance (`npm view @elitelephant/n8n-nodes-stellar@0.0.4 dist.attestations`; Sigstore https://search.sigstore.dev/?logIndex=4371523178). |
+| **0.0.6** | This version. Confirm what npm serves with `npm view`. |
+| **0.0.5** | Previous release (2026-12-17). GHA Trusted Publisher + SLSA provenance; run [50130314299](https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/50130314299). |
+| **0.0.4** | Earlier release (2026-12-12). GHA Trusted Publisher + SLSA provenance (`npm view @elitelephant/n8n-nodes-stellar@0.0.4 dist.attestations`; Sigstore https://search.sigstore.dev/?logIndex=4371523178). |
 | **0.0.3** | Prior provenance publish (2026-12-11). Tarball sha256 `1fee17677c0363a6a6ef1fa1d64523b7739bbf15033729b680e6a0372d7a26bc`. Sigstore https://search.sigstore.dev/?logIndex=4355978248. Run [48899957469](https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/48899957469). Attestation `gitCommit` `dfa553ec4cadaaa82f58f2763e94d0018f9967f5` kept via tag `attestation-0.0.3-source`. Bundled README inside that tarball still said “not published” — superseded by **0.0.4**. |
 | **0.0.2** | Published without provenance; does not sign. |
 | **0.0.1** | First public npm; tag `v0.0.1`. |
@@ -137,5 +138,6 @@ Four Horizon Testnet payments (2026-12-12) on clean n8n with `@elitelephant/n8n-
 | **0.0.3** | Build + Sign + refuse; first GHA provenance publish |
 | **0.0.4** | Registry honesty cut (status no longer denied on npm README) |
 | **0.0.5** | Signer/Build controls + docs scrub; every-ops (incl. optional refuses) and real-model Agent runs (OpenRouter, 2.x + 3.x) on earlier 0.0.5 build candidates, not on the published code; Mainnet still open. Confirm registry with `npm view`. |
+| **0.0.6** | Parameter layout: optional fields in Additional Fields / Options on new node versions (Stellar 3, Signer 2); saved nodes keep the 0.0.5 layout. Behaviour unchanged |
 | **0.1.0** | D2 milestone (only when agreed criteria are met) |
 | **0.2.0** | Later milestone |

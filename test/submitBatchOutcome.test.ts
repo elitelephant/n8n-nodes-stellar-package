@@ -17,7 +17,7 @@ vi.mock('n8n-workflow', async (importOriginal) => {
 	return { ...actual, sleep: async () => {} };
 });
 
-import { StellarSigner } from '../nodes/StellarSigner/StellarSigner.node';
+import { StellarSignerV1 } from '../nodes/StellarSigner/v1/StellarSignerV1.node';
 import {
 	batchHorizon,
 	failedRecord,
@@ -73,7 +73,7 @@ const details = (item: Json): Json => (item.details as Json | undefined) ?? {};
 
 async function runStop(ctx: ReturnType<typeof context>): Promise<Error> {
 	try {
-		await new StellarSigner().execute.call(ctx as never);
+		await new StellarSignerV1().execute.call(ctx as never);
 	} catch (error) {
 		return error as Error;
 	}
@@ -107,7 +107,7 @@ describe('Submit, Continue On Fail: an envelope that did not use its sequence st
 	it('item 0 rejected and not on the ledger: item 1 (same account) is not sent, item 2 (other account) is', async () => {
 		const e = envelopes();
 		const http = horizon(e, { posts: [rejectAnswer('tx_failed', ['op_underfunded'])] });
-		const out = await new StellarSigner().execute.call(
+		const out = await new StellarSignerV1().execute.call(
 			context(e.items.map((x) => x.xdr), http, true) as never,
 		);
 		const items = out[0]!.map((x) => x.json as Json);
@@ -127,7 +127,7 @@ describe('Submit, Continue On Fail: an envelope that did not use its sequence st
 			posts: [rejectAnswer('tx_failed', ['op_underfunded'])],
 			ledger: { [e.items[0]!.hash]: failedRecord(e.items[0]!.hash) },
 		});
-		const out = await new StellarSigner().execute.call(
+		const out = await new StellarSignerV1().execute.call(
 			context(e.items.map((x) => x.xdr), http, true) as never,
 		);
 		const items = out[0]!.map((x) => x.json as Json);
@@ -138,7 +138,7 @@ describe('Submit, Continue On Fail: an envelope that did not use its sequence st
 	it('item 0 answered HTTP 429: item 1 is not sent, no lookup of item 0 after its POST', async () => {
 		const e = envelopes();
 		const http = horizon(e, { posts: [statusAnswer(429, 'Rate Limit Exceeded')] });
-		const out = await new StellarSigner().execute.call(
+		const out = await new StellarSignerV1().execute.call(
 			context(e.items.map((x) => x.xdr), http, true) as never,
 		);
 		const items = out[0]!.map((x) => x.json as Json);

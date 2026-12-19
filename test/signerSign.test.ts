@@ -2,7 +2,8 @@
  * Sign CI: within-policy sign, parity vs unbundled SDK, over-limit reject, submit fake Horizon, no-leak.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { StellarSigner, policyFieldsFromWalletCredential } from '../nodes/StellarSigner/StellarSigner.node';
+import { policyFieldsFromWalletCredential } from '../nodes/StellarSigner/execute';
+import { StellarSignerV1 } from '../nodes/StellarSigner/v1/StellarSignerV1.node';
 import { WHY } from '../nodes/StellarSigner/policyGuard';
 import { signWithinPolicy } from '../nodes/StellarSigner/signWithinPolicy';
 import { parsePolicyFields } from '../nodes/StellarSigner/policyParse';
@@ -205,7 +206,7 @@ describe('Signer Sign execute (within policy + refuse + no-leak)', () => {
 			transactionXdr: 'not-used-on-refuse',
 		});
 
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		await expect(node.execute.call(ctx as never)).rejects.toMatchObject({
 			message: WHY.incompletePolicy,
 		});
@@ -237,7 +238,7 @@ describe('Signer Sign execute (within policy + refuse + no-leak)', () => {
 			httpRequest,
 		});
 
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		const out = await node.execute.call(ctx as never);
 		const json = out[0][0].json as Record<string, unknown>;
 		expect(json.hash).toBe(built.hash);
@@ -276,7 +277,7 @@ describe('Signer Sign execute (within policy + refuse + no-leak)', () => {
 			httpRequest: horizonPinMock({}),
 		});
 
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		await expect(node.execute.call(ctx as never)).rejects.toSatisfy((err: unknown) => {
 			const message = err instanceof Error ? err.message : String(err);
 			expect(message).toMatch(/Allowed Destinations/);
@@ -309,7 +310,7 @@ describe('Signer Sign execute (within policy + refuse + no-leak)', () => {
 			httpRequest: horizonPinMock({}),
 		});
 
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		await expect(node.execute.call(ctx as never)).rejects.toSatisfy((err: unknown) => {
 			const message = err instanceof Error ? err.message : String(err);
 			expect(message).toMatch(/time bound|maxTime/i);
@@ -341,7 +342,7 @@ describe('Signer Sign execute (within policy + refuse + no-leak)', () => {
 			httpRequest: horizonPinMock({ passphrase: sdk.Networks.PUBLIC }),
 		});
 
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		await expect(node.execute.call(ctx as never)).rejects.toSatisfy((err: unknown) => {
 			const message = err instanceof Error ? err.message : String(err);
 			expect(message).toMatch(/network_passphrase|network/i);
@@ -375,7 +376,7 @@ describe('Signer Sign execute (within policy + refuse + no-leak)', () => {
 			httpRequest: horizonPinMock({}),
 		});
 
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		const out = await node.execute.call(ctx as never);
 		const json = out[0][0].json as Record<string, unknown>;
 		expect(String(json.error ?? '')).toMatch(/Allowed Destinations/);
@@ -410,7 +411,7 @@ describe('Signer Sign execute (within policy + refuse + no-leak)', () => {
 			httpRequest,
 		});
 
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		await expect(node.execute.call(ctx as never)).rejects.toSatisfy((err: unknown) => {
 			const message = err instanceof Error ? err.message : String(err);
 			expect(message).toMatch(/memo_required|SEP-29|requires a memo/i);
@@ -460,7 +461,7 @@ describe('Signer Sign execute (within policy + refuse + no-leak)', () => {
 			httpRequest,
 		});
 
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		const out = await node.execute.call(ctx as never);
 		const json = out[0][0].json as Record<string, unknown>;
 		expect(json.submitted).toBe(true);

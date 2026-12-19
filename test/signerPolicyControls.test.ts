@@ -11,8 +11,8 @@ import {
 	MAX_SIGN_TIME_WINDOW_SECONDS,
 } from '../nodes/StellarSigner/checkPolicy';
 import { parsePolicyFields } from '../nodes/StellarSigner/policyParse';
-import { StellarSigner } from '../nodes/StellarSigner/StellarSigner.node';
-import { Stellar } from '../nodes/Stellar/Stellar.node';
+import { StellarSignerV1 } from '../nodes/StellarSigner/v1/StellarSignerV1.node';
+import { StellarV1 } from '../nodes/Stellar/v1/StellarV1.node';
 import { StellarInboundTrigger } from '../nodes/StellarInboundTrigger/StellarInboundTrigger.node';
 import * as sdk from '@stellar/stellar-sdk/base';
 
@@ -88,8 +88,8 @@ function createSignCtx(opts: {
 
 describe('Signer policy control regressions', () => {
 	it('node surface: Stellar+Signer usableAsTool; Trigger is not', () => {
-		expect(new Stellar().description.usableAsTool).toBe(true);
-		expect(new StellarSigner().description.usableAsTool).toBe(true);
+		expect(new StellarV1().description.usableAsTool).toBe(true);
+		expect(new StellarSignerV1().description.usableAsTool).toBe(true);
 		expect(new StellarInboundTrigger().description.usableAsTool).not.toBe(true);
 	});
 
@@ -195,7 +195,7 @@ describe('Signer policy control regressions', () => {
 			items: [{ xdr: built.xdr }],
 			httpRequest,
 		});
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		await expect(node.execute.call(ctx as never)).rejects.toSatisfy((err: unknown) => {
 			const message = err instanceof Error ? err.message : String(err);
 			expect(message).toMatch(/memo_required|SEP-29|requires a memo/i);
@@ -228,7 +228,7 @@ describe('Signer policy control regressions', () => {
 			continueOnFail: true,
 			httpRequest,
 		});
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		const out = await node.execute.call(ctx as never);
 		const rows = out[0];
 		expect(rows).toHaveLength(2);
@@ -262,7 +262,7 @@ describe('Signer policy control regressions', () => {
 			continueOnFail: true,
 			httpRequest,
 		});
-		const node = new StellarSigner();
+		const node = new StellarSignerV1();
 		const out = await node.execute.call(ctx as never);
 		const json = out[0][0].json as Record<string, unknown>;
 		expect((json.details as Record<string, unknown> | undefined)?.refused).toBe(true);

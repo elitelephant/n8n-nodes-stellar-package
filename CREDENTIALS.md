@@ -15,7 +15,7 @@ No secret seed. Credential **Test** sends one GET to the Horizon URL and fails w
 
 ## Stellar Wallet API (`stellarWalletApi`)
 
-**Used by:** Stellar Signer › Sign, Sign with the Submit to Horizon toggle, and Sign and Submit. Those operations ask for and read only this credential (its Horizon URL and network passphrase are the ones used to submit).
+**Used by:** Stellar Signer › Sign, Sign with the Submit to Horizon toggle (under Options on new Signer nodes), and Sign and Submit. Those operations ask for and read only this credential (its Horizon URL and network passphrase are the ones used to submit).
 
 | Field | Purpose |
 |---|---|
