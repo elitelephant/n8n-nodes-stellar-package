@@ -106,17 +106,23 @@ function isAdapter(node) {
 	return node?.type === CODE_NODE_TYPE && String(node.parameters?.jsCode ?? '').includes(ADAPTER_TAG);
 }
 
+/** Stellar typeVersions 0.0.4 registered. n8n never moves a saved node to a newer typeVersion, so a node of another version was not saved with 0.0.4. */
+export const SAVED_READ_TYPE_VERSIONS = Object.freeze([1, 2]);
+
 /**
- * `getPayments` or `getAccount` for a Stellar node that runs one of them, else null.
+ * `getPayments` or `getAccount` for a Stellar node of typeVersion 1 or 2 that runs one of them, else null.
  * n8n leaves parameters equal to their default out of a saved node: a missing
  * Operation is Get Account (the default of version 1 and of version 2's Account
  * resource), a missing Resource is Account. Tool nodes (`...stellarTool`) are not
- * matched: their output goes to a model, not to a next step.
+ * matched: their output goes to a model, not to a next step. Nodes of typeVersion 3
+ * (added with 0.0.6 or later) are not matched: they never had the 0.0.4 output.
  */
 export function readOperation(node) {
 	if (!node || node.type !== STELLAR_NODE_TYPE) return null;
+	const version = Number(node.typeVersion);
+	if (!SAVED_READ_TYPE_VERSIONS.includes(version)) return null;
 	const parameters = node.parameters ?? {};
-	if (Number(node.typeVersion) !== 1 && (parameters.resource ?? 'account') !== 'account') return null;
+	if (version !== 1 && (parameters.resource ?? 'account') !== 'account') return null;
 	const operation = parameters.operation ?? 'getAccount';
 	return operation === 'getPayments' || operation === 'getAccount' ? operation : null;
 }

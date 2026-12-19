@@ -488,6 +488,55 @@ describe('saved Get Payments and Get Account (Simplify)', () => {
 		expect(JSON.stringify(workflow)).toBe(JSON.stringify(w));
 	});
 
+	it('leaves Get Payments and Get Account nodes of typeVersion 3 (added with 0.0.6 or later) alone', () => {
+		const w = workflowOf(
+			[
+				stellarRead('Payments v3', { typeVersion: 3, operation: 'getPayments' }),
+				stellarRead('Account v3', { typeVersion: 3, operation: 'getAccount' }),
+				stellarRead('Account v3 default', { typeVersion: 3 }),
+				{
+					parameters: { jsCode: "return $input.all().map((i) => ({ json: { n: i.json._embedded?.records?.length } }));" },
+					id: 'reads-embedded-id',
+					name: 'Reads embedded',
+					type: CODE,
+					typeVersion: 2,
+					position: [400, 0],
+				},
+			],
+			{ 'Payments v3': { main: [[{ node: 'Reads embedded', type: 'main', index: 0 }]] } },
+		);
+		const { workflow, changes } = migrateWorkflow(clone(w));
+		expect(changes).toEqual([]);
+		expect(JSON.stringify(workflow)).toBe(JSON.stringify(w));
+		expect(readShapeFindings(w)).toEqual([]);
+	});
+
+	it('in a workflow with saved typeVersion 1 or 2 reads and new typeVersion 3 reads, changes only the saved ones', () => {
+		const w = workflowOf(
+			[
+				stellarRead('Payments v1', { typeVersion: 1, operation: 'getPayments' }),
+				stellarRead('Payments v3', { typeVersion: 3, operation: 'getPayments' }),
+				stellarRead('Account v2', { typeVersion: 2 }),
+				stellarRead('Account v3', { typeVersion: 3 }),
+				noOp('After v1'),
+				noOp('After v3'),
+			],
+			{
+				'Payments v1': { main: [[{ node: 'After v1', type: 'main', index: 0 }]] },
+				'Payments v3': { main: [[{ node: 'After v3', type: 'main', index: 0 }]] },
+			},
+		);
+		const { workflow, changes } = migrateWorkflow(clone(w));
+		expect(changes.filter((c: { rule?: string }) => c.rule === 'simplify-off').map((c: { nodeName: string }) => c.nodeName)).toEqual([
+			'Payments v1',
+			'Account v2',
+		]);
+		expect(nodeNamed(workflow as Workflow, 'Payments v3')!.parameters).toEqual(w.nodes[1].parameters);
+		expect(nodeNamed(workflow as Workflow, 'Account v3')!.parameters).toEqual(w.nodes[3].parameters);
+		expect(adapters(workflow as Workflow).map((n) => n.name)).toEqual(['Payments v1 (0.0.4 shape)']);
+		expect(mainTargets(workflow as Workflow, 'Payments v3')).toEqual(['After v3']);
+	});
+
 	it('does not modify the workflow object it is given', () => {
 		const input = pay004();
 		const copy = JSON.stringify(input);
@@ -703,6 +752,24 @@ describe('saved Get Payments and Get Account (runner)', () => {
 		expect(calls.filter((c) => c.op === 'update' || c.op === 'publish').length).toBe(writes);
 		expect(second.workflows).toEqual([]);
 		expect(written.map((x) => x.id)).toEqual(['p', 'q']);
+	});
+
+	it('does not list or change a published workflow whose only reads are typeVersion 3', async () => {
+		const w = workflowOf([stellarRead('Payments v3', { typeVersion: 3, operation: 'getPayments' }), noOp('Next')], {
+			'Payments v3': { main: [[{ node: 'Next', type: 'main', index: 0 }]] },
+		});
+		w.id = 'v3';
+		w.versionId = 'v3-v1';
+		w.active = true;
+		w.activeVersionId = w.versionId;
+		w.activeVersion = { versionId: w.versionId, nodes: clone(w.nodes), connections: clone(w.connections) };
+		const { api, calls } = fakeN8n([w]);
+		const check = await runMigration({ api, backup: async () => {}, check: true });
+		expect(check.workflows).toEqual([]);
+		const report = await runMigration({ api, backup: async () => {} });
+		expect(report.workflows).toEqual([]);
+		expect(report.remaining).toBe(0);
+		expect(calls.filter((c) => c.op === 'update' || c.op === 'publish')).toHaveLength(0);
 	});
 
 	it('check mode lists the workflow, the nodes it would change and the steps that read old fields, and changes nothing', async () => {

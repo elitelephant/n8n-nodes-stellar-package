@@ -254,9 +254,9 @@
 	{
 		"id": "M37",
 		"cat": "refused flag",
-		"file": "nodes/StellarSigner/StellarSigner.node.ts",
-		"find": "const failed = continueFailErrorJson(why, { refused: true, asTool });",
-		"replace": "const failed = continueFailErrorJson(why, { refused: false, asTool });"
+		"file": "nodes/StellarSigner/execute.ts",
+		"find": "const failed = continueFailErrorJson(message, { refused: true, asTool, ...extra });",
+		"replace": "const failed = continueFailErrorJson(message, { refused: false, asTool, ...extra });"
 	},
 	{
 		"id": "M38",
@@ -495,5 +495,12 @@
 		"file": "transport/horizonTransport.ts",
 		"find": "if (op.transaction_successful !== true) continue;",
 		"replace": ""
+	},
+	{
+		"id": "M73",
+		"cat": "migration leaves typeVersion 3 reads alone",
+		"file": "scripts/lib/workflowMigrations.mjs",
+		"find": "if (!SAVED_READ_TYPE_VERSIONS.includes(version)) return null;",
+		"replace": "void version;"
 	}
 ]

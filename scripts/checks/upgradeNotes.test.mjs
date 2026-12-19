@@ -74,6 +74,7 @@ test('the note gives the migration step, what it changes and what it does not', 
 	assert.match(note, /\(0\.0\.4 shape\)/, 'the note does not name the step the migration adds');
 	assert.match(note, /no payments?[^.]*no item|gives no item|no output item/i, 'the note does not state the input-with-no-payments limit');
 	assert.match(note, /from 0\.0\.4 only|tested from 0\.0\.4/i, 'the note does not say the migration was tested from 0.0.4 only');
+	assert.match(note, /typeVersion 3\)? are left alone/, 'the note does not say the migration leaves typeVersion 3 nodes alone');
 });
 
 test('the Get Payments description says how an M-address is read and when it stops', () => {

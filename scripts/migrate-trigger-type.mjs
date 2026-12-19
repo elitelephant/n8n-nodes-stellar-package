@@ -15,6 +15,8 @@
  *   Payments and Get Account nodes alone. The command also lists the steps that
  *   read fields of the 0.0.4 shape (`_embedded`, `_links`, `last_modified`,
  *   `sequence_ledger`) so they can be checked.
+ * Only Stellar nodes of typeVersion 1 or 2 (the versions 0.0.4 had) are changed;
+ * typeVersion 3 nodes, added with 0.0.6 or later, are left alone.
  *
  * Against a running n8n (public API; create an API key in Settings > n8n API):
  *   N8N_URL=http://localhost:5678 N8N_API_KEY=... node scripts/migrate-trigger-type.mjs --check
