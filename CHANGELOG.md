@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.0.7] - 2026-12-19
+
+Migration command fix only: the nodes are unchanged from 0.0.6. Version **0.0.7** in `package.json`.
+
 ### Fixed
 - **Migration command and nodes added with 0.0.6.** In a workflow without its note, `scripts/migrate-trigger-type.mjs` also changed Get Payments and Get Account nodes of typeVersion 3: it turned Simplify off, added the "(0.0.4 shape)" step after Get Payments and left its note, so a workflow built with 0.0.6 got one grouped item instead of one item per payment. It now changes only Stellar nodes of typeVersion 1 or 2, the versions 0.0.4 registered; n8n does not move a saved node to a newer typeVersion. Tests cover typeVersion 3 in exported files and against a fake n8n API.
 - **Tests:** mutation M37 (the Signer's refused flag) now points at `nodes/StellarSigner/execute.ts`, where that code moved; M73 checks the new typeVersion guard.
