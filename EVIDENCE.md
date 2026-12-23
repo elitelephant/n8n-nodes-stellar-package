@@ -77,7 +77,7 @@ Explorer: `https://stellar.expert/explorer/testnet/tx/<hash>`. Horizon Testnet c
 
 ### Out of this matrix
 
-- **Mainnet:** **Not done**.
+- **Mainnet:** not part of this matrix; see *Mainnet test payment*.
 
 ## Real n8n runs of the 0.0.6 node versions (local pack)
 
@@ -114,6 +114,19 @@ Four Horizon Testnet payments (2026-12-12) on clean n8n with `@elitelephant/n8n-
 
 **Mainnet:** not done (no public-network payment this campaign).
 
+## Mainnet test payment
+
+One small payment on the public network, 2026-12-23, with the published **0.0.8** installed from npm in a local n8n 2.50.9. Workflow: Manual Trigger → Build Payment → Stellar Signer (Sign, Submit to Horizon on) → Get Transaction. The Signer credential's policy allowed payments only, at most 10 XLM, to one destination, with a capped fee.
+
+| What | Value |
+|---|---|
+| Hash | `027e5a7e5a9a911c8e00542ff6f25329cda77f6f9f8e15ac7b1982804398c0e0` |
+| Explorer | https://stellar.expert/explorer/public/tx/027e5a7e5a9a911c8e00542ff6f25329cda77f6f9f8e15ac7b1982804398c0e0 |
+| Result | Horizon `successful: true`, ledger 66147893, 2026-12-23T13:01:16Z |
+| Payment | 1 XLM native from a throwaway account `GCAKO677SFVNS7B3FOP6JIDFWMLJ5JYI6O3CJR66MI7IRSTYM22JOPIT`, a text memo naming the test, fee 100 stroops |
+
+The same setup then sent 8 more 1 XLM payments in a row, all successful, and a last one that the network refused (`tx_failed; op_underfunded`, the account would have dropped below its minimum balance); the Signer reported that refusal and that only the fee was charged. These are extra checks; the SOW asks for one payment.
+
 ## Capabilities
 
 | Capability | Status |
@@ -128,8 +141,8 @@ Four Horizon Testnet payments (2026-12-12) on clean n8n with `@elitelephant/n8n-
 | Agent real-model run on the `f2af9b5` build candidate (in-repo workflow + execution) | **local-tip-verification PASS** both channels — `evidence/agent/{2.x,3.x}/` (community node types for reimport). Not registry PASS; not a run of any published release. |
 | Signer refuse portable executions | **local-tip-verification** on 0.0.5 build candidates — `evidence/signer-refuse/{incomplete-policy,sep29,path,source,budget}/{2.x,3.x}/`. |
 | Clean n8n QA (2.x + 3.x) + Agent Testnet **from npm** | Install from npm recorded for **`0.0.4`** only (stub Agent rows). No install of 0.0.5, 0.0.6 or 0.0.7 from npm into n8n is recorded here. |
-| Mainnet public payment + hash | **Not done** |
-| Tag **0.1.0** / D2 milestone complete | **Not claimed** (Mainnet still open) |
+| Mainnet public payment + hash | **Done** 2026-12-23: 1 XLM, `027e5a7e5a9a911c8e00542ff6f25329cda77f6f9f8e15ac7b1982804398c0e0` ([stellar.expert](https://stellar.expert/explorer/public/tx/027e5a7e5a9a911c8e00542ff6f25329cda77f6f9f8e15ac7b1982804398c0e0)). See *Mainnet test payment* below. |
+| Tag **0.1.0** / D2 milestone complete | **Not claimed** (no real-model Agent run of a published release yet) |
 
 ## Packaging checks
 
