@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Changed
+
+- **Docs:** EVIDENCE.md links the 0.0.8 CI and publish runs, the tarball hash, the Sigstore entry and the commits that hold the transport module. The SDK note now reads: Deviation from the SOW (Deliverable 1 pins the bundled SDK at 17.1.0): this package bundles 17.5.0. The project keeps 17.5.0 and reports the change to SDF with the completion evidence.
+
 ## [0.0.8] - 2026-12-19
 
 Documentation only: the nodes and scripts are unchanged from 0.0.7. Version **0.0.8** in `package.json`.
