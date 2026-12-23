@@ -8,7 +8,7 @@ npm: https://www.npmjs.com/package/@elitelephant/n8n-nodes-stellar
 
 | Surface | Version / note |
 |---|---|
-| `package.json` | **0.0.9**. Documentation and package metadata only (CHANGELOG 0.0.9): the nodes and scripts are unchanged from 0.0.8, which in turn are unchanged from 0.0.7, so the rows below still describe them. The 0.0.8 runs from npm and the Mainnet test payment made with 0.0.8 are the latest recorded runs. |
+| `package.json` | **0.0.9**. Documentation and package metadata only (CHANGELOG 0.0.9): the nodes and scripts are unchanged from 0.0.8, which in turn are unchanged from 0.0.7, so the rows below still describe them. The latest recorded runs are the AI Agent runs of 0.0.9 from npm with a real model (Testnet, 2026-12-23); before them, the 0.0.8 runs from npm and the Mainnet test payment made with 0.0.8. |
 | This release | **0.0.9** (2026-12-23). Published from the Publish workflow (`.github/workflows/publish.yml`). Its Publish run, tarball sha256 and Sigstore entry are not in this file, which is packed before they exist; check them with `npm view @elitelephant/n8n-nodes-stellar@0.0.9 dist` and in the repository's Actions tab. |
 | Previous release | **0.0.8** (2026-12-19). Provenance publish from run [50495034343](https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/50495034343), commit `e96f812`. Tarball sha256 `24fa36344964d0700cbbd2f521f2277045624c24f82fc12980cafd97cb363622` (registry tarball, checked 2026-12-23). Sigstore https://search.sigstore.dev/?logIndex=4488914818. CI run [50494777076](https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/50494777076) and the gate in the Publish run each passed 995 tests on the sources and the same 995 on `dist/`; n8n's scanner returned status passed with 0 findings in both. |
 | Earlier releases | **0.0.7** (2026-12-19T12:21:13Z). Provenance publish from run [50486346168](https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/50486346168), commit `012e50f`. Tarball sha256 `2fbb4703889e05dc97c904454a3e44cf972289cc351be9b3926a1f65f6cb946f` (registry tarball, checked 2026-12-19). The gate in that run passed 995 tests on the sources and the same 995 on `dist/`. n8n's scanner on the registry package passed all security checks with no warnings. Before 0.0.7: **0.0.6** (2026-12-19T01:05:47Z). Provenance publish from run [50422342229](https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/50422342229), commit `9e71b9a`. Tarball sha256 `de3af7bfddc5c111a728e8c1a4afe35543dc0600bf30362e3003ff5ddead8f00` (registry tarball, checked 2026-12-19). n8n's scanner on the registry package passed all security checks with no warnings. Before 0.0.6: **0.0.5** (2026-12-17T18:54:02Z). Provenance: run [50130314299](https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/50130314299), commit `af723ab`. Tarball sha256 `c702171e8d389b7e2408848468e4e4ee8f36fa16f0cd3c8a9f98767ed1532ac8`. |
@@ -35,9 +35,9 @@ There is no 0.1.0 release.
 
 Runs on clean n8n **2.x** and **3.x** on 2026-12-12, using local builds of `@elitelephant/n8n-nodes-stellar@0.0.5` build candidates (a packed tarball installed by hand, not installed from npm). Matrix source of truth: [`evidence/every-ops-matrix.md`](evidence/every-ops-matrix.md). These are not runs of any published release and not a pass of the package from npm.
 
-Pack commits: core every-ops rows were packed from `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c`; optional refuse rows and Agent verification were re-packed from `f2af9b59075769fac667b5c3f74c808d7903f51c` (tarball sha256 `95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8`). Portable public proof is pack commit + tarball sha256 + explorer hashes in this section and `evidence/every-ops-matrix.md` only.
+Pack commits: core every-ops rows were packed from `a5b21b25a67cb6601a8876f0fe3ef3e37b552b3c`; optional refuse rows and the first real-model Agent runs (now history, below) were re-packed from `f2af9b59075769fac667b5c3f74c808d7903f51c` (tarball sha256 `95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8`). Portable public proof is pack commit + tarball sha256 + explorer hashes in this section and `evidence/every-ops-matrix.md` only.
 
-**Runs stop at** pack commit `f2af9b59075769fac667b5c3f74c808d7903f51c` (tarball sha256 `95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8`). Later commits changed `nodes/`, `credentials/` and `transport/`; those changes are not in these runs. They are checked by the unit suite and the dist suite (the same tests run on the compiled build), and partly exercised in real n8n 2.50.9 and 3.5.5 by the [0.0.6 runs](#real-n8n-runs-of-the-006-node-versions-local-pack) and the [0.0.8 runs from npm](#testnet-runs-from-npm) (only the operations those sections list). A real-model Agent run of any published release is not done. The public-network payment is in [Mainnet test payment](#mainnet-test-payment).
+**Runs stop at** pack commit `f2af9b59075769fac667b5c3f74c808d7903f51c` (tarball sha256 `95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8`). Later commits changed `nodes/`, `credentials/` and `transport/`; those changes are not in these runs. They are checked by the unit suite and the dist suite (the same tests run on the compiled build), and partly exercised in real n8n 2.50.9 and 3.5.5 by the [0.0.6 runs](#real-n8n-runs-of-the-006-node-versions-local-pack) and the [0.0.8 runs from npm](#testnet-runs-from-npm) (only the operations those sections list). The AI Agent with a real model ran on the published 0.0.9 from npm: see [Release 0.0.9: AI Agent with a real model](#release-009-ai-agent-with-a-real-model-runs-of-2026-12-23). The public-network payment is in [Mainnet test payment](#mainnet-test-payment).
 
 SEP-29 Horizon account lookup: HTTP **404** on a payment destination **refuses** Sign/Submit (same as Build requiring an existing G account), so a later `memo_required` account cannot skip the memo check. `createAccount` destinations are omitted from SEP-29 probes (they cannot exist on Horizon yet).
 
@@ -65,14 +65,14 @@ Explorer (Testnet): `https://stellar.expert/explorer/testnet/tx/<hash>` for **su
 
 Every submitted payment in this table (check-paid / get-transaction / sign-submit, submit-only, trigger-poll): source `GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS`, destination `GDY2OKTWQNRJWOCLD2WPDJHKZCPZFMPHRKGOS2FEZGHXDJNGCAPDFTRH`, 0.0001 XLM native, a text memo labelling the run (shown on the explorer). Both are throwaway Testnet accounts. Read from Horizon Testnet on 2026-12-23.
 
-### Agent runs on the f2af9b5 build candidate (real OpenRouter model)
+### History: Agent runs on the f2af9b5 build candidate (real OpenRouter model)
 
-Local build (a packed tarball installed by hand, not installed from npm) of the `@elitelephant/n8n-nodes-stellar@0.0.5` build candidate, pack commit `f2af9b59075769fac667b5c3f74c808d7903f51c`, tarball sha256 `95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8`. Real LLM via **OpenRouter** model `openai/gpt-4o-mini` (no stub/mock-llm). Agent used Stellar + Signer tools → Build / Sign / Submit on Testnet within policy. Not a run of any published release.
+Local build (a packed tarball installed by hand, not installed from npm) of the `@elitelephant/n8n-nodes-stellar@0.0.5` build candidate, pack commit `f2af9b59075769fac667b5c3f74c808d7903f51c`, tarball sha256 `95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8`. Real LLM via **OpenRouter** model `openai/gpt-4o-mini` (no stub/mock-llm). Agent used Stellar + Signer tools → Build / Sign / Submit on Testnet within policy. Not a run of any published release. Kept for history: the runs of the published 0.0.9 from npm replaced these files in `evidence/agent/` on 2026-12-23; the earlier files stay in the repository's git history.
 
-| Channel | n8n | Hash | In-repo evidence |
-|---|---|---|---|
-| 2.x | 2.50.9 | `75f5f8ba268c90b5ced3f16d65499b0a7a28a8620b4a89ca5540eb49a9f475d0` | [`evidence/agent/2.x/`](evidence/agent/2.x/) (`workflow.json` + `execution.json`, `REPLACE_*` placeholders) |
-| 3.x | 3.5.5 | `5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb` | [`evidence/agent/3.x/`](evidence/agent/3.x/) (`workflow.json` + `execution.json`, `REPLACE_*` placeholders) |
+| Channel | n8n | Hash |
+|---|---|---|
+| 2.x | 2.50.9 | `75f5f8ba268c90b5ced3f16d65499b0a7a28a8620b4a89ca5540eb49a9f475d0` |
+| 3.x | 3.5.5 | `5c49927029557e42652fb3063c8eb7462fc9acd1f0a9de193219bd4e47e2d4eb` |
 
 Explorer: `https://stellar.expert/explorer/testnet/tx/<hash>`. Horizon Testnet confirmed `successful=true` for both hashes (2026-12-12). Both payments: source `GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS`, destination `GDY2OKTWQNRJWOCLD2WPDJHKZCPZFMPHRKGOS2FEZGHXDJNGCAPDFTRH`, 0.0001 XLM native, a text memo labelling the run (read from Horizon Testnet on 2026-12-23).
 
@@ -99,10 +99,21 @@ Not run: the editor, AI Agent tools and upgrading a running install.
 - Postgres (the n8n runs used SQLite).
 - The upgrade from a running, published 0.0.4 install, end to end: the Trigger resuming from its stored position, and the publish path of the migration script.
 - The public network (Mainnet) beyond the payments in [Mainnet test payment](#mainnet-test-payment) (one n8n version, 2.50.9; no Agent, no Stellar Trigger, no issued asset).
-- A real AI model on any published release (the 0.0.4 and 0.0.8 Agent runs from npm used a stub model).
+- The AI Agent with a real model through the editor UI (the 0.0.9 runs used n8n's REST API), or with a model other than `x-ai/grok-4.7`. Each n8n version had one real-model run; another run may choose differently.
 - n8n versions other than 2.50.9 and 3.5.5.
 
 ## Testnet runs from npm
+
+### Release 0.0.9: AI Agent with a real model (runs of 2026-12-23)
+
+The published **0.0.9**, installed from npm into clean n8n 2.50.9 and 3.5.5 through n8n's community-packages endpoint (the one behind Settings › Community Nodes › Install), on Testnet. The steps were run through n8n's REST API, not by clicking the editor. Workflow: Manual Trigger → AI Agent with a real model, `x-ai/grok-4.7` through n8n's OpenRouter Chat Model node, and three tools: Stellar Get Account, Stellar Build Payment (Stellar Tool, 0.5 XLM, memo `Invoice 1001`) and Stellar Signer (Stellar Signer Tool, Sign and Submit). The Signer's wallet policy allowed payments only, in XLM, at most 1 XLM, to the one destination, with a capped fee. In each n8n version the model called the three tools in that order, the Signer signed and submitted within the policy, and the Agent's answer gave the hash. One run per n8n version.
+
+| Path | n8n | Hash | Source | Destination | Amount | Memo | Explorer |
+|---|---|---|---|---|---|---|---|
+| AI Agent (real model) | 2.50.9 | `59c50425aa9d3e49b6feefbe48aa4faada560744ff805eb2904ae86320e41838` | `GDECPKFWI6TSR23ZYVJJOYIXHAHDS7DLJZWLTGC2AFSZ6OLB72H6K5YW` | `GCMBNU5WX5ZTEQP37VLEVYKHTATRWNVCSDFMWIY4LAIF45ESYQZA7GQI` | 0.5 XLM | text `Invoice 1001` | https://stellar.expert/explorer/testnet/tx/59c50425aa9d3e49b6feefbe48aa4faada560744ff805eb2904ae86320e41838 |
+| AI Agent (real model) | 3.5.5 | `7a2b0eb6f34288181b73f9bf43836b72b12bf75c7c7232df326e231440501dad` | `GDGWAI4GGFMIXOURH76YMHN4AMXORWWMXPYM7WS7QRNBDU6ZFJSAMBL6` | `GDVMSX6344K7BTINJVRCHL4PEWBLUA6Y7PQUF6ZDPZ34SUDQHDJYVML5` | 0.5 XLM | text `Invoice 1001` | https://stellar.expert/explorer/testnet/tx/7a2b0eb6f34288181b73f9bf43836b72b12bf75c7c7232df326e231440501dad |
+
+Horizon Testnet shows both as successful, with one payment operation each and the source, destination, amount and memo above (checked 2026-12-23): ledger 6407482 at 2026-12-23T21:24:28Z (2.50.9) and ledger 6407559 at 2026-12-23T21:30:53Z (3.5.5). All four accounts are throwaway Testnet accounts. The workflow and execution exports are in [`evidence/agent/2.x/`](evidence/agent/2.x/) and [`evidence/agent/3.x/`](evidence/agent/3.x/): ids are replaced by `REPLACE_*` and transaction XDR strings are cut short; after importing the workflow, pick your own credentials.
 
 ### Release 0.0.8 (runs of 2026-12-23)
 
@@ -117,7 +128,7 @@ Horizon Testnet shows both as successful, with the source, destination, amount a
 
 ### History: release 0.0.4 (2026-12-12)
 
-Four Horizon Testnet payments (2026-12-12) on clean n8n with `@elitelephant/n8n-nodes-stellar@0.0.4` via community-packages (**not** a local pack). Kept for history. The two **Agent** rows below used a **stub** model — the real-model Agent runs (on a 0.0.5 build candidate) are in the OpenRouter section above.
+Four Horizon Testnet payments (2026-12-12) on clean n8n with `@elitelephant/n8n-nodes-stellar@0.0.4` via community-packages (**not** a local pack). Kept for history. The two **Agent** rows below used a **stub** model — the real-model Agent runs of the published 0.0.9 are in the 0.0.9 section above.
 
 | Path | n8n | Hash | Explorer |
 |---|---|---|---|
@@ -162,15 +173,15 @@ The same setup then sent 8 more 1 XLM payments (5, then 3 a few minutes later), 
 | Payment › Build (unsigned XDR; XLM + issued) | Present; suite + every-ops on 0.0.5 build candidates (2.x + 3.x). |
 | Signer refuse without a complete policy + English *why* | Present; suite + every-ops on 0.0.5 build candidates (2.x + 3.x). Test: `test/signerRefuse.test.ts`, in every CI run. Fixture `test/fixtures/signer-refuse-execution.json` is a sanitized CI shape from a `0.0.4` Agent-tool refuse — not a real-model Agent run. |
 | Signer Sign within policy (+ optional submit) | Present; suite + every-ops on 0.0.5 build candidates (2.x + 3.x). |
-| `usableAsTool` Stellar + Signer; Trigger outside | Present in node defs; asserted by `check:controls` and the suite. Live Agent tools with a real model: **PASS** on the `f2af9b5` build candidate (OpenRouter `openai/gpt-4o-mini`, both channels); not run on any published release. The `0.0.4` Agent hashes used a stub model. |
+| `usableAsTool` Stellar + Signer; Trigger outside | Present in node defs; asserted by `check:controls` and the suite. Live Agent tools with a real model: **PASS** on the published 0.0.9 from npm (OpenRouter `x-ai/grok-4.7`, n8n 2.50.9 and 3.5.5, Testnet, 2026-12-23); earlier on the `f2af9b5` build candidate (`openai/gpt-4o-mini`). The 0.0.4 and 0.0.8 Agent runs from npm used a stub model. |
 | Suite: build → lint → n8n-node lint → check:xdr → check:controls → test → test:dist → check:scripts → scan | For 0.0.8 (commit `e96f812`): CI run [50494777076](https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/50494777076) and Publish run [50495034343](https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/50495034343), both successful. For 0.0.7 (commit `012e50f`): CI run [50485994345](https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/50485994345) and Publish run [50486346168](https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/50486346168), both successful. Earlier Publish runs are in the Registry table. A local scan lists skippedChecks: provenance, source. |
 | Provenance publish from GHA | Every release from **0.0.3** to **0.0.9** (see the Registry table; 0.0.8 run [50495034343](https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/50495034343); 0.0.9 run [51421559243](https://github.com/elitelephant/n8n-nodes-stellar-package/actions/runs/51421559243), Sigstore log index [4569998440](https://search.sigstore.dev/?logIndex=4569998440)) |
 | Every-operations matrix on 0.0.5 build candidates (2.x + 3.x) | Passed on local builds of 0.0.5 for exercised ops including sign-no-submit and SEP-29 / StrictSend-path / source / budget refuses — see table above and `evidence/every-ops-matrix.md`. Not a run of any published release. |
-| Agent real-model run on the `f2af9b5` build candidate (in-repo workflow + execution) | Passed on a local build of 0.0.5, both channels — `evidence/agent/{2.x,3.x}/` (community node types for reimport). Not a run of any published release. |
+| Agent real-model run of the published 0.0.9 (in-repo workflow + execution) | Passed on n8n 2.50.9 and 3.5.5, Testnet, 2026-12-23 — `evidence/agent/{2.x,3.x}/` (community node types for reimport). See [Release 0.0.9: AI Agent with a real model](#release-009-ai-agent-with-a-real-model-runs-of-2026-12-23). |
 | Signer refuse portable executions | Local builds of 0.0.5 build candidates — `evidence/signer-refuse/{incomplete-policy,sep29,path,source,budget}/{2.x,3.x}/`. |
-| Clean n8n QA (2.x + 3.x) + Agent Testnet **from npm** | Install from npm into clean n8n 2.50.9 and 3.5.5 recorded for **`0.0.4`** (2026-12-12) and **`0.0.8`** (2026-12-23), Testnet; the Agent runs in both used a stub model. 0.0.8 from npm also made the Mainnet test payment (2.50.9). See [Testnet runs from npm](#testnet-runs-from-npm). No install of 0.0.5, 0.0.6 or 0.0.7 from npm into n8n is recorded here. |
+| Clean n8n QA (2.x + 3.x) + Agent Testnet **from npm** | Install from npm into clean n8n 2.50.9 and 3.5.5 recorded for **`0.0.4`** (2026-12-12), **`0.0.8`** (2026-12-23) and **`0.0.9`** (2026-12-23), Testnet; the Agent runs of 0.0.4 and 0.0.8 used a stub model, those of 0.0.9 a real model. 0.0.8 from npm also made the Mainnet test payment (2.50.9). See [Testnet runs from npm](#testnet-runs-from-npm). No install of 0.0.5, 0.0.6 or 0.0.7 from npm into n8n is recorded here. |
 | Mainnet public payment + hash | **Done** 2026-12-23: 1 XLM, `027e5a7e5a9a911c8e00542ff6f25329cda77f6f9f8e15ac7b1982804398c0e0` ([stellar.expert](https://stellar.expert/explorer/public/tx/027e5a7e5a9a911c8e00542ff6f25329cda77f6f9f8e15ac7b1982804398c0e0)). See [Mainnet test payment](#mainnet-test-payment). |
-| Tag **0.1.0** / Deliverable 2 complete | **Not claimed** (open items include a real-model Agent run of a published release) |
+| Tag **0.1.0** / Deliverable 2 complete | **Not claimed** (only when the agreed criteria are met) |
 
 ## Packaging checks
 
@@ -199,6 +210,6 @@ The same setup then sent 8 more 1 XLM payments (5, then 3 a few minutes later), 
 | **0.0.6** | Parameter layout: optional fields in Additional Fields / Options on new node versions (Stellar 3, Signer 2); saved nodes keep the 0.0.5 layout. Behaviour unchanged |
 | **0.0.7** | Migration command leaves Stellar typeVersion 3 nodes alone; nodes unchanged from 0.0.6 |
 | **0.0.8** | Documentation corrections only; nodes and scripts unchanged from 0.0.7 |
-| **0.0.9** | Documentation and package metadata (author email) only; nodes and scripts unchanged from 0.0.8 |
+| **0.0.9** | Documentation and package metadata (author email) only; nodes and scripts unchanged from 0.0.8. Real-model AI Agent runs from npm on Testnet (2.x + 3.x, 2026-12-23) |
 | **0.1.0** | Deliverable 2 complete (only when the agreed criteria are met) |
 | **0.2.0** | Later milestone |

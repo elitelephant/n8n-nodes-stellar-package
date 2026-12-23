@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Changed
+
+- **Docs (evidence):** `evidence/agent/2.x/` and `evidence/agent/3.x/` now hold the AI Agent runs of the published 0.0.9, installed from npm into n8n 2.50.9 and 3.5.5, with a real model (`x-ai/grok-4.7` through OpenRouter) and the Stellar Get Account, Stellar Build Payment and Stellar Signer (Sign and Submit) tools, on Testnet, 2026-12-23. Hashes `59c50425aa9d3e49b6feefbe48aa4faada560744ff805eb2904ae86320e41838` (2.50.9) and `7a2b0eb6f34288181b73f9bf43836b72b12bf75c7c7232df326e231440501dad` (3.5.5). They replace the earlier runs of the `f2af9b5` build candidate (`openai/gpt-4o-mini`), which stay in git history. `EVIDENCE.md` lists both hashes with source, destination, amount and memo, and no longer lists a real-model Agent run of a published release as not done; `README.md`, `evidence/README.md` and `evidence/every-ops-matrix.md` say the same.
+
 ## [0.0.9] - 2026-12-23
 
 Documentation and package metadata only: the nodes are unchanged from 0.0.8. Version **0.0.9** in `package.json`.

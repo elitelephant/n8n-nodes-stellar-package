@@ -8,7 +8,7 @@ Community nodes for [Stellar](https://stellar.org/) on [n8n](https://n8n.io/): *
 
 ## Testnet transactions
 
-Sign+Submit hashes below are from release `0.0.4` installed from npm (2026-12-12, community-packages); the Agent rows used a stub model. The real-model (OpenRouter) Agent runs in `EVIDENCE.md` / `evidence/agent/` are of an earlier 0.0.5 build candidate, not of any published release. These hashes are Testnet, not Mainnet; the Mainnet test payment of 2026-12-23 (published 0.0.8) is in `EVIDENCE.md`.
+Sign+Submit hashes below are from release `0.0.4` installed from npm (2026-12-12, community-packages); the Agent rows used a stub model. The AI Agent ran with a real model (OpenRouter `x-ai/grok-4.7`) on the published 0.0.9 from npm, on n8n 2.50.9 and 3.5.5 (2026-12-23); its hashes are in `EVIDENCE.md` and its workflow and execution in `evidence/agent/`. These hashes are Testnet, not Mainnet; the Mainnet test payment of 2026-12-23 (published 0.0.8) is in `EVIDENCE.md`.
 
 | Path | n8n | Hash | Explorer |
 |---|---|---|---|

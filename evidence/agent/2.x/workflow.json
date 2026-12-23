@@ -1,123 +1,123 @@
 {
-  "name": "Tip05 Agent verification OpenRouter (2.x)",
+  "name": "Agent with Stellar tools (2.x)",
   "nodes": [
     {
-      "parameters": {},
-      "id": "manual-1",
+      "id": "55224df3-bd06-4d95-8b2e-ddaf4ede90db",
       "name": "Manual Trigger",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
         0,
         0
-      ]
+      ],
+      "parameters": {}
     },
     {
-      "parameters": {
-        "promptType": "define",
-        "text": "You are a Stellar Testnet agent. 1) Use the Stellar Get Account tool to read account GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS. 2) Use the Stellar Build Payment tool to build an unsigned native payment of 0.0001 XLM from GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS to GDY2OKTWQNRJWOCLD2WPDJHKZCPZFMPHRKGOS2FEZGHXDJNGCAPDFTRH with memo tip05-agent-2x and timeLimit 300. 3) Use the Stellar Signer SignSubmit tool to sign within policy and submit to Testnet Horizon, passing the unsigned transactionXdr from the build result. Then reply with the transaction hash only plus a short confirmation.",
-        "options": {
-          "maxIterations": 8
-        }
-      },
-      "id": "agent-1",
+      "id": "2e0b889f-e932-4013-a39c-9951326b5f14",
       "name": "AI Agent",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3.1,
       "position": [
         320,
         0
-      ]
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "You are a Stellar Testnet agent. 1) Use the Stellar Get Account tool to read account GDECPKFWI6TSR23ZYVJJOYIXHAHDS7DLJZWLTGC2AFSZ6OLB72H6K5YW. 2) Use the Stellar Build Payment tool to build an unsigned native payment of 0.5 XLM from GDECPKFWI6TSR23ZYVJJOYIXHAHDS7DLJZWLTGC2AFSZ6OLB72H6K5YW to GCMBNU5WX5ZTEQP37VLEVYKHTATRWNVCSDFMWIY4LAIF45ESYQZA7GQI with memo \"Invoice 1001\". 3) Use the Stellar Signer tool to sign within the wallet policy and submit to Testnet Horizon, passing the unsigned transactionXdr from the build result. Then reply with the transaction hash and a short confirmation.",
+        "options": {
+          "maxIterations": 8
+        }
+      }
     },
     {
-      "parameters": {
-        "model": "openai/gpt-4o-mini",
-        "options": {}
-      },
-      "id": "llm-1",
+      "id": "9319a341-8a00-4fb6-8585-758bcfa9721e",
       "name": "OpenRouter Chat Model",
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
       "typeVersion": 1,
       "position": [
-        200,
-        220
+        160,
+        240
       ],
+      "parameters": {
+        "model": "x-ai/grok-4.7",
+        "options": {}
+      },
       "credentials": {
         "openRouterApi": {
           "id": "REPLACE_OPENROUTER_CREDENTIAL_ID",
-          "name": "OpenRouter (REPLACE)"
+          "name": "OpenRouter account"
         }
       }
     },
     {
+      "id": "f21a716b-3678-424d-8f1a-ecc6802d8a1b",
+      "name": "Stellar Get Account",
+      "type": "@elitelephant/n8n-nodes-stellar.stellarTool",
+      "typeVersion": 3,
+      "position": [
+        400,
+        240
+      ],
       "parameters": {
         "descriptionType": "auto",
         "resource": "account",
         "operation": "getAccount",
-        "accountId": "GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS"
+        "accountId": "GDECPKFWI6TSR23ZYVJJOYIXHAHDS7DLJZWLTGC2AFSZ6OLB72H6K5YW"
       },
-      "id": "tool-get-1",
-      "name": "Stellar_Get_Account",
-      "type": "@elitelephant/n8n-nodes-stellar.stellarTool",
-      "typeVersion": 1,
-      "position": [
-        480,
-        220
-      ],
       "credentials": {
         "stellarApi": {
           "id": "REPLACE_STELLAR_API_CREDENTIAL_ID",
-          "name": "Stellar API Testnet (REPLACE)"
+          "name": "Stellar API Testnet"
         }
       }
     },
     {
+      "id": "2ff24524-3582-4890-b8ae-9d27a322fccd",
+      "name": "Stellar Build Payment",
+      "type": "@elitelephant/n8n-nodes-stellar.stellarTool",
+      "typeVersion": 3,
+      "position": [
+        600,
+        240
+      ],
       "parameters": {
         "descriptionType": "auto",
         "resource": "payment",
         "operation": "buildPayment",
-        "sourceAccount": "GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS",
-        "destination": "GDY2OKTWQNRJWOCLD2WPDJHKZCPZFMPHRKGOS2FEZGHXDJNGCAPDFTRH",
-        "amount": "0.0001",
-        "assetCode": "",
-        "assetIssuer": "",
-        "memo": "tip05-agent-2x",
-        "timeLimit": 300
+        "sourceAccount": "GDECPKFWI6TSR23ZYVJJOYIXHAHDS7DLJZWLTGC2AFSZ6OLB72H6K5YW",
+        "destination": "GCMBNU5WX5ZTEQP37VLEVYKHTATRWNVCSDFMWIY4LAIF45ESYQZA7GQI",
+        "amount": "0.5",
+        "assetCode": "XLM",
+        "additionalFields": {
+          "memo": "Invoice 1001"
+        }
       },
-      "id": "tool-build-1",
-      "name": "Stellar_Build_Payment",
-      "type": "@elitelephant/n8n-nodes-stellar.stellarTool",
-      "typeVersion": 1,
-      "position": [
-        680,
-        220
-      ],
       "credentials": {
         "stellarApi": {
           "id": "REPLACE_STELLAR_API_CREDENTIAL_ID",
-          "name": "Stellar API Testnet (REPLACE)"
+          "name": "Stellar API Testnet"
         }
       }
     },
     {
+      "id": "51159320-2a4c-455f-9a7a-bed943ac2bcf",
+      "name": "Stellar Signer",
+      "type": "@elitelephant/n8n-nodes-stellar.stellarSignerTool",
+      "typeVersion": 2,
+      "position": [
+        800,
+        240
+      ],
       "parameters": {
         "descriptionType": "auto",
-        "operation": "sign",
-        "transactionXdr": "={{ $fromAI('transactionXdr', 'Unsigned transaction XDR from build tool', 'string') }}",
-        "submit": true
+        "resource": "transaction",
+        "operation": "signAndSubmit",
+        "transactionXdr": "={{ $fromAI('transactionXdr', 'Unsigned transaction XDR (base64) from the Stellar Build Payment tool result', 'string') }}"
       },
-      "id": "tool-sign-1",
-      "name": "Stellar_Signer_SignSubmit",
-      "type": "@elitelephant/n8n-nodes-stellar.stellarSignerTool",
-      "typeVersion": 1,
-      "position": [
-        880,
-        220
-      ],
       "credentials": {
         "stellarWalletApi": {
           "id": "REPLACE_STELLAR_WALLET_CREDENTIAL_ID",
-          "name": "Stellar Wallet Testnet (REPLACE)"
+          "name": "Stellar Wallet Testnet (payment only, XLM=1, one destination)"
         }
       }
     }
@@ -145,7 +145,7 @@
         ]
       ]
     },
-    "Stellar_Get_Account": {
+    "Stellar Get Account": {
       "ai_tool": [
         [
           {
@@ -156,7 +156,7 @@
         ]
       ]
     },
-    "Stellar_Build_Payment": {
+    "Stellar Build Payment": {
       "ai_tool": [
         [
           {
@@ -167,7 +167,7 @@
         ]
       ]
     },
-    "Stellar_Signer_SignSubmit": {
+    "Stellar Signer": {
       "ai_tool": [
         [
           {
@@ -182,22 +182,27 @@
   "settings": {
     "executionOrder": "v1"
   },
+  "pinData": {},
   "meta": {
     "packageEvidence": {
-      "label": "local-tip-verification",
+      "label": "published-package agent run",
       "channel": "2.x",
-      "installMethod": "local-tip-tarball-custom-extensions",
-      "packageVersion": "0.0.5",
-      "tipSha": "f2af9b59075769fac667b5c3f74c808d7903f51c",
-      "tarballSha256": "95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8",
+      "n8nImage": "n8nio/n8n:2.50.9",
+      "n8nVersion": "2.50.9",
+      "installMethod": "npm-registry (POST /rest/community-packages)",
+      "packageName": "@elitelephant/n8n-nodes-stellar",
+      "installedVersion": "0.0.9",
       "agentTypeVersion": 3.1,
       "llmProvider": "OpenRouter",
-      "llmModel": "openai/gpt-4o-mini",
+      "llmModel": "x-ai/grok-4.7",
+      "network": "testnet",
+      "source": "GDECPKFWI6TSR23ZYVJJOYIXHAHDS7DLJZWLTGC2AFSZ6OLB72H6K5YW",
+      "destination": "GCMBNU5WX5ZTEQP37VLEVYKHTATRWNVCSDFMWIY4LAIF45ESYQZA7GQI",
+      "amount": "0.5",
+      "memo": "Invoice 1001",
+      "txHash": "59c50425aa9d3e49b6feefbe48aa4faada560744ff805eb2904ae86320e41838",
       "containsSecrets": false,
-      "publicKey": "GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS",
-      "destination": "GDY2OKTWQNRJWOCLD2WPDJHKZCPZFMPHRKGOS2FEZGHXDJNGCAPDFTRH",
-      "txHash": "75f5f8ba268c90b5ced3f16d65499b0a7a28a8620b4a89ca5540eb49a9f475d0",
-      "sowNote": "Public reimportable Agent verification for local-tip-verification 0.0.5. Secrets via REPLACE_* only."
+      "note": "Exported through the n8n REST API. Credential, workflow and execution ids replaced by REPLACE_*; transaction XDR strings truncated."
     }
   }
 }
