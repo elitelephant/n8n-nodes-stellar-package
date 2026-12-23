@@ -4,7 +4,7 @@
 - **Package:** `@elitelephant/n8n-nodes-stellar@0.0.5`, build candidates packed from commits `a5b21b2` and `f2af9b5` (2026-12-12; the last column says which), not of any published release
 - **Pack commit of the last re-pack:** `f2af9b59075769fac667b5c3f74c808d7903f51c`
 - **Tarball sha256:** `95b29b4580485f427177358b3a0e60598dd9d02dff95eea04f4261a881852dc8`
-- **Later changes:** commits after `f2af9b5` changed `nodes/`, `credentials/` and `transport/`; those changes are not in these runs. They are covered by the unit suite, the dist suite (tests on the compiled build) and runs in real n8n 2.50.9 and 3.5.5 (SQLite, one process, Testnet; CHANGELOG says what each release ran and did not run). A real-model Agent run of any published release and a public-network payment are not done.
+- **Later changes:** commits after `f2af9b5` changed `nodes/`, `credentials/` and `transport/`; those changes are not in these runs. They are checked by the unit suite and the dist suite (the same tests run on the compiled build), and partly exercised in real n8n 2.50.9 and 3.5.5 (SQLite, one process, Testnet; only the operations that `EVIDENCE.md` and CHANGELOG list for each run). A real-model Agent run of any published release is not done. The public-network (Mainnet) payment was made later, on 2026-12-23, with the published 0.0.8; see the Mainnet test payment section of `EVIDENCE.md`.
 - **Install:** `local-tip-tarball-custom-extensions` (local tip pack; not community-packages registry)
 - **Public key:** `GDSOUQFN6KUYDNHAKDMJEXDC5IZV6P56JG4ZGFNIU7KIAA7BPOQ4OTZS`
 - **Date:** 2026-12-12
@@ -50,7 +50,7 @@ Portable public proof: pack commit + tarball sha256 + explorer hashes below (and
 
 - Do **not** treat this file as registry Agent verification for published npm.
 - Agent run of the f2af9b5 build candidate: **PASS** both channels with real OpenRouter model `openai/gpt-4o-mini` — public in-repo `evidence/agent/{2.x,3.x}/`. The stub-model Agent rows of release 0.0.4 are in `EVIDENCE.md`.
-- Mainnet still **Not done**.
+- Mainnet: not part of these runs (2026-12-12). The Mainnet test payment of 2026-12-23 is in the Mainnet test payment section of `EVIDENCE.md`.
 - Optional refuses (SEP-29 / path / source / budget) **PASS** on the 0.0.5 build candidates (2.x + 3.x). Portable executions: `evidence/signer-refuse/`.
 - **sign-no-submit** **PASS** both channels (Sign within policy, submit off). The hash is the signed envelope's hash; the transaction was not submitted, so Horizon answers 404 for it.
 - Matrix tip pack SHA tracks the refuse-pack / Agent exercise (`f2af9b5…`); earlier every-ops rows still cite `a5b21b2…`. Docs note at Agent verification record: `ade58c0…`.

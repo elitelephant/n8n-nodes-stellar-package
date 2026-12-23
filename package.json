@@ -1,6 +1,6 @@
 {
   "name": "@elitelephant/n8n-nodes-stellar",
-  "version": "0.0.8",
+  "version": "0.0.9",
   "description": "Stellar nodes for n8n: Horizon via n8n httpRequest; bundled SDK /base for unsigned payment build, XDR decode/hash, and Signer within-policy sign (+ optional submit)",
   "keywords": [
     "n8n-community-node-package",
@@ -11,7 +11,7 @@
   "license": "MIT",
   "author": {
     "name": "elitelephant",
-    "email": "45107222+elitelephant@users.noreply.github.com"
+    "email": "stgoreyes@gmail.com"
   },
   "homepage": "https://github.com/elitelephant/n8n-nodes-stellar-package",
   "repository": {

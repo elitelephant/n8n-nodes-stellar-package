@@ -19,5 +19,5 @@ Stellar documents Horizon as nearing end-of-life in favor of Stellar RPC and Por
 
 ## Limits
 
-- Mainnet payment is not claimed here; Testnet explorer links are not Mainnet.
-- Registry vs tip status lives in `EVIDENCE.md`.
+- One Mainnet test payment was made on 2026-12-23 with the published 0.0.8; its hash and explorer link are in the Mainnet test payment section of `EVIDENCE.md`. Testnet explorer links elsewhere are not Mainnet.
+- Registry vs build-candidate status lives in `EVIDENCE.md`.

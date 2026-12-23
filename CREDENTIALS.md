@@ -15,7 +15,7 @@ No secret seed. Credential **Test** sends one GET to the Horizon URL and fails w
 
 ## Stellar Wallet API (`stellarWalletApi`)
 
-**Used by:** Stellar Signer › Sign, Sign with the Submit to Horizon toggle (under Options on new Signer nodes), and Sign and Submit. Those operations ask for and read only this credential (its Horizon URL and network passphrase are the ones used to submit).
+**Used by:** Stellar Signer › Sign, Sign with the Submit to Horizon option on (under Options on new Signer nodes), and Sign and Submit. Those operations ask for and read only this credential (its Horizon URL and network passphrase are the ones used to submit).
 
 | Field | Purpose |
 |---|---|
@@ -25,7 +25,7 @@ No secret seed. Credential **Test** sends one GET to the Horizon URL and fails w
 | Allowed Operations | One operation type per line: `payment`, `pathPaymentStrictSend`, `pathPaymentStrictReceive`, or `createAccount`. Empty → `payment` only. Other Stellar ops are always refused. StrictSend is signed only when send and destination assets are the same (delivery must be capped by Maximum Amounts). |
 | Maximum Amounts | Highest amount per asset this wallet may send in one **top-level run**, one per line (`XLM=100` or `CODE:ISSUER=100`). An asset without a line is refused. All Sign items, Loop turns, parallel branches, Agent tool calls and sub-workflows called from that run (an Agent "Call n8n Workflow" tool included) share one budget, and so do other credentials that hold the same wallet key (each credential checks its own limit against that shared total). A new top-level run, a new chat message or another workflow starts fresh. Limits: the shared budget is kept in memory in one n8n process (queue mode with workers is not tested); after a restart an execution keeps what it signed itself, not what its sub-workflows signed; a sub-workflow called by another sub-workflow counts against its direct caller; an entry that nothing used for 24 hours is dropped. Required (non-empty). |
 | Allowed Assets | Optional allow-list (`XLM` or `CODE:ISSUER` per line). Empty → any asset (still bounded by Maximum Amounts). |
-| Allowed Destinations | G-accounts this wallet may pay, one per line. Muxed `M…` addresses are not signed. Required (non-empty). |
+| Allowed Destinations | G-addresses this wallet may pay, one per line. Muxed `M…` addresses are not signed. Required (non-empty). |
 | Maximum Fee | Highest transaction fee in stroops. At least **100** (the network minimum per operation; a lower limit could never sign). Default **1000**. Build caps a blank Fee at that default so default Build→Sign works; raise this and set Fee under congestion. |
 | Allow Message Signing | Reserved. Sign Message is not implemented — leave off. |
 

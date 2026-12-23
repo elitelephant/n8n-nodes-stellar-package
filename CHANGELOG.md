@@ -5,9 +5,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.0.9] - 2026-12-23
+
+Documentation and package metadata only: the nodes are unchanged from 0.0.8. Version **0.0.9** in `package.json`.
+
 ### Changed
 
+- **Package metadata:** `author.email` in `package.json` is now the npm maintainer's email instead of the GitHub noreply address.
+- **Docs (wording):** README, CREDENTIALS and AGENTS call the Signer's submit switch the **Submit to Horizon** option and say where it is; "G-accounts" and "G account" become "G-address"; README's Build section says in one plain sentence what a blank **Fee (Stroops)** does before the formula, and says the source and destination accounts must already exist.
+- **EVIDENCE:** version rows, the Registry table and the version list name 0.0.9 as the latest release and 0.0.8 as the previous one; the 0.0.8 runs from npm stay the latest recorded runs.
 - **Docs:** EVIDENCE.md links the 0.0.8 CI and publish runs, the tarball hash, the Sigstore entry and the commits that hold the transport module. The SDK note now reads: Deviation from the SOW (Deliverable 1 pins the bundled SDK at 17.1.0): this package bundles 17.5.0. The project keeps 17.5.0 and reports the change to SDF with the completion evidence.
+- **Docs:** EVIDENCE.md, since 0.0.8: a Mainnet test payment section; the 0.0.8 Testnet runs from npm; source, destination, amount and memo for the Testnet payments; the `npm audit signatures` result and the registry scans of 0.0.8; a Deliverable 3 section (the docs checked against n8n's UX guidelines; the Creator Portal submission not done yet); wording fixes. `evidence/every-ops-matrix.md`, `evidence/README.md`, `evidence/signer-refuse/README.md`, `docs/next-steps.md` and `README.md` point to the Mainnet test payment instead of calling it not done or not claimed, and say more narrowly what the later real n8n runs covered.
 
 ## [0.0.8] - 2026-12-19
 
