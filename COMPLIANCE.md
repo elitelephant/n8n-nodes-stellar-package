@@ -10,9 +10,9 @@ This package ships a build-time bundle of `@stellar/stellar-sdk/base` **17.5.0**
 
 ### SDK version deviation
 
-Deviation from the SOW (Deliverable 1 pins the bundled SDK at 17.1.0): this package bundles 17.5.0. Pending SDF; to be raised with SDF when the evidence is sent.
+Deviation from the SOW (Deliverable 1 pins the bundled SDK at 17.1.0): this package bundles 17.5.0. The project keeps 17.5.0 and reports the change to SDF with the completion evidence.
 
-Reason: the SDK's CAP-84 / protocol 30 `Address` support, including muxed-contract StrKey helpers. No node uses those helpers today: a search of `nodes/`, `transport/` and `credentials/` finds none, and only the SDK smoke test (`test/sdkSmoke.test.ts`) does. This deviation stays open until SDF agrees to it in writing or the bundle goes back to the SOW's version; nothing here calls it met.
+Reason: the SDK's CAP-84 / protocol 30 `Address` support, including muxed-contract StrKey helpers. No node uses those helpers today: a search of `nodes/`, `transport/` and `credentials/` finds none, and only the SDK smoke test (`test/sdkSmoke.test.ts`) does. This file does not record SDF's answer; it states the version shipped and why.
 
 ## Bundle
 
