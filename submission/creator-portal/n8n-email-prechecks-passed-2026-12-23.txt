@@ -1,0 +1,18 @@
+[Text of the n8n email shown in n8n-email-prechecks-passed-2026-12-23.png, received 2026-12-23. Sender, recipient and arrival time are not in the screenshot. The email does not state the package version.]
+
+Verification process update for @elitelephant/n8n-nodes-stellar
+
+Hi there,
+
+Thanks again for submitting your node @elitelephant/n8n-nodes-stellar for verification by n8n. We are pleased to inform you that our automatic pre-checks have passed successfully.
+
+As a next step, we need to verify the functionality, UX and code of your node. Please submit a video that demonstrates the full scope of your node. Visit the Creator Portal to submit the video. You'll find detailed instructions on what you should cover in your recording there.
+
+[Button: Go to Creator Portal]
+
+Thank you so much!
+
+Blue skies,
+Your n8n Team
+
+Flexible AI workflow automation for technical teams

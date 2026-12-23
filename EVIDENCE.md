@@ -164,7 +164,8 @@ The same setup then sent 8 more 1 XLM payments (5, then 3 a few minutes later), 
 | Documentation in English | `README.md`, `CREDENTIALS.md`, `AGENTS.md` | In the repo and in the npm package. |
 | Next-step write-up | `docs/next-steps.md` | In the repo and in the npm package. |
 | Docs checked against n8n's UX guidelines | README.md, CREDENTIALS.md, AGENTS.md | **Done** 2026-12-23: the three docs were checked against n8n's UX guidelines for community nodes; the wording fixes ship in 0.0.9 (CHANGELOG). Wording items in the node UI itself are left for a later version, so the nodes stay unchanged. |
-| n8n Creator Portal submission | — | **Not submitted yet.** No status screenshot and no n8n emails yet. |
+| n8n Creator Portal submission | [`submission/creator-portal/`](submission/creator-portal/) | **Submitted** 2026-12-23. n8n's automatic pre-checks passed (n8n email: [`n8n-email-prechecks-passed-2026-12-23.png`](submission/creator-portal/n8n-email-prechecks-passed-2026-12-23.png), text in the `.txt` beside it). The demo video was uploaded in the portal. Portal status (screenshot [`portal-status-2026-12-23.png`](submission/creator-portal/portal-status-2026-12-23.png)): Automated review **Complete**, Manual review **Under Review**. This is not an approval; n8n says its review typically takes up to 4 weeks. |
+| Version under review | — | **0.0.9, inferred.** The npm package URL was submitted without a version, so the portal takes npm's `latest`, which was 0.0.9 before and after the submission. Neither the portal screen nor n8n's email shows the version. |
 
 ## Capabilities
 
